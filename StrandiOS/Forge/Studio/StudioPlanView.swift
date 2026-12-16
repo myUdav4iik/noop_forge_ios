@@ -47,6 +47,8 @@ struct StudioPlanView: View {
     /// The photo has scrolled under the bar: the bar takes its material and the plan's name.
     @State private var heroGone = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Not private: a private stored property would make the memberwise initialiser callers use private too.
+    @ObservedObject var motion = NoopMotionState.shared
 
     private struct Opened: Identifiable {
         let session: StudioSession
@@ -82,7 +84,7 @@ struct StudioPlanView: View {
                                     exerciseName: studio.exerciseName,
                                     today: studio.today)
                         .id(selected)
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 12)))
+                        .transition(motion.poseStill(reduceMotion) ? .opacity : .opacity.combined(with: .offset(y: 12)))
                     if StudioBalanceLevel.offersStepUp(plan, today: studio.today) { balanceStepUp }
                     if let gain = studio.ageLess(plan) { ageLessLine(gain) }
                     if let foodWeek { foodWeekLine(foodWeek) }
@@ -104,14 +106,14 @@ struct StudioPlanView: View {
             ToolbarItem(placement: .principal) {
                 // The name stands on the photo; once the photo is gone it moves into the bar.
                 Text(heroGone ? StudioPlanText.title(plan) : "")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .font(.system(.headline, weight: .bold))
                     .lineLimit(1)
                     .accessibilityHidden(!heroGone)
             }
         }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { menu } }
         .onAppear { selected = current ?? 0 }
-        .animation(.spring(duration: 0.35, bounce: 0.15), value: selected)
+        .animation(motion.poseStill(reduceMotion) ? nil : .spring(duration: 0.35, bounce: 0.15), value: selected)
         .task(id: plan.id) {
             guard let store = await repo.storeHandle() else { return }
             let diet = DietPlan.decode(UserDefaults.standard.string(forKey: DietPlan.storageKey))
@@ -220,21 +222,21 @@ struct StudioPlanView: View {
         let next = min(StudioBalanceLevel.levels.upperBound, StudioBalanceLevel.clamped(plan.setup.balanceLevel) + 1)
         return VStack(alignment: .leading, spacing: 10) {
             Label(String(localized: "Ready for the next level?"), systemImage: "figure.stand")
-                .font(.system(.headline, design: .rounded)).foregroundStyle(ForgeColor.text)
+                .font(.system(.headline)).foregroundStyle(ForgeColor.text)
             Text(StudioBalanceText.level(next))
                 .font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
+            // The offer's answer filled in the training orange, the postponing one on the inset tone beside it.
+            HStack(spacing: NoopMetrics.space2) {
                 Button(String(localized: "Step up")) {
                     save(StudioBalanceLevel.steppedUp(plan, today: studio.today))
                 }
-                .buttonStyle(.borderedProminent).tint(ForgeColor.trainingAccent)
+                .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.trainingAccent, onTint: ForgeColor.onTrainingAccent))
                 Button(String(localized: "Not yet")) {
                     save(StudioBalanceLevel.postponed(plan, today: studio.today))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.trainingAccent))
             }
-            .font(.system(.footnote, weight: .semibold))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .forgeCard()
@@ -256,8 +258,9 @@ struct StudioPlanView: View {
                 Button { answeringAgeLess = true } label: {
                     Text(gain.level == .yours ? String(localized: "Change your answers")
                                               : String(localized: "Start from your own week"))
-                        .font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.chargeInk)
-                        .frame(minHeight: 32)
+                        .font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.trainingAccent)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 32)
@@ -304,10 +307,11 @@ struct StudioPlanView: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: "Week \(selected + 1) of \(plan.totalWeeks)"))
-                    .font(.system(.title, design: .rounded, weight: .bold)).foregroundStyle(ForgeColor.text)
+                    .font(.system(.title, weight: .bold)).foregroundStyle(ForgeColor.text)
                     .contentTransition(.numericText(value: Double(selected)))
+                // The week's dates as a reading, in the monospaced face.
                 Text(StudioDateText.range(plan.weekStart(selected), StudioDay.add(plan.weekStart(selected), 6)))
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
             }
             Spacer()
             if let phase = plan.phase(ofWeek: selected)?.phase {
@@ -405,7 +409,7 @@ struct StudioForecastPage: View {
                         Text(String(localized: "The curve shows how fresh you are likely to be if you train as planned. It is a model of your load, not a promise; it moves as your real days come in."))
                             .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     } else {
-                        ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+                        ForgeWorkingGlyphs(tint: ForgeColor.trainingAccent).frame(maxWidth: .infinity, minHeight: 240)
                     }
                 }
                 .padding(16)

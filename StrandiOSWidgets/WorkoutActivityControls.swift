@@ -2,9 +2,31 @@ import SwiftUI
 import AppIntents
 import StrandDesign
 
+private extension View {
+    /// A control's face. While the phone's "New design" switch is on it follows the app's Forge buttons: a continuous
+    /// rounded rectangle at the card radius, the one main action filled with the profile accent, the others on the
+    /// inset tone with text in `forgeTint` (the accent unless the colour itself carries the meaning, as End's does).
+    /// Otherwise the tinted capsule the control has always had.
+    @ViewBuilder
+    func activityControl(classicForeground: Color, classicFill: Color, forgeTint: Color? = nil,
+                         primary: Bool = false) -> some View {
+        if NOOPLiveActivity.forgeDesign {
+            // `ForgeRadius.card` in the app (12 pt); the widget target does not compile the app's theme.
+            let shape = RoundedRectangle(cornerRadius: NoopMetrics.space3, style: .continuous)
+            let tint = forgeTint ?? StrandPalette.forgeAccent
+            foregroundStyle(primary ? StrandPalette.forgeOnAccent : tint)
+                .background(primary ? tint : NoopVisualStyle.inset, in: shape)
+        } else {
+            foregroundStyle(classicForeground)
+                .background(classicFill, in: Capsule())
+        }
+    }
+}
+
 /// Pause/resume and End for a running cardio workout on the Lock Screen and in the expanded Dynamic Island.
 /// Pause runs in place through `ToggleWorkoutPauseIntent`; End opens NOOP with the confirmation up, so an
-/// accidental tap can pause a run but never finish it.
+/// accidental tap can pause a run but never finish it. In the redesign Pause takes the accent; End keeps the
+/// critical colour, which says what it does.
 struct WorkoutActivityControls: View {
     let workout: NOOPActivityAttributes.Workout
 
@@ -15,9 +37,9 @@ struct WorkoutActivityControls: View {
             Button(intent: ToggleWorkoutPauseIntent()) {
                 Label(isPaused ? "Resume" : "Pause", systemImage: isPaused ? "play.fill" : "pause.fill")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(StrandPalette.effortColor)
                     .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(StrandPalette.effortColor.opacity(0.22), in: Capsule())
+                    .activityControl(classicForeground: StrandPalette.effortColor,
+                                     classicFill: StrandPalette.effortColor.opacity(0.22))
             }
             .buttonStyle(.plain)
 
@@ -25,9 +47,10 @@ struct WorkoutActivityControls: View {
                 Link(destination: endURL) {
                     Label("End", systemImage: "xmark")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(StrandPalette.statusCritical)
                         .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(StrandPalette.statusCritical.opacity(0.22), in: Capsule())
+                        .activityControl(classicForeground: StrandPalette.statusCritical,
+                                         classicFill: StrandPalette.statusCritical.opacity(0.22),
+                                         forgeTint: StrandPalette.statusCritical)
                 }
             }
         }
@@ -35,7 +58,8 @@ struct WorkoutActivityControls: View {
 }
 
 /// Actions for the current strength set or rest. The activity carries exact identities so a stale
-/// button cannot operate on a newer set or a replacement timer.
+/// button cannot operate on a newer set or a replacement timer. In the redesign "Set done", the one main action,
+/// is filled with the accent, and the rest adjustments are secondary buttons.
 struct StrengthActivityControls: View {
     let workout: NOOPActivityAttributes.Workout
 
@@ -52,8 +76,8 @@ struct StrengthActivityControls: View {
                     Label("Set done", systemImage: "checkmark.circle.fill")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight)
-                        .foregroundStyle(StrandPalette.textPrimary)
-                        .background(StrandPalette.chargeColor, in: Capsule())
+                        .activityControl(classicForeground: StrandPalette.textPrimary,
+                                         classicFill: StrandPalette.chargeColor, primary: true)
                 }
                 .buttonStyle(.plain)
             }
@@ -68,8 +92,8 @@ struct StrengthActivityControls: View {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight)
-                .foregroundStyle(StrandPalette.metricAmber)
-                .background(StrandPalette.metricAmber.opacity(0.22), in: Capsule())
+                .activityControl(classicForeground: StrandPalette.metricAmber,
+                                 classicFill: StrandPalette.metricAmber.opacity(0.22))
         }
         .buttonStyle(.plain)
     }

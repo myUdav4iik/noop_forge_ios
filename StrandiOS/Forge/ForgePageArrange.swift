@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 // Arranging Sleep, Training and Health by holding a card (memory coach plan 2026-12-12, package 9; Training since #96).
 // The same gesture Today has: hold a section for half a second and the page turns into its sections as cards that
-// wiggle; drag one over another to move it, the minus hides it, hidden ones wait at the bottom with a plus, Done ends.
+// settle into place. Drag one over another to move it, the minus hides it, hidden ones wait at the bottom with a plus, Done ends.
 // The rule is the core's `PageSectionLayout`; Android draws the same board (`ForgePageArrange.kt`).
 
 /// One page's arrangement, kept per install in UserDefaults under the page's keys (the same keys Android keeps in its
@@ -93,13 +93,15 @@ struct ForgeArrangeBoard: View {
     @ObservedObject var store: ForgePageLayoutStore
     var tint: Color = ForgeColor.accent
     @State private var dragged: String?
-    @State private var wiggle = false
+    @ObservedObject private var motion = NoopMotionState.shared
+    @State private var entering = true
+    private var still: Bool { motion.poseStill(reduceMotion) }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.rowSpacing) {
             HStack {
-                Text("Arrange page").font(.headline).foregroundStyle(ForgeColor.text)
+                Text("Arrange page").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                 Spacer()
                 if !store.layout.isDefault {
                     Button(String(localized: "Reset")) {
@@ -115,7 +117,7 @@ struct ForgeArrangeBoard: View {
                 .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             ForEach(Array(store.layout.visible.enumerated()), id: \.element) { index, id in
                 row(id, hidden: false)
-                    .rotationEffect(.degrees(wiggle && !reduceMotion ? (index.isMultiple(of: 2) ? 0.8 : -0.8) : 0))
+                    .rotationEffect(.degrees(entering && !still ? (index.isMultiple(of: 2) ? 0.8 : -0.8) : 0))
                     .opacity(dragged == id ? 0.4 : 1)
                     .onDrag {
                         dragged = id
@@ -139,7 +141,7 @@ struct ForgeArrangeBoard: View {
         .sensoryFeedback(.impact, trigger: store.arranging)
         .sensoryFeedback(.selection, trigger: store.layout.order)
         .onAppear {
-            withAnimation(.easeInOut(duration: 0.14).repeatForever(autoreverses: true)) { wiggle = true }
+            withAnimation(NoopMotion.gated(NoopMotion.card, reduced: still)) { entering = false }
         }
         // Leaving the page ends arranging, as on Android.
         .onDisappear { if store.arranging { store.finish() } }
@@ -223,19 +225,22 @@ struct ForgeArrangeHint: View {
     var body: some View {
         if !seen {
             HStack(alignment: .top, spacing: NoopMetrics.space3) {
-                Image(systemName: "hand.tap").foregroundStyle(ForgeColor.accent).accessibilityHidden(true)
+                Image(systemName: "hand.tap").foregroundStyle(ForgeColor.secondary).accessibilityHidden(true)
                 Text("Hold any card to move or hide it. This works on Today, Sleep, Training and Health.")
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button { withAnimation(.snappy) { seen = true } } label: {
                     Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(ForgeColor.tertiary)
-                        .frame(width: 32, height: 32)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Close"))
+                .padding(.top, -NoopMetrics.space3)
+                .padding(.trailing, -NoopMetrics.space3)
             }
-            .forgeCard(padding: 12)
+            .forgeCard()
         }
     }
 }

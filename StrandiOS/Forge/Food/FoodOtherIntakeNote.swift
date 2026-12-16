@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// Says when the energy plan counts this day's calories from somewhere else (a typed day value or another app),
 /// so the page never shows two intakes for one day without saying why.
@@ -14,10 +15,12 @@ struct FoodOtherIntakeNote: View {
                  ? "Your energy plan counts \(FoodText.kcal(kcal)) kcal for this day from \(sourceName). A typed day value wins over meals logged here."
                  : "Your energy plan counts \(FoodText.kcal(kcal)) kcal for this day from \(sourceName). Once you log meals here, they count instead.")
                 .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "info.circle").foregroundStyle(ForgeColor.secondary)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, NoopMetrics.space1)
     }
 
     private var sourceName: String {

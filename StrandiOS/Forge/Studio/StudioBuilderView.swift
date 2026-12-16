@@ -52,7 +52,7 @@ struct StudioBuilderView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         if b.showsTitle {
-                            Text(b.title).font(.system(.title, design: .rounded, weight: .bold))
+                            Text(b.title).font(.system(.title, weight: .bold))
                                 .foregroundStyle(ForgeColor.text)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityAddTraits(.isHeader)
@@ -485,8 +485,8 @@ struct StudioBuilderView: View {
 
     @ViewBuilder private var strategyCard: some View {
         if studio.solving {
-            VStack(spacing: 12) {
-                ProgressView()
+            VStack(spacing: NoopMetrics.space3) {
+                ForgeWorkingGlyphs(tint: ForgeColor.trainingAccent)
                 Text(String(localized: "Weighing your goals against your week…"))
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }
@@ -585,7 +585,7 @@ struct StudioBuilderView: View {
                 .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
                 .accessibilityAddTraits(.isHeader)
             if isQuick {
-                Text(b.revealLine).font(.system(.title3, design: .rounded, weight: .semibold))
+                Text(b.revealLine).font(.system(.title3, weight: .semibold))
                     .foregroundStyle(ForgeColor.text)
                     .fixedSize(horizontal: false, vertical: true)
                 StudioSeasonBand(weeks: StudioSeasonWeek.weeks(of: plan), currentWeek: nil, eventWeek: nil, selected: .constant(0))
@@ -652,9 +652,9 @@ struct StudioBuilderView: View {
                 Button { Task { await finish(activate: true) } } label: {
                     ZStack {
                         Text(String(localized: "Start plan")).opacity(saving ? 0 : 1)
-                        if saving { ProgressView().tint(ForgeColor.onTrainingAccent) }
+                        if saving { ForgeWorkingGlyphs(tint: ForgeColor.onTrainingAccent) }
                     }
-                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .font(.system(.headline, weight: .bold))
                     .foregroundStyle(ForgeColor.onTrainingAccent)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(Capsule().fill(ForgeColor.trainingAccent))
@@ -666,7 +666,7 @@ struct StudioBuilderView: View {
                 // Drawn by hand: the system's disabled prominent button faded its word to almost nothing.
                 Button { go(1) } label: {
                     Text(String(localized: "Next"))
-                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .font(.system(.headline, weight: .bold))
                         .foregroundStyle(canAdvance ? ForgeColor.onTrainingAccent : ForgeColor.secondary)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Capsule().fill(canAdvance ? ForgeColor.trainingAccent : ForgeColor.fill))

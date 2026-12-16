@@ -896,7 +896,7 @@ struct OverviewDashboardView: View {
         return miniCard(icon: "figure.walk", tint: StrandPalette.chargeColor, title: "Activity") {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(steps.map { "\($0)" } ?? "—").font(StrandFont.number(16)).foregroundStyle(StrandPalette.textPrimary)
+                    StrandFont.numberText(steps.map { "\($0)" } ?? "—", size: 16).foregroundStyle(StrandPalette.textPrimary)
                     // An estimated day says so. A WHOOP 4.0 sends no step counter, so the on-device
                     // estimate is the only figure available — but it must never be read as a count.
                     if reading?.isEstimated == true {
@@ -940,8 +940,7 @@ struct OverviewDashboardView: View {
     private var sleepInsightMiniCard: some View {
         NavigationLink(value: TabRoute.sleep) { miniCard(icon: "moon.stars.fill", tint: StrandPalette.restColor, title: "Sleep insight") {
             VStack(alignment: .leading, spacing: 5) {
-                Text(restScore.map { "\(Int($0.rounded()))%" } ?? "—")
-                    .font(StrandFont.number(16)).foregroundStyle(StrandPalette.textPrimary)
+                StrandFont.numberText(restScore.map { "\(Int($0.rounded()))%" } ?? "—", size: 16).foregroundStyle(StrandPalette.textPrimary)
                 Text("Sleep quality").font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                 Text(restScore.map { $0 >= 70 ? String(localized: "Well rested") : String(localized: "Under-slept") } ?? "—")
                     .font(StrandFont.footnote.weight(.semibold)).foregroundStyle(StrandPalette.restColor)

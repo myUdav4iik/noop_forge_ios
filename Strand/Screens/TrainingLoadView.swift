@@ -357,7 +357,7 @@ struct TrainingLoadView: View {
                             Button("Merge") {
                                 Task { await model.resolve(candidates, merge: true, repo: repo) }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.noopProminent)
                             .tint(StrandPalette.forgeTrainingAccent)
                             .foregroundStyle(StrandPalette.forgeOnTrainingAccent)
                         } else {
@@ -498,8 +498,7 @@ struct TrainingLoadView: View {
             }
             if let lane {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(verbatim: Self.laneAmount(laneKind, lane))
-                        .font(StrandFont.number(28))
+                    StrandFont.numberText(Self.laneAmount(laneKind, lane), size: 28)
                         .foregroundStyle(StrandPalette.textPrimary)
                         .contentTransition(.numericText())
                     Text(laneKind == .strength ? String(localized: "weighted sets") : String(localized: "cardio points"))
@@ -1349,8 +1348,7 @@ struct TrainingLoadView: View {
             }
             if let room, room.beforeAbove > 0 {
                 // The unit on its own line: beside a three-digit figure it pushed the figure onto two lines.
-                Text(verbatim: "+" + Self.roomAmount(room.beforeAbove))
-                    .font(StrandFont.number(28))
+                StrandFont.numberText("+" + Self.roomAmount(room.beforeAbove), size: 28)
                     .foregroundStyle(StrandPalette.textPrimary)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Text(unit).font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
@@ -1360,7 +1358,7 @@ struct TrainingLoadView: View {
                     .font(StrandFont.subhead).foregroundStyle(StrandPalette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(verbatim: "—").font(StrandFont.number(28)).foregroundStyle(StrandPalette.textTertiary)
+                StrandFont.numberText("—", size: 28).foregroundStyle(StrandPalette.textTertiary)
             }
             if let settles {
                 Text(Self.settlesText(settles))
@@ -1600,8 +1598,7 @@ struct TrainingLoadView: View {
     private func countLabel(_ count: Int, symbol: String, color: Color, title: LocalizedStringKey) -> some View {
         HStack(spacing: 8) {
             StatusBadge(symbol: symbol, color: color, size: 26)
-            Text(verbatim: "\(count)")
-                .font(StrandFont.number(20))
+            StrandFont.numberText("\(count)", size: 20)
                 .foregroundStyle(StrandPalette.textPrimary)
             Text(title)
                 .font(StrandFont.caption)

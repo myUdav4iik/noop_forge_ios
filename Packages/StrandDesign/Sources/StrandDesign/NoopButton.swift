@@ -52,9 +52,12 @@ public enum NoopButtonMetrics {
     /// Disabled dim, shared so call sites don't invent their own.
     public static let disabledOpacity: Double = 0.4
     /// The new design's filled buttons are tinted, not solid: the accent washed behind accent text, as iOS
-    /// draws a tinted capsule. A solid accent bar under every page's main action was the loudest thing left
+    /// draws a tinted button. A solid accent bar under every page's main action was the loudest thing left
     /// on the older pages.
     public static let forgeTintOpacity: Double = 0.16
+    /// The new design's button corner: the card radius of STYLE.md (12), the shape its Forge actions use, rather than
+    /// a capsule, so a shared screen's buttons match the pages built on `ForgePrimaryButtonStyle`.
+    public static let forgeCornerRadius: CGFloat = 12
 }
 
 /// Resolves a `NoopButtonKind` to its concrete fill / label / border tokens. Internal
@@ -96,7 +99,7 @@ struct NoopButtonAppearance {
 }
 
 extension NoopButtonAppearance {
-    /// The new design's kinds: primary and destructive as tinted capsules (their colour washed behind the
+    /// The new design's kinds: primary and destructive tinted (their colour washed behind the
     /// label in that colour), secondary as a neutral wash, tertiary as before. The raised panel surface the
     /// shipped design gives secondary is the new design's card colour, so on a card it vanished.
     init(forgeTinted kind: NoopButtonKind, accent: Color) {
@@ -185,8 +188,8 @@ public struct NoopButtonStyle: ButtonStyle {
             .frame(minHeight: multiline ? 56 : NoopButtonMetrics.minHitTarget)
             .contentShape(Rectangle())
             .background(NoopButtonBackground(appearance: appearance))
-            .clipShape(RoundedRectangle(cornerRadius: forge && !multiline ? NoopButtonMetrics.height / 2
-                                                                         : NoopButtonMetrics.cornerRadius,
+            .clipShape(RoundedRectangle(cornerRadius: forge ? NoopButtonMetrics.forgeCornerRadius
+                                                            : NoopButtonMetrics.cornerRadius,
                                         style: .continuous))
             .opacity(isEnabled ? opacity : NoopButtonMetrics.disabledOpacity)
             .scaleEffect(scale)
@@ -279,7 +282,7 @@ public struct NoopButton: View {
 // MARK: - Prominent system buttons
 
 /// A screen's main system button. The shipped design keeps the solid `.borderedProminent`; the new design
-/// draws it as a tinted capsule, the same quiet main action `NoopButtonStyle` gives there, so a page built on
+/// draws it tinted at the card corner, the same quiet main action `NoopButtonStyle` gives there, so a page built on
 /// system buttons does not end in a solid bar the rest of the design no longer has.
 public struct NoopProminentButtonStyle: PrimitiveButtonStyle {
     public init() {}
@@ -287,7 +290,8 @@ public struct NoopProminentButtonStyle: PrimitiveButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         #if os(iOS)
         if NoopVisualStyle.skin == .forge {
-            Button(configuration).buttonStyle(.bordered).buttonBorderShape(.capsule)
+            Button(configuration).buttonStyle(.bordered)
+                .buttonBorderShape(.roundedRectangle(radius: NoopButtonMetrics.forgeCornerRadius))
         } else {
             Button(configuration).buttonStyle(.borderedProminent)
         }
@@ -298,6 +302,6 @@ public struct NoopProminentButtonStyle: PrimitiveButtonStyle {
 }
 
 public extension PrimitiveButtonStyle where Self == NoopProminentButtonStyle {
-    /// `.borderedProminent` in the shipped design, a tinted capsule in the new one.
+    /// `.borderedProminent` in the shipped design, tinted at the card corner in the new one.
     static var noopProminent: NoopProminentButtonStyle { NoopProminentButtonStyle() }
 }

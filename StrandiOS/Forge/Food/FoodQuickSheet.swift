@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 
 /// Calories without a food: a canteen plate, a restaurant meal.
 struct FoodQuickSheet: View {
@@ -23,12 +24,14 @@ struct FoodQuickSheet: View {
                 TextField("What was it?", text: $name)
                 Section("Energy") {
                     TextField("kcal", value: $kcal, format: .number).keyboardType(.numberPad)
+                        .font(ForgeFont.figure(22))
                 }
                 Section("If you know them") {
                     TextField("Protein (g)", value: $protein, format: .number).keyboardType(.decimalPad)
                     TextField("Carbs (g)", value: $carbs, format: .number).keyboardType(.decimalPad)
                     TextField("Fat (g)", value: $fat, format: .number).keyboardType(.decimalPad)
                 }
+                .monospacedDigit()
                 DatePicker("Time", selection: $time)
             }
             .navigationTitle("Calories")
@@ -38,6 +41,7 @@ struct FoodQuickSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: confirm).disabled(!valid) }
             }
         }
+        .tint(ForgeColor.nutritionInk)
         .presentationDetents([.medium, .large])
     }
 

@@ -9,30 +9,39 @@ import UIKit
 // reply's icon row, the status line while the coach works, voice and photo bubbles, the recording strip
 // and the start cards. `CoachView` composes them.
 
+// MARK: - Redesign gate
+
+/// Whether the coach wears the redesign's look (ASCII Horizon): the Forge skin on iPhone. macOS and the standard
+/// skin keep the look they shipped with. Presentation only; analysis migration required: no.
+enum CoachForgeLook {
+    static var isActive: Bool {
+        #if os(iOS)
+        return NoopVisualStyle.skin == .forge
+        #else
+        return false
+        #endif
+    }
+}
+
 // MARK: - Portrait
 
 /// The coach's portrait at the top of a chat: large, with a soft glow taken from the portrait's own
 /// colours, the name and what the coach is doing. It scrolls away with the chat; the header then shows
-/// the small portrait.
+/// the small portrait. In the redesign an empty chat greets with the coach's ASCII orb instead
+/// (`showsOrb`), and the portrait stands without glow or shadow.
 struct CoachChatHero: View {
     let name: String
     let status: String
     let isPrivate: Bool
     var size: CGFloat = 96
+    /// The redesign's greeting moment: the orb in place of the portrait while the chat is still empty.
+    var showsOrb = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 10) {
-            ZStack {
-                // The portrait blurred behind itself: the glow has the coach's own colours.
-                CoachAvatarView(size: size * 1.25)
-                    .blur(radius: 28)
-                    .opacity(0.55)
-                    .accessibilityHidden(true)
-                CoachAvatarView(size: size)
-                    .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-            }
-            .frame(height: size * 1.25)
+            portrait
+                .frame(height: size * 1.25)
             VStack(spacing: 3) {
                 Text(name)
                     .font(StrandFont.title2.weight(.semibold))
@@ -51,6 +60,36 @@ struct CoachChatHero: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 8)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var portrait: some View {
+        #if os(iOS)
+        if CoachForgeLook.isActive {
+            if showsOrb {
+                // Decorative (hidden from VoiceOver, outside hit testing); the name and status below carry the words.
+                ForgeAsciiArt(scene: .orb, height: size * 1.25, columns: 56)
+            } else {
+                // Flat, as every surface of the redesign: no glow and no cast shadow.
+                CoachAvatarView(size: size)
+            }
+        } else {
+            glowingPortrait
+        }
+        #else
+        glowingPortrait
+        #endif
+    }
+
+    private var glowingPortrait: some View {
+        ZStack {
+            // The portrait blurred behind itself: the glow has the coach's own colours.
+            CoachAvatarView(size: size * 1.25)
+                .blur(radius: 28)
+                .opacity(0.55)
+                .accessibilityHidden(true)
+            CoachAvatarView(size: size)
+                .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        }
     }
 }
 
@@ -151,7 +190,8 @@ struct CoachReplyActions: View {
 
 /// What the coach is doing, in words, beside its portrait: "Svea is reading your sleep" while a tool
 /// runs, "Svea is writing" otherwise. A gentle shimmer says it is live; Reduce Motion, Low Power Mode and
-/// "Reduce motion in NOOP" hold it still (`NoopMotionState`).
+/// "Reduce motion in NOOP" hold it still (`NoopMotionState`). In the redesign a small orb stands in for the
+/// portrait and its calm band is the only movement: the words stay still, so one thing moves, not two.
 struct CoachThinkingLine: View {
     let name: String
     let tool: CoachTool?
@@ -164,20 +204,42 @@ struct CoachThinkingLine: View {
     /// Read on every change, not only on appear: Low Power Mode can switch on while the coach is still working.
     private var still: Bool { motion.poseStill(reduceMotion) }
 
+    /// The small thinking orb's side in the redesign: large enough for its glyphs to read as a sphere.
+    static let orbSide: CGFloat = 44
+
+    /// Whether the words shimmer: not in the redesign, where the orb's band carries the movement.
+    private var shimmers: Bool { !still && !CoachForgeLook.isActive }
+
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            CoachAvatarView(size: avatarSize)
+            mark
             label
                 .font(StrandFont.subhead)
                 .foregroundStyle(StrandPalette.textSecondary)
-                .overlay { if !still { shimmer.mask(label.font(StrandFont.subhead)) } }
+                .overlay { if shimmers { shimmer.mask(label.font(StrandFont.subhead)) } }
                 .contentTransition(.opacity)
                 .animation(.easeOut(duration: 0.2), value: tool)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .onAppear { setShimmer(running: !still) }
-        .onChange(of: still) { nowStill in setShimmer(running: !nowStill) }
+        .onAppear { setShimmer(running: shimmers) }
+        .onChange(of: still) { _ in setShimmer(running: shimmers) }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var mark: some View {
+        #if os(iOS)
+        if CoachForgeLook.isActive {
+            // About eight frames a second, still under Reduce Motion, Low Power Mode and the app's own setting
+            // (`ForgeAsciiArt` gates it); decorative, so VoiceOver reads only the words.
+            ForgeAsciiArt(scene: .orb, height: Self.orbSide, columns: 11, thinking: true)
+                .frame(width: Self.orbSide, height: Self.orbSide)
+        } else {
+            CoachAvatarView(size: avatarSize)
+        }
+        #else
+        CoachAvatarView(size: avatarSize)
+        #endif
     }
 
     /// Starts the sweep, or parks it at its start with no animation so a later start begins cleanly.
@@ -375,7 +437,7 @@ struct CoachStartCards: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
                     .padding(14)
-                    .liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .modifier(CoachStartCardSurface())
                 }
                 .buttonStyle(LiquidPressStyle())
                 .disabled(disabled)
@@ -394,6 +456,22 @@ struct CoachStartCards: View {
         if ["stress"].contains(where: p.contains) { return "waveform.path.ecg" }
         if ["goal", "ziel"].contains(where: p.contains) { return "target" }
         return symbols[index % symbols.count]
+    }
+}
+
+/// A start card's ground: glass in the shipped look; in the redesign a flat card with its 1-point edge, since
+/// glass is kept for floating controls (STYLE.md).
+private struct CoachStartCardSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if CoachForgeLook.isActive {
+            content.forgeCard(radius: ForgeRadius.card, padding: 0)
+        } else {
+            content.liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        #else
+        content.liquidGlass(in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        #endif
     }
 }
 

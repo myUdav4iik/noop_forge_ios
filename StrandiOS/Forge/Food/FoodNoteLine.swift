@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// The day's food note as one line on the Day view; a tap opens what it is made of. The whole card is in History.
@@ -9,24 +10,29 @@ struct FoodNoteLine: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 8) {
+            HStack(spacing: NoopMetrics.space2) {
                 Label("Nutrition quality", systemImage: "leaf.fill")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(ForgeColor.text)
+                    .font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.text)
                     .labelStyle(TintedIconLabel(tint: ForgeColor.nutrientLeaf))
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 if let note {
-                    Text("\(FoodText.note(note.score)) · \(FoodText.noteWord(note.score))")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(FoodQualityRing.tint(note.score))
-                        .monospacedDigit().contentTransition(.numericText())
+                    // The figure in the instrument's face, the word beside it in the score's colour.
+                    HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
+                        ForgeFont.figureText(FoodText.note(note.score), size: 17).foregroundStyle(ForgeColor.text)
+                            .contentTransition(.numericText())
+                        Text(verbatim: FoodText.noteWord(note.score)).font(ForgeFont.body.weight(.semibold))
+                            .foregroundStyle(FoodQualityRing.tint(note.score))
+                    }
+                    .lineLimit(1)
                 } else {
-                    Text(verbatim: "–").font(.subheadline).foregroundStyle(ForgeColor.secondary)
+                    ForgeFont.figureText("–", size: 17).foregroundStyle(ForgeColor.secondary)
                 }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(ForgeColor.tertiary)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, NoopMetrics.space4)
             .frame(minHeight: 48)
-            .background(ForgeCardSurface(radius: ForgeRadius.card))
+            .forgeCard(padding: 0)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

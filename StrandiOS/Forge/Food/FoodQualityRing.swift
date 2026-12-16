@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 
 /// The note as a ring that fills to 10, in a colour that says how good it is, the note itself inside.
 struct FoodQualityRing: View {
@@ -13,10 +14,9 @@ struct FoodQualityRing: View {
                 .stroke(Self.tint(score), style: StrokeStyle(lineWidth: size * 0.1, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 0) {
-                Text(score.map(FoodText.note) ?? "–")
-                    .font(ForgeFont.rounded(size * 0.3, .bold)).foregroundStyle(ForgeColor.text)
-                    .monospacedDigit().contentTransition(.numericText())
-                Text(verbatim: "/ 10").font(.caption2).foregroundStyle(ForgeColor.secondary)
+                ForgeFont.figureText(score.map(FoodText.note) ?? "–", size: size * 0.3).foregroundStyle(ForgeColor.text)
+                    .contentTransition(.numericText())
+                Text(verbatim: "/ 10").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
             }
         }
         .frame(width: size, height: size)

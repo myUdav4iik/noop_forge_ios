@@ -75,9 +75,9 @@ struct StudioEatingCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
                 .fill(chosen ? ForgeColor.food.opacity(0.14) : ForgeColor.fill))
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
         }
         .buttonStyle(StudioPressStyle())
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
@@ -105,9 +105,9 @@ struct StudioEatingCard: View {
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .background(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
                 .fill(ForgeColor.fill))
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
         }
         .buttonStyle(StudioPressStyle())
         .accessibilityAddTraits(chosen ? [.isSelected] : [])

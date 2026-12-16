@@ -14,12 +14,12 @@ struct FoodGoalsSection: View {
             Toggle("Fixed calorie goal", isOn: fixedOn)
             if fixedKcal > 0 {
                 Stepper(value: $fixedKcal, in: 1_200...6_000, step: 50) {
-                    LabeledContent("Goal", value: "\(FoodText.kcal(fixedKcal)) kcal")
+                    LabeledContent("Goal", value: "\(FoodText.kcal(fixedKcal)) kcal").monospacedDigit()
                 }
             }
-            Stepper(value: $protein, in: 10...40, step: 5) { LabeledContent("Protein", value: "\(Int(protein)) %") }
-            Stepper(value: $carbs, in: 20...65, step: 5) { LabeledContent("Carbs", value: "\(Int(carbs)) %") }
-            Stepper(value: $fat, in: 15...45, step: 5) { LabeledContent("Fat", value: "\(Int(fat)) %") }
+            Stepper(value: $protein, in: 10...40, step: 5) { LabeledContent("Protein", value: "\(Int(protein)) %").monospacedDigit() }
+            Stepper(value: $carbs, in: 20...65, step: 5) { LabeledContent("Carbs", value: "\(Int(carbs)) %").monospacedDigit() }
+            Stepper(value: $fat, in: 15...45, step: 5) { LabeledContent("Fat", value: "\(Int(fat)) %").monospacedDigit() }
         } header: {
             Text("Goals")
         } footer: {

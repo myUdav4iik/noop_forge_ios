@@ -62,7 +62,7 @@ struct FoodMealEditor: View {
                     }
                     .onDelete(perform: remove)
                     Button("Add a food", systemImage: "plus.circle.fill", action: pick)
-                        .foregroundStyle(ForgeColor.food)
+                        .foregroundStyle(ForgeSection.nutrition.accent)
                 } header: {
                     Text("Foods")
                 } footer: {
@@ -74,7 +74,7 @@ struct FoodMealEditor: View {
                 if case .edit(let meal) = target {
                     Section {
                         Button("Delete meal", systemImage: "trash", role: .destructive) { delete(meal) }
-                            .foregroundStyle(ForgeColor.nutrientRed)
+                            .foregroundStyle(ForgeColor.destructive)
                     }
                 }
             }
@@ -90,7 +90,9 @@ struct FoodMealEditor: View {
             .sheet(isPresented: $picking) { FoodPickSheet(model: model, add: add).environmentObject(repo) }
             .sensoryFeedback(.increase, trigger: lines.count)
         }
-        .tint(ForgeColor.accent)
+        // The Nutrition tab's own ink for Save, Cancel and adding, as its other sheets (one colour per place, review
+        // 2026-11-28).
+        .tint(ForgeSection.nutrition.accent)
     }
 
     private var isNew: Bool { if case .new = target { true } else { false } }

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// One pinned nutrient for the day: the amount eaten against the recommended one, and a thin bar.
@@ -8,17 +9,23 @@ struct FoodPinnedRow: View {
     let row: FoodNutrientReport.Row?
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: NoopMetrics.space3) {
             FoodNutrientBadge(nutrient: nutrient)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                // The same row as the nutrient page's (`FoodNutrientRow`): figures in the monospaced face at the
+                // trailing edge, the bar under the name.
+                HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
                     Text(FoodText.nutrient(nutrient)).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
-                    Spacer()
-                    Text(FoodText.amount(eaten, nutrient)).font(.subheadline).bold().foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: NoopMetrics.space2)
+                    ForgeFont.figureText(FoodText.amount(eaten, nutrient), size: 15).foregroundStyle(ForgeColor.text)
+                        .lineLimit(1).fixedSize()
+                        .contentTransition(.numericText())
                     if let reference = row?.reference {
                         Text(reference.kind == .atLeast ? "of \(FoodText.amount(reference.amount, nutrient))"
                                                         : "max \(FoodText.amount(reference.amount, nutrient))")
-                            .font(.footnote).foregroundStyle(ForgeColor.secondary)
+                            .font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+                            .lineLimit(1).fixedSize()
                     }
                 }
                 if let reference = row?.reference {

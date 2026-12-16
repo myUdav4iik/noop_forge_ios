@@ -17,9 +17,7 @@ public enum NoopMetrics {
     public static var sectionGap: CGFloat { NoopVisualStyle.skin == .forge ? 24 : 22 }
     /// The room the new design's Today keeps between the rings and whatever follows them, more than an
     /// ordinary section break so the hero card reads as the page's head rather than as the first of a
-    /// list. iOS splits it (under the chamber, then over the tiles); Android applies it in one place.
-    /// Declared here because this package is where a measure both platforms keep has to live: Android's
-    /// copy is generated from it (`Tools/design_tokens.py`).
+    /// list. iOS splits it (under the chamber, then over the tiles).
     public static let heroGap: CGFloat = 32
     /// The part of [heroGap] that sits directly under the hero card on iOS; the rest is the tile area's
     /// own top padding, so a card that brings its own room (the day's hint) lands inside the gap.
@@ -173,9 +171,10 @@ public struct NoopCard<Content: View>: View {
     public init(padding: CGFloat = NoopMetrics.cardPadding, tint: Color? = nil,
                 cornerRadius: CGFloat = NoopMetrics.cardRadius, kind: NoopCardKind? = nil,
                 @ViewBuilder content: @escaping () -> Content) {
-        // The new design's cards take Apple's tighter corner where a caller kept the shipped default.
+        // The new design's cards take STYLE.md's card corner (12, as `ForgeRadius.card`) where a caller kept the
+        // shipped default, so shared screens' cards match the Forge pages beside them.
         self.padding = padding; self.tint = tint
-        self.cornerRadius = NoopVisualStyle.skin == .forge && cornerRadius == NoopMetrics.cardRadius ? 14 : cornerRadius
+        self.cornerRadius = NoopVisualStyle.skin == .forge && cornerRadius == NoopMetrics.cardRadius ? 12 : cornerRadius
         self.kind = kind; self.content = content
     }
     public var body: some View {

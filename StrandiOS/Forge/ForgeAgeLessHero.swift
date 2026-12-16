@@ -18,6 +18,7 @@ struct ForgeAgeLessHero: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(ForgeColor.tertiary)
+                        .accessibilityHidden(true)
                 }
                 if let week {
                     let age = week.result.healthspanAge, actual = week.result.chronologicalAge
@@ -30,8 +31,7 @@ struct ForgeAgeLessHero: View {
                         VStack(alignment: .leading, spacing: 4) {
                             if let pace = week.pace {
                                 Text("Aging speed").font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-                                Text(ForgeAgingSpeed.paceText(pace))
-                                    .font(ForgeFont.rounded(34, .light)).monospacedDigit()
+                                ForgeFont.figureText(ForgeAgingSpeed.paceText(pace), size: 34)
                                     .foregroundStyle(pace < 1 ? ForgeColor.chargeInk : ForgeColor.effortInk)
                                 Text(HealthspanSection.paceState(pace).localizedCapitalized)
                                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
@@ -50,7 +50,7 @@ struct ForgeAgeLessHero: View {
             .forgeCard(radius: ForgeRadius.card, padding: 16,
                        wash: week.map { $0.result.healthspanAge <= $0.result.chronologicalAge ? ForgeColor.charge : ForgeColor.effort })
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
     }
 }
 
@@ -64,7 +64,7 @@ struct ForgeAgeLessBuilding: View {
         let need = HealthspanWindow.minimumNights
         let nights = min(gap?.nights ?? 0, need)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Reading your first nights").font(ForgeFont.rounded(26, .bold)).foregroundStyle(ForgeColor.text)
+            Text("Reading your first nights").font(.system(.title2, weight: .bold)).foregroundStyle(ForgeColor.text)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(nights) of \(need) nights").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
@@ -127,10 +127,10 @@ struct ForgeAgeLessDriverView: View {
                                 .foregroundStyle(ForgeColor.secondary)
                         }
                     }
-                    Text(HealthspanSection.signedYears(years)).font(ForgeFont.rounded(48, .bold))
+                    ForgeFont.figureText(HealthspanSection.signedYears(years), size: 48)
                         .foregroundStyle(years <= 0 ? ForgeColor.chargeInk : ForgeColor.effortInk)
                     Text(sentence(years: years, rank: rank))
-                        .font(ForgeFont.rounded(20, .semibold)).foregroundStyle(ForgeColor.text)
+                        .font(.system(.title3, weight: .semibold)).foregroundStyle(ForgeColor.text)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .forgeCard(radius: ForgeRadius.card, padding: 16, wash: years <= 0 ? ForgeColor.charge : ForgeColor.effort)
@@ -156,7 +156,7 @@ struct ForgeAgeLessDriverView: View {
             HStack(alignment: .center, spacing: 14) {
                 CoachPicture(main: pic.main, accentA: pic.accentA, accentB: pic.accentB, tint: tint)
                     .frame(width: CoachPictureSize.medium, height: CoachPictureSize.medium)
-                Text(ForgeDriverExplainer.fact(component)).font(ForgeFont.rounded(22, .semibold))
+                Text(ForgeDriverExplainer.fact(component)).font(.system(.title3, weight: .semibold))
                     .foregroundStyle(ForgeColor.text).fixedSize(horizontal: false, vertical: true)
             }
             Text(ForgeDriverExplainer.why(component)).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
@@ -177,17 +177,17 @@ struct ForgeAgeLessDriverView: View {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(HealthspanSection.value(component, lever.currentValue)) → \(HealthspanSection.value(component, lever.newValue))")
-                            .font(ForgeFont.rounded(22, .bold)).foregroundStyle(ForgeColor.text)
+                            .font(ForgeFont.figure(22)).foregroundStyle(ForgeColor.text)
                         ForgeAgeLessGoalButton(lever: lever)
                     }
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(HealthspanSection.signedNumber(lever.years)).font(ForgeFont.figure(22)).foregroundStyle(ForgeColor.chargeInk)
+                        ForgeFont.figureText(HealthspanSection.signedNumber(lever.years), size: 22).foregroundStyle(ForgeColor.chargeInk)
                         Text("years").font(ForgeFont.caption).foregroundStyle(ForgeColor.tertiary)
                     }
                 }
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(ForgeColor.fill))
+                .background(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous).fill(ForgeColor.raised))
             }
             Text(ForgeDriverExplainer.motivation(helping: years <= 0)).font(.system(.body, weight: .semibold))
                 .foregroundStyle(years <= 0 ? ForgeColor.chargeInk : ForgeColor.effortInk)
@@ -252,7 +252,7 @@ struct ForgeAgeLessDriverView: View {
                 Text(steady ? String(localized: "Steady over these weeks.")
                      : better ? String(localized: "Moving in your favour over these weeks.")
                      : String(localized: "Moving against you over these weeks."))
-                    .font(ForgeFont.rounded(18, .semibold)).foregroundStyle(ForgeColor.text)
+                    .font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                 Chart {
                     RuleMark(y: .value("None", 0)).foregroundStyle(ForgeColor.separator)
                     ForEach(points, id: \.index) { p in

@@ -9,7 +9,7 @@ struct ForgeSearchView: View {
     @State private var query = ""
     @AppStorage("forge.search.recent") private var recentRaw = ""
     @FocusState private var focused: Bool
-    @State private var scrolledPast = false
+    @State private var showsAllMetrics = false
 
     /// Where a screen result goes. Each case pushes the value its stack already knows.
     enum Target: Hashable {
@@ -50,7 +50,7 @@ struct ForgeSearchView: View {
                    keywords: ["lab book", "biomarkers", "blood tests", "blood pressure", "cholesterol", "imaging", "appointment"]),
             Screen(title: String(localized: "What works"), place: health, symbol: "wand.and.sparkles", target: .more(.insightsHub),
                    keywords: ["insights", "habits", "alcohol", "patterns", "effects"]),
-            Screen(title: String(localized: "Journal"), place: health, symbol: "book.closed.fill", target: .more(.insights),
+            Screen(title: String(localized: "Journal"), place: health, symbol: "book.closed.fill", target: .forge(.journal),
                    keywords: ["log", "behaviour", "experiment", "caffeine", "alcohol", "supplement", "medication", "mood", "habit"]),
             Screen(title: String(localized: "Momentum"), place: health, symbol: "bolt.horizontal", target: .more(.momentum), keywords: ["priority", "what matters", "levers"]),
             Screen(title: String(localized: "Your scoring model"), place: profile, symbol: "brain.head.profile", target: .more(.intelligence),
@@ -83,60 +83,74 @@ struct ForgeSearchView: View {
     private var recents: [String] { recentRaw.split(separator: "|").map(String.init).filter { !$0.isEmpty } }
 
     var body: some View {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                ForgeDetailHeader(overline: nil, title: String(localized: "Search"), scrolledPast: $scrolledPast)
-                field
-                if q.isEmpty {
-                    recentSection
-                } else {
-                    results(q)
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        VStack(spacing: 0) {
+            field
+                .padding(.horizontal, NoopMetrics.screenHPadding)
+                .padding(.vertical, NoopMetrics.space2)
+            ScrollView {
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    if q.isEmpty { recentSection } else { results(q) }
                 }
+                .padding(.horizontal, NoopMetrics.screenHPadding)
+                .padding(.vertical, NoopMetrics.space4)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .id(q)
+            .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(ForgeBackground(tab: .health))
-        .forgeDetailBar(title: String(localized: "Search"), showsTitle: scrolledPast)
-        .onAppear { focused = true }
+        .background(ForgeColor.canvas.ignoresSafeArea())
+        .navigationTitle("Search")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if q.isEmpty { focused = true } }
+        .onChange(of: q) { _, _ in showsAllMetrics = false }
     }
 
     private var field: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(ForgeColor.secondary)
+        HStack(spacing: NoopMetrics.space2) {
+            Image(systemName: "magnifyingglass").foregroundStyle(ForgeColor.secondary).accessibilityHidden(true)
             TextField("Metrics, screens, settings", text: $query)
                 .focused($focused)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
                 .submitLabel(.search)
-                .onSubmit { remember(query) }
+                .onSubmit { remember(query); focused = false }
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(ForgeColor.tertiary) }
-                    .accessibilityLabel(Text("Clear search"))
+                Button { query = ""; focused = true } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(ForgeColor.secondary)
+                        .frame(width: NoopMetrics.controlHeight, height: NoopMetrics.controlHeight)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("Clear search"))
             }
         }
-        .font(.system(.body))
-        .padding(.horizontal, 12)
-        .frame(minHeight: 44)
-        .background(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous).fill(ForgeColor.fill))
+        .font(.body)
+        .padding(.leading, NoopMetrics.space3)
+        .frame(minHeight: NoopMetrics.controlHeight)
+        .background(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous).fill(ForgeColor.fill))
     }
 
     // MARK: Results
 
     @ViewBuilder private func results(_ q: String) -> some View {
-        let metrics = MetricCatalog.all.filter { Self.matches(q, $0.title, [$0.category]) }.prefix(8)
+        let matches = MetricCatalog.all.filter { Self.matches(q, $0.title, [$0.category]) }
+        let metrics = matches.prefix(showsAllMetrics ? matches.count : 8)
         let screens = Self.screens.filter { Self.matches(q, $0.title, $0.keywords) }
-        let settings = SettingsSearchCatalog.matching(q).prefix(6)
+        let settings = SettingsSearchCatalog.matching(q)
         if metrics.isEmpty && screens.isEmpty && settings.isEmpty {
-            Text("Nothing found for “\(q)”.").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+            ForgeEmptyState(section: .today, title: String(localized: "Nothing found for “\(q)”."))
         }
         if !metrics.isEmpty {
-            ForgeSectionTitle(title: "Metrics")
+            if matches.count > 8 {
+                ForgeSectionTitle(title: "Metrics", action: (
+                    label: showsAllMetrics ? "Show less" : "Show all", run: { showsAllMetrics.toggle() }))
+            } else {
+                ForgeSectionTitle(title: "Metrics")
+            }
             ForgeGroup {
                 ForEach(Array(metrics.enumerated()), id: \.element.id) { index, m in
                     if index > 0 { ForgeRowDivider() }
                     NavigationLink(value: TabRoute.metricSourced(key: m.key, source: m.source)) {
-                        ForgeRow(systemImage: m.icon, tint: ForgeColor.charge, title: m.title, subtitle: m.sourceLabel)
+                        ForgeRow(systemImage: m.icon, tint: ForgeColor.accent, title: m.title, subtitle: m.sourceLabel)
                     }
                     .simultaneousGesture(TapGesture().onEnded { remember(q) })
                 }
@@ -159,11 +173,14 @@ struct ForgeSearchView: View {
         if !settings.isEmpty {
             ForgeSectionTitle(title: "Settings")
             ForgeGroup {
-                ForEach(Array(settings.enumerated()), id: \.offset) { index, entry in
+                ForEach(Array(settings.enumerated()), id: \.element.id) { index, entry in
                     if index > 0 { ForgeRowDivider() }
-                    NavigationLink(value: MoreDestination.settingsSearch(q)) {
-                        ForgeRow(systemImage: "gearshape.fill", tint: .gray, title: String(localized: entry.title),
-                                 subtitle: String(localized: "Settings"))
+                    let page = SettingsPage.page(containing: entry.id)
+                    let label = String(localized: entry.title)
+                    let parent = String(localized: page.title)
+                    NavigationLink(value: ForgeRoute.settingsSection(entry.id)) {
+                        ForgeRow(systemImage: page.icon, tint: ForgeColor.secondary, title: label,
+                                 subtitle: parent == label ? nil : parent)
                     }
                     .simultaneousGesture(TapGesture().onEnded { remember(q) })
                 }
@@ -192,22 +209,28 @@ struct ForgeSearchView: View {
     @ViewBuilder private var recentSection: some View {
         if !recents.isEmpty {
             ForgeSectionTitle(title: "Recent", action: ("Clear", { recentRaw = "" }))
-            FlowRows(spacing: 8) {
+            FlowRows(spacing: NoopMetrics.space2) {
                 ForEach(recents, id: \.self) { r in
                     ForgeChip(title: r) { query = r }
                 }
             }
-        } else {
-            VStack(spacing: 14) {
-                CoachPicture(main: "magnifyingglass", accentA: "sparkle", accentB: "star.fill", tint: ForgeColor.accent)
-                    .frame(width: CoachPictureSize.large, height: CoachPictureSize.large)
-                Text("Search for a metric like HRV, a screen like Workouts, or a setting like the alarm.")
-                    .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 24)
         }
+        ForgeSectionTitle(title: "Quick actions")
+        ForgeGroup {
+            NavigationLink(value: MoreDestination.alarms) {
+                ForgeRow(systemImage: "alarm", tint: ForgeColor.rest, title: String(localized: "Smart alarm"))
+            }
+            ForgeRowDivider()
+            NavigationLink(value: MoreDestination.devices) {
+                ForgeRow(systemImage: "sensor.tag.radiowaves.forward", tint: ForgeColor.charge, title: String(localized: "Devices"))
+            }
+            ForgeRowDivider()
+            NavigationLink(value: MoreDestination.settingsPage(.appearance)) {
+                ForgeRow(systemImage: SettingsPage.appearance.icon, tint: ForgeColor.accent,
+                         title: String(localized: SettingsPage.appearance.title))
+            }
+        }
+        .buttonStyle(LiquidPressStyle())
     }
 
     private func remember(_ q: String) {
@@ -216,17 +239,32 @@ struct ForgeSearchView: View {
         recentRaw = ([term] + recents.filter { $0.caseInsensitiveCompare(term) != .orderedSame }).prefix(8).joined(separator: "|")
     }
 }
+
+/// Keep the entire destination page available. Only the first presentation jumps to the matching section.
+struct ForgeSettingsSearchDestination: View {
+    let section: SettingsSectionID
+    @State private var landed = false
+
+    var body: some View {
+        let page = SettingsPage.page(containing: section)
+        ScrollViewReader { reader in
+            SettingsPageDestination(page: page)
+                .task {
+                    guard !landed, !page.isStandaloneScreen, page.sectionIDs.first != section else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    reader.scrollTo(section, anchor: .top)
+                    landed = true
+                }
+        }
+    }
+}
+
 /// The magnifier every redesigned tab carries in its header: one search for metrics, screens and settings.
 struct ForgeSearchButton: View {
     var body: some View {
         NavigationLink(value: ForgeRoute.search) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(.body, weight: .semibold))
-                .foregroundStyle(ForgeColor.text)
-                .frame(width: 36, height: 36)
-                .forgeGlassCapsule()
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            ForgeHeaderIcon(symbol: "magnifyingglass")
         }
         .accessibilityLabel(Text("Search"))
     }

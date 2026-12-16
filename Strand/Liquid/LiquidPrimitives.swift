@@ -684,11 +684,15 @@ extension View {
 /// The "this card was pressed" response for any tappable liquid card — a small settle inward plus a
 /// touch of dimming. Cheap (a transform), so it's free on static cards and makes every tap feel physical.
 struct LiquidPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.975 : 1)
-            .opacity(configuration.isPressed ? 0.86 : 1)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+        let still = motion.poseStill(reduceMotion)
+        return configuration.label
+            .scaleEffect(configuration.isPressed && !still ? 0.977 : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(still ? nil : .spring(response: 0.26, dampingFraction: 0.82), value: configuration.isPressed)
     }
 }
 

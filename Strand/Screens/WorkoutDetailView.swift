@@ -327,8 +327,7 @@ struct WorkoutDetailView: View {
     private func recoveryStat(_ label: String, value: Int?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label).strandOverline()
-            Text(value.map { "\($0)" } ?? "–")
-                .font(StrandFont.number(24))
+            StrandFont.numberText(value.map { "\($0)" } ?? "–", size: 24)
                 .foregroundStyle(value.map { $0 >= 0 ? StrandPalette.statusPositive
                                                      : StrandPalette.statusWarningForeground }
                                  ?? StrandPalette.textTertiary)

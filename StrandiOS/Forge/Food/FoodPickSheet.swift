@@ -49,6 +49,8 @@ struct FoodPickSheet: View {
                 FoodPortionSheet(item: item, model: model, lastGrams: search.lastGrams[item.id], add: chosen)
             }
         }
+        // The Nutrition tab's own ink, as the add sheet this one mirrors (one colour per place, review 2026-11-28).
+        .tint(ForgeSection.nutrition.accent)
     }
 
     private func close() { dismiss() }

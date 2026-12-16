@@ -76,7 +76,7 @@ struct StudioSessionCard: View {
                             .font(.system(.footnote, weight: .bold))
                             .accessibilityHidden(true)
                         Text(StudioSessionText.title(session))
-                            .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .bold))
+                            .font(.system(compact ? .subheadline : .headline, weight: .bold))
                             .lineLimit(2)
                         if session.isKey {
                             Image(systemName: "key.fill")
@@ -98,7 +98,7 @@ struct StudioSessionCard: View {
                 // The minutes as the card's one figure: bold and large, the unit small beside it.
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(session.minutes, format: .number)
-                        .font(.system(compact ? .title3 : .title2, design: .rounded, weight: .bold))
+                        .font(.system(compact ? .title3 : .title2, design: .monospaced, weight: .bold))
                         .monospacedDigit()
                     Text(String(localized: "min"))
                         .font(.system(.caption2, weight: .semibold))
@@ -254,7 +254,7 @@ struct StudioWeekMix: View {
                     .frame(height: 12)
                     // The same hours as the plan's photo shows for the week, so the two never read differently.
                     Text(StudioStrategyText.duration(total))
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .font(.system(.subheadline, design: .monospaced, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(ForgeColor.text)
                         .fixedSize()
@@ -298,15 +298,19 @@ struct StudioProminentText: ViewModifier {
     }
 }
 
-/// The press feedback of the Studio's tiles and cards: a slight give under the finger, none with Reduce Motion.
+/// The press feedback of the Studio's tiles and cards, the app's one card press (STYLE.md): 97.7 % and dimmed to 82 %
+/// on a 0.26 s spring. Still (no give, the dimming kept) under Reduce Motion, Low Power Mode and quiet motion.
 struct StudioPressStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Not private: a private stored property would make the memberwise initialiser callers use private too.
+    @ObservedObject var motion = NoopMotionState.shared
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .opacity(configuration.isPressed && reduceMotion ? 0.8 : 1)
-            .animation(.spring(duration: 0.2), value: configuration.isPressed)
+        let still = motion.poseStill(reduceMotion)
+        return configuration.label
+            .scaleEffect(configuration.isPressed && !still ? 0.977 : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(still ? nil : .spring(response: 0.26, dampingFraction: 0.82), value: configuration.isPressed)
     }
 }
 

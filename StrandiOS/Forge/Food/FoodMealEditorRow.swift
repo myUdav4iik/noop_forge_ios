@@ -2,6 +2,7 @@
 import SwiftUI
 import StrandCore
 import WhoopStore
+import StrandDesign
 
 /// One food of the builder: its picture and name, what this amount brings, and the amount to change in place.
 struct FoodMealEditorRow: View {
@@ -12,15 +13,16 @@ struct FoodMealEditorRow: View {
     @State private var typed = ""
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: NoopMetrics.space3) {
             FoodThumbnail(motif: FoodGroupMotif.forFoodId(item.foodId), size: 40)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                 Text(item.name).font(ForgeFont.body).foregroundStyle(ForgeColor.text).lineLimit(2)
                 Text("\(FoodText.kcal((item.per100g["energy_kcal"] ?? 0) * item.grams / 100)) kcal")
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).monospacedDigit()
+                    .contentTransition(.numericText())
             }
-            Spacer(minLength: 8)
-            HStack(spacing: 4) {
+            Spacer(minLength: NoopMetrics.space2)
+            HStack(spacing: NoopMetrics.space1) {
                 TextField(FoodText.grams(item.grams), text: $typed)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
@@ -30,7 +32,7 @@ struct FoodMealEditorRow: View {
                 Text("g").foregroundStyle(ForgeColor.secondary)
             }
             .font(ForgeFont.body)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, NoopMetrics.space3)
             .frame(minHeight: 44)
             .background(ForgeColor.fill, in: .capsule)
             // The whole capsule takes the tap: the number alone is too small a target.

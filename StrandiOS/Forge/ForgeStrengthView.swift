@@ -55,27 +55,25 @@ struct ForgeStrengthView: View {
 
     @ViewBuilder private var nextUp: some View {
         if let next = nextPlanned {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
+            // The page's one focal action: the routine in strong type, its day as a reading, Start in the training orange.
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                HStack(alignment: .firstTextBaseline) {
                     Text("Next up").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                    Spacer()
-                    Text(Self.dayText(next.day)).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    Spacer(minLength: NoopMetrics.space2)
+                    Text(Self.dayText(next.day)).font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
                 }
                 Text(next.routine.title).font(.system(.title2, weight: .bold)).foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("\(next.routine.exercises.count) exercises")
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)
                 Button { session.requestStrength(routines: [next.routine]) } label: {
                     Label("Start", systemImage: "play.fill")
-                        .font(.system(.body, weight: .semibold))
-                        .foregroundStyle(ForgeColor.onTrainingAccent)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Capsule().fill(ForgeColor.trainingAccent))
                 }
-                .buttonStyle(.plain)
-                .padding(.top, 10)
+                .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.trainingAccent, onTint: ForgeColor.onTrainingAccent))
+                .padding(.top, NoopMetrics.space3)
                 .accessibilityLabel(Text("Start \(next.routine.title)"))
             }
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         } else if hub.loaded {
             NavigationLink(value: MoreDestination.training) {
                 ForgeRow(systemImage: "calendar.badge.plus", tint: ForgeColor.trainingAccent, title: String(localized: "Plan a strength day"),
@@ -106,15 +104,16 @@ struct ForgeStrengthView: View {
         let tonnes = weeklyTonnes
         if tonnes.contains(where: { $0 > 0 }) {
             let top = max(tonnes.max() ?? 1, 0.1)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Volume").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                    Spacer()
-                    Text("tonnes lifted per week").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            let title = Text("Volume").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+            let legend = Text("tonnes lifted per week").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) { title; Spacer(minLength: NoopMetrics.space2); legend }
+                    VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) { title; legend }
                 }
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(Array(tonnes.enumerated()), id: \.offset) { i, t in
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        RoundedRectangle(cornerRadius: NoopMetrics.space1, style: .continuous)
                             .fill(ForgeColor.trainingAccent.opacity(i == tonnes.count - 1 ? 1 : 0.4))
                             .frame(height: max(4, 90 * t / top))
                             .frame(maxWidth: .infinity)
@@ -125,7 +124,8 @@ struct ForgeStrengthView: View {
                 .accessibilityLabel(Text("Volume per week"))
                 .accessibilityValue(Text(tonnes.map { String(format: "%.1f", $0) }.joined(separator: ", ")))
                 if let last = tonnes.last {
-                    Text("\(last.formatted(.number.precision(.fractionLength(1)))) t").font(ForgeFont.caption.weight(.semibold))
+                    // The latest week as a reading under its bar: monospaced, stable digits.
+                    Text("\(last.formatted(.number.precision(.fractionLength(1)))) t").font(ForgeFont.metadata)
                         .foregroundStyle(ForgeColor.text)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                         .accessibilityHidden(true)
@@ -134,7 +134,7 @@ struct ForgeStrengthView: View {
                     Text(change).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
             }
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         }
     }
 

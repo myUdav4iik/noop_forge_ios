@@ -139,8 +139,7 @@ public struct GoalHeroCard<Background: View>: View {
         // alignment there pushed the value and its caption apart.
         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
             HStack(spacing: 4) {
-                Text(verbatim: heroValue)
-                    .font(StrandFont.number(20))
+                StrandFont.numberText(heroValue, size: 20)
                     .foregroundStyle(StrandPalette.onDarkPrimary)
                     .lineLimit(1)
                     // A long figure ("105 sets / week") shrinks rather than losing its unit to "…".
@@ -174,8 +173,7 @@ public struct GoalHeroCard<Background: View>: View {
     private var figureBlock: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
-                Text(verbatim: heroValue)
-                    .font(StrandFont.number(44))
+                StrandFont.numberText(heroValue, size: 44)
                     .foregroundStyle(StrandPalette.onDarkPrimary)
                     .lineLimit(1)
                     // A long figure ("105 sets / week") shrinks rather than losing its unit to "…".
@@ -231,8 +229,7 @@ public struct GoalHeroCard<Background: View>: View {
                             .foregroundStyle(StrandPalette.onDarkSecondary)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: stat.value)
-                            .font(StrandFont.number(17))
+                        StrandFont.numberText(stat.value, size: 17)
                             .foregroundStyle(StrandPalette.onDarkPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -539,8 +536,7 @@ public struct InsightTile: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
             }
-            Text(verbatim: value)
-                .font(StrandFont.number(18))
+            StrandFont.numberText(value, size: 18)
                 .foregroundStyle(valueTone.map { $0 == .neutral ? StrandPalette.textPrimary : $0.foregroundColor }
                     ?? StrandPalette.textPrimary)
                 .lineLimit(1)

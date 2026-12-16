@@ -15,9 +15,10 @@ struct FoodRecipeSheet: View {
             Form {
                 TextField("Name", text: $name)
                 Stepper("Servings: \(servings)", value: $servings, in: 1...20)
+                    .monospacedDigit()
                 Section("Foods") {
                     ForEach(batch.entries.filter { $0.grams != nil }) { entry in
-                        LabeledContent(entry.name, value: "\(FoodText.grams(entry.grams)) g")
+                        LabeledContent(entry.name, value: "\(FoodText.grams(entry.grams)) g").monospacedDigit()
                     }
                 }
             }
@@ -30,6 +31,8 @@ struct FoodRecipeSheet: View {
                 }
             }
         }
+        // The Nutrition tab's own ink for Save and Cancel (one colour per place, review 2026-11-28).
+        .tint(ForgeSection.nutrition.accent)
         .presentationDetents([.medium])
     }
 

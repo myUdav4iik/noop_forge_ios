@@ -171,7 +171,7 @@ struct FoodProductEditSheet: View {
             if let barcode = item.barcode {
                 ForgeRowDivider()
                 labelled(String(localized: "Barcode")) {
-                    Text(barcode).font(ForgeFont.figure(15)).foregroundStyle(ForgeColor.secondary)
+                    ForgeFont.figureText(barcode, size: 15).foregroundStyle(ForgeColor.secondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }

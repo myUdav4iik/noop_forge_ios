@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 import WhoopStore
 
@@ -12,16 +13,19 @@ struct FoodEntryRow: View {
 
     var body: some View {
         Button(action: edit) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.body).foregroundStyle(ForgeColor.text).lineLimit(2)
-                    Text(detail).font(.footnote).foregroundStyle(ForgeColor.secondary).lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space3) {
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                    Text(title).font(ForgeFont.body).foregroundStyle(ForgeColor.text).lineLimit(2)
+                    if !detail.isEmpty {
+                        Text(detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
+                            .monospacedDigit()
+                    }
                 }
-                Spacer(minLength: 8)
-                Text(FoodText.kcal(entry.totals["energy_kcal"])).font(ForgeFont.rounded(17, .medium)).monospacedDigit()
-                    .foregroundStyle(ForgeColor.text)
+                Spacer(minLength: NoopMetrics.space2)
+                // The same figure and edge as the meal's total above it (`FoodKcalFigure`).
+                FoodKcalFigure(kcal: entry.totals["energy_kcal"])
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, NoopMetrics.space3)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

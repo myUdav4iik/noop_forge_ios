@@ -1,8 +1,9 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
-/// One numeric field with its unit, empty meaning unknown.
+/// One numeric field with its unit, empty meaning unknown. The figure keeps stable digits, so a column of them lines up.
 struct FoodValueField: View {
     let title: String
     let unit: FoodNutrient.Unit
@@ -10,10 +11,12 @@ struct FoodValueField: View {
 
     var body: some View {
         LabeledContent(title) {
-            HStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
                 TextField("–", value: $value, format: .number.precision(.fractionLength(0...2)))
                     .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(minWidth: 64)
-                Text(unitText).foregroundStyle(ForgeColor.secondary)
+                    .monospacedDigit()
+                Text(unitText).font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+                    .frame(minWidth: 28, alignment: .leading)
             }
         }
     }

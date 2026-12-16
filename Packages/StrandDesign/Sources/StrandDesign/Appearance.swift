@@ -324,9 +324,12 @@ public enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
 public enum SceneBackgroundPrefs {
     /// The @AppStorage key shared by TodayView and the Settings toggle.
     public static let enabledKey = "noop.showDayCycleBackground"
-    /// On (2026-10-02). Every reader uses this one default: Today used to assume off while the Sleep tab
-    /// assumed on, so someone who never touched the switch saw the night scene on Sleep and none on Today.
+    /// On iPhone the dashboard has its own illustration. Stored sky and photo choices still win.
+    #if os(iOS)
+    public static let defaultEnabled = false
+    #else
     public static let defaultEnabled = true
+    #endif
 }
 
 /// Card-surface opacity as a PERCENT (0 = fully see-through, 100 = solid; default 100). `FrostedCardSurface`

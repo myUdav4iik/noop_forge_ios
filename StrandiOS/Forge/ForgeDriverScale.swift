@@ -71,11 +71,11 @@ struct ForgeDriverScale: View {
             }
             .frame(height: 78)
             HStack {
-                Text(format(flipped ? scale.range.upperBound : scale.range.lowerBound))
+                ForgeFont.figureText(format(flipped ? scale.range.upperBound : scale.range.lowerBound), size: 12)
                 Spacer()
-                Text(format(flipped ? scale.range.lowerBound : scale.range.upperBound))
+                ForgeFont.figureText(format(flipped ? scale.range.lowerBound : scale.range.upperBound), size: 12)
             }
-            .font(ForgeFont.caption).foregroundStyle(ForgeColor.tertiary)
+            .foregroundStyle(ForgeColor.tertiary)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(format(sixMonth)) \(String(localized: "six-month average"))"
@@ -95,7 +95,7 @@ struct ForgeDriverScale: View {
                 .font(.system(size: 10)).foregroundStyle(ForgeColor.text)
                 .position(x: x, y: above ? 22 : 52)
             HStack(spacing: 4) {
-                Text(format(value)).font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                ForgeFont.figureText(format(value), size: 13).foregroundStyle(ForgeColor.text)
                 Text(above ? String(localized: "now") : String(localized: "six-month average"))
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }

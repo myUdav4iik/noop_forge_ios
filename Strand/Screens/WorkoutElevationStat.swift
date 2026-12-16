@@ -9,8 +9,7 @@ struct WorkoutElevationStat: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space1) {
-            Text(value ?? "–")
-                .font(StrandFont.number(17))
+            StrandFont.numberText(value ?? "–", size: 17)
                 .foregroundStyle(value == nil ? StrandPalette.textTertiary : (tint ?? StrandPalette.textPrimary))
                 .lineLimit(1)
             Text(title)

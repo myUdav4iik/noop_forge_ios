@@ -4,10 +4,7 @@ import UIKit
 import StrandDesign
 import StrandAnalytics
 
-/// Tokens for the redesigned iPhone UI (2026-11, "New design (preview)"). A separate set on purpose: the
-/// shipped design keeps reading `StrandPalette` untouched while both run side by side. Light is the warm
-/// "Schmiede" world (stone, copper), dark is "Nacht" (slate, gold). Charge, Effort and Rest keep their
-/// meaning (green, orange, violet) in both.
+/// Forge uses the shared profile for surfaces, with colour reserved for readings and actions.
 enum ForgeColor {
     static func dyn(_ light: UInt32, _ dark: UInt32, light la: CGFloat = 1, dark da: CGFloat = 1) -> Color {
         Color(UIColor { trait in
@@ -23,14 +20,14 @@ enum ForgeColor {
     static let shadowTint = NoopVisualStyle.shadowTint
     static let card = NoopVisualStyle.surface
     static let raised = NoopVisualStyle.inset
-    static let text = dyn(0x000000, 0xFFFFFF)
-    static let secondary = dyn(0x3C3C43, 0xEBEBF5, light: 0.62, dark: 0.62)
+    static let text = NoopVisualStyle.primaryText
+    static let secondary = NoopVisualStyle.secondaryText
     /// Secondary text on a see-through surface: the picture behind it takes contrast the plain tone cannot spare.
     static let secondaryOnPicture = dyn(0x000000, 0xFFFFFF, light: 0.72, dark: 0.78)
     /// Text over a photo that is dark in both appearances (the Food score's still life).
     static let onDarkPhoto = Color.white
     static let onDarkPhotoSecondary = Color.white.opacity(0.78)
-    static let tertiary = dyn(0x3C3C43, 0xEBEBF5, light: 0.42, dark: 0.42)
+    static let tertiary = NoopVisualStyle.tertiaryText
     /// The guided session's stage: black in both appearances, so the step and the pulse read from a distance.
     static let guidedStage = Color.black
     static let fill = dyn(0x767680, 0x767680, light: 0.13, dark: 0.26)
@@ -130,10 +127,13 @@ enum ForgeColor {
         guard NoopVisualStyle.forgeProfile == .colorful else { return accent }
         switch tab {
         case .today: return dyn(0x007AFF, 0x0A84FF)
-        case .training: return dyn(0x248A3D, 0x30D158)   // the shipped design's Training green
+        // The area's own action colour, so the tab and everything to press on its page agree: Training's orange since
+        // the 2026-12-05 trial (it was the shipped design's green), Nutrition's warm sand ink (its ember red belongs to
+        // the calorie ring).
+        case .training: return trainingAccent
         case .sleep: return dyn(0x5856D6, 0x7D7AFF)
         case .health: return dyn(0x13896B, 0x3DDC97)
-        case .nutrition: return food
+        case .nutrition: return nutritionInk
         case nil: return dyn(0x0071A4, 0x64D2FF)
         }
     }
@@ -159,18 +159,26 @@ enum ForgeFont {
         let grown = UIFontMetrics(forTextStyle: .body).scaledValue(for: size, compatibleWith: traits)
         return min(grown, size * 1.5)
     }
-    /// Titles in SF Rounded, the face of the ring figures, so the words and the numbers belong together.
     static let largeTitle = StrandFont.title1
-    /// A tab's title in its one-row header: small, the picture and the rings are the page.
-    static let headerTitle = Font.system(.title3, design: .rounded, weight: .bold)
-    static let section = Font.system(.title3, weight: .bold)
+    static let headerTitle = Font.system(.title, weight: .bold)
+    static let headerSymbol = Font.system(size: 16, weight: .semibold)
+    static let section = Font.system(.title3, weight: .semibold)
     static let cardTitle = Font.system(.headline)
-    /// A value in a card: SF Rounded at medium weight, so the figure is large without shouting; its unit
-    /// sits beside it in footnote grey.
-    /// The large head figures (40 pt and up) are light: a big thin number reads calmer than a heavy one.
+    static let metadata = Font.system(.footnote, design: .monospaced, weight: .medium)
+    static let dialLabel = Font.system(.caption, design: .monospaced, weight: .medium)
+
     static func figure(_ size: CGFloat) -> Font {
-        rounded(size, size >= 40 ? .light : size >= 24 ? .regular : .medium).monospacedDigit()
+        StrandFont.number(scaled(size), weight: size >= 24 ? .regular : .medium)
     }
+
+    /// A reading as an instrument prints it: digits in the monospaced face, so they stay put while the value changes,
+    /// and its punctuation (the decimal comma or point, the grouping space, a clock's colon) in the proportional face.
+    /// In the monospaced face each of those takes a whole digit's cell, so "12 754" read as two numbers and "15,3" as
+    /// broken (screenshot review 2026-12-14). The value is shown as given: no formatting happens here.
+    static func figureText(_ value: String, size: CGFloat) -> Text {
+        StrandFont.numberText(value, size: scaled(size), weight: size >= 24 ? .regular : .medium)
+    }
+
     static let body = Font.system(.subheadline)
     static let caption = Font.system(.footnote)
     static let overDate = Font.system(.footnote, weight: .semibold)
@@ -367,26 +375,25 @@ struct ForgeCardSurface: View {
 }
 
 
-/// A redesign card: a clear, unblurred fill that follows the existing Card transparency setting, with a soft
-/// shadow in light mode. When the person never set a transparency, the redesign uses its
-/// own glass default (the prototype's look) instead of the shipped design's solid 100 %.
+/// A low-contrast outline separates adjacent cards. Tint and edge follow the same opacity as the fill.
 struct ForgeCardModifier: ViewModifier {
-    var radius: CGFloat = 26
-    var padding: CGFloat = 16
-    /// A wash of this colour from the top edge, drawn in the card's own shape so it reaches every edge and follows
-    /// the corners (the Today card's advice colour, owner 2026-11-28).
+    var radius: CGFloat = ForgeRadius.card
+    var padding: CGFloat = NoopMetrics.cardPadding
     var wash: Color? = nil
     /// The redesign's glass when no Card transparency was ever chosen.
     static let defaultGlassPercent = CardAppearancePrefs.forgeDefaultPercent
     @AppStorage(CardAppearancePrefs.opacityKey) private var opacityPercent = ForgeCardModifier.defaultGlassPercent
+    /// The ASCII look keeps every card flat (STYLE.md: colour in the art, chart strokes and actions), so a card's wash
+    /// steps aside there; the other looks keep their tinted cards.
+    @AppStorage(ScoreRingStyle.storageKey) var ringStyleRaw = ScoreRingStyle.defaultStyle.rawValue
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.forgeSurfaceOpacity) private var surfaceOpacity
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let opacity = reduceTransparency ? 1 : surfaceOpacity ?? Double(opacityPercent) / 100
-        let light = colorScheme == .light
+        let tint = ScoreRingStyle.resolve(ringStyleRaw) == .ascii ? nil : wash
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -394,31 +401,18 @@ struct ForgeCardModifier: ViewModifier {
             .background {
                 ZStack {
                     shape.fill(ForgeColor.card.opacity(opacity))
-                    if let wash {
-                        shape.fill(LinearGradient(colors: [wash.opacity(0.22), wash.opacity(0)],
-                                                  startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.6)))
-                    }
+                    if let tint { shape.fill(tint.opacity(ForgeOpacity.veil * opacity)) }
+                    shape.strokeBorder(NoopVisualStyle.cardEdge(opacity: opacity, contrast: contrast),
+                                       lineWidth: NoopMetrics.hairlineWidth)
                 }
-                // Depth: the card catches light from above, and rests on two shadows, a tight one that
-                // seats it and a wide one that lifts it.
-                .overlay {
-                    shape.strokeBorder(
-                        LinearGradient(colors: [.white.opacity(light ? 0.9 : 0.10), .white.opacity(0)],
-                                       startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35)),
-                        lineWidth: 1)
-                }
-                .shadow(color: ForgeColor.shadowTint.opacity(light ? 0.10 : 0), radius: 3, x: 0, y: 1)
-                .shadow(color: ForgeColor.shadowTint.opacity(light ? 0.12 : 0), radius: 18, x: 0, y: 8)
             }
     }
 }
 
-/// Corner radii of the redesign: one for every card, one for a filled block inside a card. Small marks (bars,
-/// ticks) keep their own few-point rounding.
 enum ForgeRadius {
-    // Apple's grouped cards are tight: 14 and 10, where 22 and 16 read as soft and bubbly.
-    static let card: CGFloat = 14
-    static let inner: CGFloat = 10
+    static let card = NoopMetrics.space3
+    static let inner = NoopMetrics.space2
+    static let hero = NoopMetrics.space5
 }
 
 /// Opacities of the redesign, by role, instead of a dozen near-equal literals.
@@ -444,7 +438,7 @@ extension View {
 
 // MARK: - Header
 
-/// The strap's ring in a page header, on the same glass as its neighbours, and only while it needs attention or charges (owner
+/// The strap's ring in a page header only while it needs attention or charges (owner
 /// 2026-11-28 and 2026-12-03: `StrapBatteryDisplayState.needsAttention`). Otherwise it takes no room at all.
 struct ForgeHeaderBattery: View {
     @EnvironmentObject private var live: LiveState
@@ -452,170 +446,125 @@ struct ForgeHeaderBattery: View {
     var body: some View {
         if DashboardBatteryButton.state(live).needsAttention(hoursRemaining: live.batteryEstimate?.hoursRemaining) {
             DashboardBatteryButton(size: 36, plainGround: true, showsPercent: false, percentInside: true)
-                .forgeGlassCapsule()
+                .font(ForgeFont.headerSymbol)
+                .legibleOnPhoto()
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
     }
 }
 
-/// The round control of a page header (owner 2026-11-28: one style for all of them): a symbol on the glass circle the
-/// other controls use, or on the accent for the one control that leads (the coach). 36 points inside a 44-point target.
+/// Keep the full hit area even for a bare symbol. Only the primary action gets a filled circle.
 struct ForgeHeaderIcon: View {
     let symbol: String
     var prominent = false
-    /// Glows while there is something new behind it (the bell with unread notifications).
-    var glowing = false
+    var unread = false
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 16, weight: .semibold))
-            // White on its ground, whichever ground it is (owner 2026-11-28): glass at rest, the accent for the coach,
-            // the whole circle in the warm glow while something new waits.
-            .foregroundStyle(prominent || glowing ? ForgeColor.onAccent : ForgeColor.text)
+            .font(ForgeFont.headerSymbol)
+            .foregroundStyle(prominent ? ForgeColor.onAccent : ForgeColor.text)
             .frame(width: 36, height: 36)
             .background {
-                if glowing { Circle().fill(Self.glow) } else if prominent { Circle().fill(ForgeColor.accent) }
+                if prominent { Circle().fill(ForgeColor.accent) }
             }
-            .modifier(ForgeHeaderGlass(enabled: !prominent && !glowing))
-            .shadow(color: glowing ? Self.glow.opacity(0.9) : .clear, radius: glowing ? 10 : 0)
-            .modifier(ForgeHeaderPulse(active: glowing))
+            .overlay(alignment: .topTrailing) {
+                if unread {
+                    Circle().fill(StrandPalette.metricAmber)
+                        .frame(width: NoopMetrics.space2, height: NoopMetrics.space2)
+                        .padding(NoopMetrics.space1)
+                }
+            }
+            .legibleOnPhoto()
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
     }
-
-    /// A warm glow: the accent is blue and vanished against the sky the header sits on.
-    static let glow = StrandPalette.metricAmber
 }
 
-/// The glow breathing slowly while it holds; still under Reduce Motion, Low Power Mode and "Reduce motion in
-/// NOOP" (`NoopMotionState`), as every looping animation in the app.
-private struct ForgeHeaderPulse: ViewModifier {
-    let active: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject private var motion = NoopMotionState.shared
-    @State private var bright = false
-
-    private var still: Bool { motion.poseStill(reduceMotion) }
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(active && !still && bright ? 0.82 : 1)
-            .onAppear { start() }
-            .onChange(of: active) { _, _ in start() }
-            .onChange(of: still) { _, _ in start() }
-    }
-
-    private func start() {
-        guard active, !still else { bright = false; return }
-        withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { bright = true }
-    }
-}
-
-private struct ForgeHeaderGlass: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.forgeGlassCapsule() } else { content }
-    }
-}
-
-/// A tab's header in one row: the title with the date beside it, the strap's ring, optional extra buttons and
-/// the gear that opens the You page. One row leaves the height to the page. The date gives way first when space runs out.
+/// Keep the action cluster intact. Long titles and large type can take their own row.
 struct ForgeLargeHeader<Trailing: View>: View {
     let title: LocalizedStringKey
     var subtitle: String? = nil
-    /// Today's header (owner 2026-11-28): the date and the wearer's status on a line of their own under the title,
-    /// the status tappable (`ForgeStatusChip`).
-    var showsStatus = false
     /// The date opens something (Today's timeline with the days before); nil leaves it plain text.
     var onDate: (() -> Void)? = nil
     let onProfile: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            topRow
-            // Today's date and status take a row of their own, so the chip keeps its words when the
-            // header carries four buttons beside the title.
-            if showsStatus { statusRow }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NoopMetrics.space2) {
+                heading.fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                actions
+            }
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                heading
+                actions.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .padding(.leading, NoopMetrics.space5)
+        .padding(.trailing, NoopMetrics.space3)
+    }
+
+    @ViewBuilder private var heading: some View {
+        if let onDate {
+            Button(action: onDate) {
+                headingText.frame(minHeight: NoopMetrics.controlHeight).contentShape(Rectangle())
+            }
+            .buttonStyle(LiquidPressStyle())
+            .accessibilityHint(Text("Timeline"))
+        } else {
+            headingText
         }
     }
 
-    private var topRow: some View {
-        HStack(alignment: .center, spacing: 0) {
-            if showsStatus {
-                titleText.legibleOnPhoto()
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        titleText
-                        dateText
+    private var headingText: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+            titleText
+            if subtitle != "" {
+                HStack(spacing: NoopMetrics.space1) {
+                    dateText
+                    if onDate != nil {
+                        Image(systemName: "chevron.down").font(ForgeFont.dialLabel)
+                            .foregroundStyle(ForgeColor.secondary).accessibilityHidden(true)
                     }
-                    titleText
                 }
-                .legibleOnPhoto()
             }
-            Spacer(minLength: 8)
-            // Only while it needs attention (owner 2026-11-28): a strap that is not connected or will not last the
-            // night. The level inside the ring, the size of the other controls.
+        }
+        .multilineTextAlignment(.leading)
+        .legibleOnPhoto()
+    }
+
+    private var actions: some View {
+        HStack(spacing: 0) {
             ForgeHeaderBattery()
             trailing()
-            // A gear rather than the wearer's picture (owner 2026-12-06): the page it opens holds the settings, and
-            // a gear is where people look for them.
-            Button(action: onProfile) {
-                ForgeHeaderIcon(symbol: "gearshape")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Profile and settings"))
+            Button(action: onProfile) { ForgeHeaderIcon(symbol: "gearshape") }
+                .buttonStyle(LiquidPressStyle())
+                .accessibilityLabel(Text("Profile and settings"))
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 12)
-    }
-
-    private var statusRow: some View {
-        HStack(spacing: 8) {
-            if let onDate {
-                Button(action: onDate) {
-                    HStack(spacing: 3) {
-                        dateText
-                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(ForgeColor.text.opacity(0.6))
-                    }
-                    .frame(minHeight: 32)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .legibleOnPhoto()
-            } else {
-                dateText.legibleOnPhoto()
-            }
-            ForgeStatusChip()
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, 20)
-        .padding(.trailing, 12)
-        .padding(.top, -6)
+        .fixedSize()
     }
 
     private var dateText: some View {
         Text(subtitle ?? Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale)))
-            .font(.system(.footnote, design: .rounded, weight: .medium))
-            .foregroundStyle(ForgeColor.text.opacity(0.75))
-            .lineLimit(1)
+            .font(ForgeFont.metadata)
+            .foregroundStyle(ForgeColor.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var titleText: some View {
         Text(title)
             .font(ForgeFont.headerTitle)
             .foregroundStyle(ForgeColor.text)
-            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 }
 
 extension ForgeLargeHeader where Trailing == EmptyView {
     init(title: LocalizedStringKey, subtitle: String? = nil, onProfile: @escaping () -> Void) {
-        self.init(title: title, subtitle: subtitle, showsStatus: false, onDate: nil, onProfile: onProfile, trailing: { EmptyView() })
+        self.init(title: title, subtitle: subtitle, onDate: nil, onProfile: onProfile, trailing: { EmptyView() })
     }
 }
 
@@ -647,20 +596,24 @@ struct ForgeChip: View {
     let title: String
     var systemImage: String? = nil
     var prominent = false
+    /// The colour of a prominent chip; a section page passes its own (`ForgeSection.accent`).
+    var tint: Color = ForgeColor.accent
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let systemImage { Image(systemName: systemImage).font(.system(.subheadline, weight: .semibold)) }
-                Text(title).font(.system(.subheadline, weight: .medium)).lineLimit(1)
+                Text(title).font(ForgeFont.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(prominent ? ForgeColor.accent : ForgeColor.text)
+            .foregroundStyle(prominent ? tint : ForgeColor.text)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
             .background(Capsule().fill(ForgeColor.fill))
+            .frame(minHeight: NoopMetrics.controlHeight)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
     }
 }
 #endif

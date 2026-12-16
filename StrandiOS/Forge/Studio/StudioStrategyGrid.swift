@@ -118,7 +118,7 @@ struct StudioStrategyGrid: View {
                             .foregroundStyle(chosen == candidate.strategy ? ForgeColor.trainingAccent
                                                                          : ForgeColor.tertiary)
                         Text(StudioStrategyText.name(candidate.strategy))
-                            .font(.system(.caption, design: .rounded, weight: .semibold))
+                            .font(.system(.caption, weight: .semibold))
                             .foregroundStyle(ForgeColor.text)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
@@ -211,7 +211,7 @@ struct StudioStrategyGrid: View {
             ForEach(candidates, id: \.strategy) { candidate in
                 VStack(spacing: 4) {
                     Text(hours(candidate.weeklyMinutes))
-                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .font(.system(.title2, design: .monospaced, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(ForgeColor.text)
                         .contentTransition(.numericText())

@@ -38,7 +38,7 @@ struct ForgeSleepDebtView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 if let napMinByDay {
                     let summary = summary(napMinByDay: napMinByDay, today: Repository.localDayKey(Date()))
                     headline(summary)
@@ -51,12 +51,12 @@ struct ForgeSleepDebtView: View {
                     Text("A short night adds to the debt and a longer one pays it back. Only your last 14 nights with sleep count, the recent ones most.")
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, NoopMetrics.space1)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                    ProgressView().tint(ForgeColor.rest).frame(maxWidth: .infinity, minHeight: 200)
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.space4).padding(.top, NoopMetrics.space2).padding(.bottom, NoopMetrics.space8)
         }
         .background(ForgeBackground(tab: .sleep))
         .forgeDetailBar(title: String(localized: "Sleep debt"), showsTitle: true)
@@ -81,28 +81,27 @@ struct ForgeSleepDebtView: View {
     // MARK: Headline
 
     @ViewBuilder private func headline(_ s: SleepDebtHistory.Summary) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space1) {
             if let debt = s.currentDebtMin {
                 if debt > 0 {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(verbatim: ForgeTodayView.hoursMinutes(debt))
-                            .font(ForgeFont.figure(46)).foregroundStyle(ForgeColor.text)
+                    HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
+                        ForgeFont.figureText(ForgeTodayView.hoursMinutes(debt), size: 46).foregroundStyle(ForgeColor.text).contentTransition(.numericText())
                         Text("h").font(.system(.title3, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                     }
                     Text("of sleep debt right now").font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(ForgeColor.restInk)
                 } else {
-                    Text("No sleep debt").font(ForgeFont.rounded(30, .semibold)).foregroundStyle(ForgeColor.text)
+                    Text("No sleep debt").font(.system(.title2, weight: .semibold)).foregroundStyle(ForgeColor.text)
                     Text("Your recent nights have covered your need.").font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(ForgeColor.restInk)
                 }
             } else {
-                Text("No nights yet").font(ForgeFont.rounded(30, .semibold)).foregroundStyle(ForgeColor.text)
+                Text("No nights yet").font(.system(.title2, weight: .semibold)).foregroundStyle(ForgeColor.text)
                 Text("Your sleep debt appears after the first night with the strap.")
                     .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, NoopMetrics.space1)
         .accessibilityElement(children: .combine)
     }
 
@@ -133,7 +132,7 @@ struct ForgeSleepDebtView: View {
                            isNewest: i == s.points.count - 1, standsAlone: segmentSizes[p.segment] == 1)
         }
         let top = max(plotted.map(\.hours).max() ?? 0, 1)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             if plotted.isEmpty {
                 Text("No nights with sleep in this span yet. The line fills in night by night as you wear the strap to bed.")
                     .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
@@ -145,13 +144,11 @@ struct ForgeSleepDebtView: View {
                         AreaMark(x: .value("Night", p.date, unit: .day), y: .value("Debt", p.hours),
                                  series: .value("Stretch", p.segment), stacking: .unstacked)
                             .interpolationMethod(.monotone)
-                            .foregroundStyle(LinearGradient(colors: [ForgeColor.rest.opacity(ForgeOpacity.band),
-                                                                     ForgeColor.rest.opacity(0)],
-                                                            startPoint: .top, endPoint: .bottom))
+                            .foregroundStyle(ForgeColor.rest.opacity(ForgeOpacity.veil))
                         LineMark(x: .value("Night", p.date, unit: .day), y: .value("Debt", p.hours),
                                  series: .value("Stretch", p.segment))
                             .interpolationMethod(.monotone)
-                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                             .foregroundStyle(ForgeColor.rest)
                         if p.isNewest || p.standsAlone {
                             PointMark(x: .value("Night", p.date, unit: .day), y: .value("Debt", p.hours))
@@ -163,11 +160,11 @@ struct ForgeSleepDebtView: View {
                 .chartYScale(domain: 0...(top * 1.15))
                 .chartYAxis {
                     AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
-                        AxisGridLine().foregroundStyle(ForgeColor.separator)
+                        AxisGridLine(stroke: StrokeStyle(lineWidth: NoopMetrics.hairlineWidth)).foregroundStyle(ForgeColor.separator)
                         AxisValueLabel {
                             if let h = value.as(Double.self) {
                                 Text(ForgeSleepView.durationText(h * 60))
-                                    .font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
+                                    .font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                             }
                         }
                     }
@@ -175,6 +172,8 @@ struct ForgeSleepDebtView: View {
                 .chartXAxis {
                     AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                         AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))
+                            .font(ForgeFont.dialLabel)
+                            .foregroundStyle(ForgeColor.secondary)
                     }
                 }
                 .frame(height: 180)
@@ -188,7 +187,7 @@ struct ForgeSleepDebtView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
     }
 
     private func spokenSummary(_ s: SleepDebtHistory.Summary) -> String {
@@ -226,19 +225,19 @@ struct ForgeSleepDebtView: View {
     }
 
     private func figureRow(title: String, value: String?, words: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space3) {
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                 Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
                 Text(words).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NoopMetrics.space2)
             if let value {
-                Text(verbatim: value).font(ForgeFont.figure(20)).foregroundStyle(ForgeColor.text)
+                ForgeFont.figureText(value, size: 20).foregroundStyle(ForgeColor.text)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, NoopMetrics.space4).padding(.vertical, NoopMetrics.space3)
         .accessibilityElement(children: .combine)
     }
 }

@@ -25,7 +25,7 @@ struct ForgeAgingSpeed: View {
                     .padding(.horizontal, 10).frame(minHeight: 28)
                     .background(Capsule().fill(tint.opacity(ForgeOpacity.wash)))
             }
-            Text(Self.paceText(pace)).font(ForgeFont.rounded(44, .light)).monospacedDigit().foregroundStyle(ink)
+            ForgeFont.figureText(Self.paceText(pace), size: 44).foregroundStyle(ink)
             scale
             HStack {
                 Text(verbatim: Self.paceText(-1))

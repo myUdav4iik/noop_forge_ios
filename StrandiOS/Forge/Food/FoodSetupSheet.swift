@@ -2,6 +2,7 @@
 import SwiftUI
 import StrandCore
 import StrandAnalytics
+import StrandDesign
 
 /// The food log's first-visit setup (owner, 2026-11-09): where branded products come from, then the extras.
 /// Every choice writes the same key as Food data, and the texts that explain a switch are the same strings, so
@@ -53,23 +54,25 @@ struct FoodSetupSheet: View {
             .navigationDestination(isPresented: $showExtras) { FoodSetupExtras(done: close) }
             .task(id: modeRaw) { await packs.refresh(fetchManifest: mode != .none) }
         }
-        .tint(ForgeColor.accent)
+        // The Nutrition tab's own ink for Later, Continue, Done and the chosen option, as its other sheets (one colour
+        // per place, review 2026-11-28); system blue stood out here alone (screenshot review 2026-12-15).
+        .tint(ForgeSection.nutrition.accent)
     }
 
     private func choice(_ value: FoodProductDataMode, title: String, detail: String) -> some View {
         Button { modeRaw = value.rawValue } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space3) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                     Text(title).font(.body.weight(.semibold)).foregroundStyle(ForgeColor.text)
-                    Text(detail).font(.footnote).foregroundStyle(ForgeColor.secondary)
+                    Text(detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: NoopMetrics.space2)
                 Image(systemName: mode == value ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(mode == value ? ForgeColor.accent : ForgeColor.tertiary)
+                    .foregroundStyle(mode == value ? ForgeSection.nutrition.accent : ForgeColor.tertiary)
                     .font(.title3)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, NoopMetrics.space1)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -122,18 +125,23 @@ private struct FoodSetupHeader: View {
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 // The frame is fixed first and the picture fills it as an overlay: a bare scaledToFill image
-                // proposes its own, wider size to the row, which pushed the text below it past the left edge.
+                // proposes its own, wider size to the row, which pushed the text below it past the left edge. The
+                // illustrated card's radius, so the photo's corners follow the grouped options under it rather
+                // than a tighter card's (screenshot review 2026-12-15).
                 Color.clear
                     .frame(maxWidth: .infinity)
                     .frame(height: 150)
                     .overlay { Image(image).resizable().scaledToFill() }
-                    .clipShape(.rect(cornerRadius: ForgeRadius.card))
+                    .clipShape(.rect(cornerRadius: ForgeRadius.hero, style: .continuous))
                     .accessibilityHidden(true)
-                Text(title).font(ForgeFont.rounded(24)).foregroundStyle(ForgeColor.text)
+                Text(title).font(ForgeFont.headerTitle).foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 Text(text).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, NoopMetrics.space4)
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())

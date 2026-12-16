@@ -54,6 +54,12 @@ struct CoachLauncherSheet: View {
 
     @ViewBuilder
     private var configured: some View {
+        #if os(iOS)
+        // The coach's one illustrated moment in the redesign: its orb, small, over the invitation.
+        if CoachForgeLook.isActive {
+            ForgeAsciiArt(scene: .orb, height: 72, columns: 48)
+        }
+        #endif
         Text("Ask about your charge, effort, rest and workouts, grounded in your own numbers.")
             .font(StrandFont.footnote)
             .foregroundStyle(StrandPalette.textTertiary)
@@ -69,7 +75,7 @@ struct CoachLauncherSheet: View {
                     .foregroundStyle(StrandPalette.textPrimary)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(FrostedCardSurface(cornerRadius: NoopMetrics.cardRadius))
+                    .modifier(CoachLauncherSurface())
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -81,7 +87,7 @@ struct CoachLauncherSheet: View {
                 .textFieldStyle(.plain)
                 .lineLimit(1...3)
                 .padding(.horizontal, 12).padding(.vertical, 9)
-                .background(FrostedCardSurface(cornerRadius: NoopMetrics.cardRadius))
+                .modifier(CoachLauncherSurface())
                 .onSubmit { submitDraft() }
             Button {
                 submitDraft()
@@ -89,6 +95,8 @@ struct CoachLauncherSheet: View {
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(StrandPalette.accent)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(trimmedDraft.isEmpty)
@@ -116,7 +124,7 @@ struct CoachLauncherSheet: View {
                 .foregroundStyle(StrandPalette.textPrimary)
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
-                .background(FrostedCardSurface(cornerRadius: NoopMetrics.cardRadius))
+                .modifier(CoachLauncherSurface())
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -142,5 +150,21 @@ struct CoachLauncherSheet: View {
         draft = ""
         dismiss()
         router.openCoach()
+    }
+}
+
+/// A launcher row's ground: the frosted card in the shipped look; in the redesign the flat card with its 1-point
+/// edge that every card of the new design wears.
+private struct CoachLauncherSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if CoachForgeLook.isActive {
+            content.forgeCard(radius: ForgeRadius.card, padding: 0)
+        } else {
+            content.background(FrostedCardSurface(cornerRadius: NoopMetrics.cardRadius))
+        }
+        #else
+        content.background(FrostedCardSurface(cornerRadius: NoopMetrics.cardRadius))
+        #endif
     }
 }

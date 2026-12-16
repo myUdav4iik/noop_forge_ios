@@ -8,9 +8,14 @@ import StrandDesign
 // pages already resolved.
 
 /// How strongly a mark glows: the rings' light at night, a soft lift by day, where a glow on paper reads as a smudge.
+/// The ASCII look draws flat marks (STYLE.md: "no cast shadow or luminous rim"), so the glow is off while the wearer's
+/// score style is the segmented dial; the other looks keep it.
 enum ForgeGlow {
-    static func opacity(_ scheme: ColorScheme) -> Double { scheme == .dark ? 0.55 : 0.22 }
-    static let radius: CGFloat = 5
+    static func opacity(_ scheme: ColorScheme) -> Double {
+        if ScoreRingStyle.resolve(UserDefaults.standard.string(forKey: ScoreRingStyle.storageKey)) == .ascii { return 0 }
+        return scheme == .dark ? 0.14 : 0.04
+    }
+    static let radius = NoopMetrics.spaceHalf
 }
 
 /// A tile's head: its symbol in the tile's colour, its name, and on the right an optional short figure and the
@@ -58,8 +63,7 @@ struct ForgeTileFigure: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(verbatim: value)
-                .font(ForgeFont.figure(size))
+            ForgeFont.figureText(value, size: size)
                 .foregroundStyle(ForgeColor.text)
                 .lineLimit(1)
                 .contentTransition(.numericText())

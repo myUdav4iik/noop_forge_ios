@@ -168,7 +168,7 @@ struct EnergyOnboardingFlow: View {
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             stepBody(title: String(localized: "What are you aiming for?"),
                      body: String(localized: "A target rate of change, not a calorie number. The calories follow from it.\n\nThe conversion uses 7 700 kcal per kilogram — the Wishnofsky convention from 1958. It is an approximation and it runs optimistic over months, because a body that has been in a deficit for a while burns a little less than it used to. Once you have logged enough intake and weigh-ins, NOOP replaces it with your own observed figure."))
-            Text(rateText).font(StrandFont.number(24))
+            StrandFont.numberText(rateText, size: 24)
                 .foregroundStyle(StrandPalette.textPrimary)
             Slider(value: $model.targetKgPerWeek, in: -1...0.5, step: 0.05)
             HStack {
@@ -219,8 +219,7 @@ struct EnergyOnboardingFlow: View {
         HStack {
             Text(label).font(StrandFont.subhead).foregroundStyle(StrandPalette.textSecondary)
             Spacer()
-            Text(value.map { "\(Int($0.rounded())) kcal" } ?? String(localized: "not yet"))
-                .font(StrandFont.number(20))
+            StrandFont.numberText(value.map { "\(Int($0.rounded())) kcal" } ?? String(localized: "not yet"), size: 20)
                 .foregroundStyle(value == nil ? StrandPalette.textTertiary : StrandPalette.textPrimary)
         }
     }

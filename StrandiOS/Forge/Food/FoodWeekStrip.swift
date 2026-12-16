@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// Seven small plates for the week: calories against the goal outside, protein, carbohydrate and fat inside, the
 /// weekday under each. A tap shows that day. A day without a log is a faint ring with no fill.
@@ -27,15 +28,19 @@ struct FoodWeekStrip: View {
     private func column(_ day: ForgeFoodModel.WeekDay) -> some View {
         let shown = day.day == shownDay
         let kcalGoal = calorieGoal(day.day), macros = macroGoals(day.day)
-        return VStack(spacing: 6) {
+        return VStack(spacing: NoopMetrics.space2) {
             FoodMiniPlate(kcal: share(day.totals[.energyKcal], kcalGoal),
                           macros: [share(day.totals[.proteinG], macros?.proteinG),
                                    share(day.totals[.carbsG], macros?.carbsG),
                                    share(day.totals[.fatG], macros?.fatG)])
                 .opacity(day.logged ? 1 : 0.45)
-            Text(weekday(day.day)).font(.caption.weight(shown ? .bold : .regular))
+            // Short dial labels in the monospaced face; the shown day's mark in the tab's ink, the colour of what
+            // is chosen, so the energy red stays a reading.
+            Text(weekday(day.day)).font(ForgeFont.dialLabel.weight(shown ? .bold : .medium))
                 .foregroundStyle(shown ? ForgeColor.text : ForgeColor.secondary)
-            Circle().fill(shown ? ForgeColor.food : .clear).frame(width: 4, height: 4)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Circle().fill(shown ? ForgeSection.nutrition.accent : .clear).frame(width: 4, height: 4)
         }
         .frame(minHeight: 44)
         .contentShape(.rect)

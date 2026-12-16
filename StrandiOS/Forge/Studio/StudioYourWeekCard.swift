@@ -182,9 +182,9 @@ struct StudioYourWeekCard: View {
         } else {
             Button(action: onClose) {
                 Text(String(localized: "Got it"))
-                    .font(.system(.callout, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                    .font(.system(.callout, weight: .semibold))
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.trainingAccent))
         }
     }
 
@@ -199,15 +199,13 @@ struct StudioYourWeekCard: View {
     @ViewBuilder private func buttonPair(_ primary: String, _ take: @escaping () -> Void, _ secondary: String,
                                          _ keep: @escaping () -> Void) -> some View {
         Button(action: take) {
-            Text(primary).font(.system(.callout, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 44)
+            Text(primary).font(.system(.callout, weight: .semibold))
         }
-        .buttonStyle(.borderedProminent)
-        .tint(ForgeColor.trainingAccent)
-        .modifier(StudioProminentText())
+        .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.trainingAccent, onTint: ForgeColor.onTrainingAccent))
         Button(action: keep) {
-            Text(secondary).font(.system(.callout)).frame(maxWidth: .infinity, minHeight: 44)
+            Text(secondary).font(.system(.callout))
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.trainingAccent))
     }
 
     private func nextLine(_ next: StudioSessionRecap.Next) -> String {
@@ -219,8 +217,9 @@ struct StudioYourWeekCard: View {
         return String(localized: "Next week: first up \(weekday), \(title)")
     }
 }
-/// Done of planned as a ring: the track in Charge's pale colour, the done share drawn in with a soft glow, the count
-/// in the middle. It draws in once; with Reduce Motion it is simply there.
+/// Done of planned as a ring: the track in Charge's pale colour, the done share drawn flat in Charge (no glow), the
+/// count in the middle. It sweeps in once over 680 ms; still (simply there) under Reduce Motion, Low Power Mode and
+/// quiet motion.
 struct StudioWeekRing: View {
     let done: Int
     let planned: Int
@@ -228,6 +227,8 @@ struct StudioWeekRing: View {
     var size: CGFloat = 84
     @State private var drawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Not private: a private stored property would make the memberwise initialiser callers use private too.
+    @ObservedObject var motion = NoopMotionState.shared
 
     private var fraction: Double { planned > 0 ? min(Double(done) / Double(planned), 1) : 0 }
 
@@ -236,12 +237,8 @@ struct StudioWeekRing: View {
             Circle().stroke(ForgeColor.charge.opacity(0.16), lineWidth: 10)
             Circle()
                 .trim(from: 0, to: drawn ? max(fraction, 0.001) : 0)
-                .stroke(AngularGradient(colors: [ForgeColor.charge.opacity(0.65), ForgeColor.charge],
-                                        center: .center, startAngle: .degrees(0),
-                                        endAngle: .degrees(360 * max(fraction, 0.01))),
-                        style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                .stroke(ForgeColor.charge, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: ForgeColor.charge.opacity(fraction > 0 ? 0.45 : 0), radius: 6)
                 .opacity(fraction > 0 ? 1 : 0)
             VStack(spacing: 0) {
                 if good {
@@ -251,7 +248,7 @@ struct StudioWeekRing: View {
                         .accessibilityHidden(true)
                 }
                 Text(String(localized: "\(done) of \(planned)"))
-                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .font(.system(.headline, design: .monospaced, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(ForgeColor.text)
                     .lineLimit(1)
@@ -261,7 +258,7 @@ struct StudioWeekRing: View {
         }
         .frame(width: size, height: size)
         .onAppear {
-            if reduceMotion { drawn = true } else { withAnimation(.spring(duration: 0.9, bounce: 0.1).delay(0.1)) { drawn = true } }
+            if motion.poseStill(reduceMotion) { drawn = true } else { withAnimation(.easeOut(duration: 0.68)) { drawn = true } }
         }
     }
 }

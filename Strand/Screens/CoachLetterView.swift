@@ -51,7 +51,15 @@ struct CoachLetterView: View {
                 RoundedRectangle(cornerRadius: NoopMetrics.groupedRadius, style: .continuous)
                     .fill(StrandPalette.surfaceRaised)
                     .frame(width: 260, height: 170)
-                    .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+                    // The redesign casts no shadows (STYLE.md); its edge carries the shape.
+                    .shadow(color: CoachForgeLook.isActive ? .clear : .black.opacity(0.12), radius: 16, y: 8)
+                    .overlay {
+                        if CoachForgeLook.isActive {
+                            RoundedRectangle(cornerRadius: NoopMetrics.groupedRadius, style: .continuous)
+                                .strokeBorder(StrandPalette.hairline, lineWidth: NoopMetrics.hairlineWidth)
+                                .frame(width: 260, height: 170)
+                        }
+                    }
                 EnvelopeFlap()
                     .stroke(StrandPalette.textTertiary.opacity(0.5), lineWidth: 1)
                     .frame(width: 260, height: 170)
@@ -150,8 +158,15 @@ struct CoachLetterView: View {
         .background(
             RoundedRectangle(cornerRadius: NoopMetrics.groupedRadius, style: .continuous)
                 .fill(StrandPalette.surfaceRaised)
-                .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
+                .shadow(color: CoachForgeLook.isActive ? .clear : .black.opacity(0.08), radius: 12, y: 6)
         )
+        .overlay {
+            // In the redesign a 1-point edge in place of the shadow, as every card.
+            if CoachForgeLook.isActive {
+                RoundedRectangle(cornerRadius: NoopMetrics.groupedRadius, style: .continuous)
+                    .strokeBorder(StrandPalette.hairline, lineWidth: NoopMetrics.hairlineWidth)
+            }
+        }
     }
 
     /// The week's figures, each beside the week before: a bar for this week and a thin one for the last.

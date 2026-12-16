@@ -56,7 +56,7 @@ struct StudioAthleteProfileView: View {
                                      tint: StudioProfileText.storyTint(sentence).color, size: 36)
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
                     Text(StudioProfileText.story(sentence))
-                        .font(.system(.title3, design: .rounded, weight: .semibold))
+                        .font(.system(.title3, weight: .semibold))
                         .foregroundStyle(ForgeColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -188,7 +188,7 @@ struct StudioAthleteProfileView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text)
                 Spacer(minLength: 8)
-                Text(value).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
+                Text(value).font(.system(.title3, design: .monospaced, weight: .bold)).monospacedDigit()
                     .foregroundStyle(ForgeColor.text)
             }
             if let note { Text(note).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary) }

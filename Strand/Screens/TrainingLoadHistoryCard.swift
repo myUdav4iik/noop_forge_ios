@@ -93,8 +93,7 @@ struct ForgeLoadHistoryCard: View {
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(verbatim: focus.value.formatted(.number.precision(.fractionLength(2))))
-                        .font(StrandFont.number(34))
+                    StrandFont.numberText(focus.value.formatted(.number.precision(.fractionLength(2))), size: 34)
                         .foregroundStyle(StrandPalette.textPrimary)
                         .contentTransition(.numericText())
                     Text("× usual (after a ratio)")

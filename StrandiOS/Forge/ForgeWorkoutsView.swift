@@ -18,6 +18,8 @@ struct ForgeWorkoutsView: View {
     @AppStorage(UnitPrefs.distanceSystemKey) private var distanceSystemRaw = ""
     @AppStorage("training.weekStartsOn") private var weekStartRaw = TrainingWeekStart.monday.rawValue
     @State private var rows: [WorkoutRow] = []
+    /// False until the first read, so the empty state never shows while the list is still loading.
+    @State private var loaded = false
     @State private var scrolledPast = false
 
     private var effortScale: EffortScale { UnitPrefs.resolveEffortScale(effortScaleRaw) }
@@ -32,7 +34,7 @@ struct ForgeWorkoutsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: NoopMetrics.space4) {
                 ForgeDetailHeader(overline: nil, title: String(localized: "Workouts"),
                                   scrolledPast: $scrolledPast, picture: PagePicture(symbol: "figure.run", accent: "flame.fill", tint: ForgeColor.effort))
                 actions
@@ -41,7 +43,8 @@ struct ForgeWorkoutsView: View {
                 ForEach(weeks, id: \.start) { week in
                     Text(Self.weekTitle(week.start, calendar: calendar))
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-                        .padding(.horizontal, 4).padding(.top, 4)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.horizontal, NoopMetrics.space1).padding(.top, NoopMetrics.space2)
                     ForgeGroup {
                         ForEach(Array(week.rows.enumerated()), id: \.offset) { index, row in
                             if index > 0 { ForgeRowDivider() }
@@ -56,18 +59,21 @@ struct ForgeWorkoutsView: View {
                         }
                     }
                 }
-                if rows.isEmpty {
-                    Text("Workouts you record or import appear here.")
-                        .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+                if rows.isEmpty, loaded {
+                    // Calm and actionable: what is missing, where it comes from, and the page's own way to add one.
+                    ForgeEmptyState(section: .training, title: String(localized: "No workouts yet"),
+                                    message: String(localized: "Workouts you record or import appear here."),
+                                    actionTitle: String(localized: "Add workout"), action: { editor = .init() })
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, NoopMetrics.space4)
             .padding(.bottom, 32)
         }
         .background(ForgeBackground(tab: .training))
         .forgeDetailBar(title: String(localized: "Workouts"), showsTitle: scrolledPast)
         .task(id: repo.refreshSeq) {
             rows = (await repo.workoutRows(days: 91, reconcileHrCap: 0)).sorted { $0.startTs > $1.startTs }
+            loaded = true
         }
         .sheet(item: $editor) { ForgeWorkoutEditor(target: $0) }
     }
@@ -75,7 +81,7 @@ struct ForgeWorkoutsView: View {
     // MARK: Actions
 
     private var actions: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NoopMetrics.space2) {
             Button { editor = .init() } label: {
                 ForgeWorkoutActionChip(title: "Add workout", symbol: "plus", prominent: true)
             }
@@ -101,19 +107,19 @@ struct ForgeWorkoutsView: View {
             load[day, default: 0] += r.energyKcal ?? (r.strain ?? 0) * 8
         }
         let top = max(load.values.max() ?? 1, 1)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Last 13 weeks").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                Spacer()
-                Text("active energy per day").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+        return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            // The title and what a cell measures; they wrap under each other rather than truncate at large text.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) { calendarTitle; Spacer(minLength: NoopMetrics.space2); calendarUnit }
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) { calendarTitle; calendarUnit }
             }
-            HStack(spacing: 4) {
+            HStack(spacing: NoopMetrics.space1) {
                 ForEach(0..<13, id: \.self) { w in
-                    VStack(spacing: 4) {
+                    VStack(spacing: NoopMetrics.space1) {
                         ForEach(0..<7, id: \.self) { d in
                             let day = cal.date(byAdding: .day, value: w * 7 + d, to: first) ?? first
                             let v = load[day] ?? 0
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            RoundedRectangle(cornerRadius: NoopMetrics.space1, style: .continuous)
                                 .fill(day > today ? Color.clear
                                       : v > 0 ? Self.heat(v / top) : ForgeColor.fill)
                                 .aspectRatio(1, contentMode: .fit)
@@ -125,7 +131,16 @@ struct ForgeWorkoutsView: View {
             .accessibilityLabel(Text("Training days in the last 13 weeks"))
             .accessibilityValue(Text("\(Set(load.keys).count) days with a workout"))
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
+    }
+
+    private var calendarTitle: some View {
+        Text("Last 13 weeks").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var calendarUnit: some View {
+        Text("active energy per day").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
     }
 
     // MARK: This week
@@ -135,18 +150,27 @@ struct ForgeWorkoutsView: View {
         let week = rows.filter { Date(timeIntervalSince1970: TimeInterval($0.startTs)) >= start }
         let minutes = week.reduce(0.0) { $0 + ($1.durationS ?? Double(max($1.endTs - $1.startTs, 0))) / 60 }
         let effort = week.compactMap(\.strain).reduce(0, +)
-        return HStack(alignment: .top, spacing: 12) {
+        let stats = Group {
             stat("\(week.count)", String(localized: "this week"))
             stat(ForgeTrainingView.duration(minutes), String(localized: "time"))
             stat(ForgeToday.effortText(effort, scale: effortScale), String(localized: "Effort total"))
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        // Three readings side by side on one baseline; stacked when the text size leaves them no room, so no
+        // figure is ever shrunk or cut.
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: NoopMetrics.space3) { stats }
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) { stats }
+        }
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(ForgeFont.figure(22)).foregroundStyle(ForgeColor.text).lineLimit(1).minimumScaleFactor(0.5)
+        VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+            ForgeFont.figureText(value, size: 22).foregroundStyle(ForgeColor.text).lineLimit(1)
+                .fixedSize()
+                .contentTransition(.numericText())
             Text(label).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -183,21 +207,24 @@ struct ForgeWorkoutsView: View {
             // The list rows' one mark: the sport's symbol alone in its colour (design review 2026-11-28).
             WorkoutTypeIcon(workoutType: row.sport, size: 20, weight: .semibold, color: tint)
                 .frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                // Two lines rather than an ellipsis for a long name or a long date and distance (as on the tab).
                 Text(Repository.sessionName(row, titles: repo.sessionTitles))
-                    .font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text).lineLimit(1)
-                Text(parts.joined(separator: " · ")).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
+                    .font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text).lineLimit(2)
+                // When, how long and how far in the monospaced face, so times and minutes align row to row.
+                Text(parts.joined(separator: " · ")).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary).lineLimit(2)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NoopMetrics.space2)
             if let strain = row.strain {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(ForgeToday.effortText(strain, scale: effortScale)).font(ForgeFont.figure(19))
+                    ForgeFont.figureText(ForgeToday.effortText(strain, scale: effortScale), size: 19)
                         .foregroundStyle(ForgeColor.effortInk)
-                    Text(DomainTheme.effort.productName).font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
+                    Text(DomainTheme.effort.productName).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
+                        .lineLimit(1).fixedSize()
                 }
             }
         }
-        .padding(.leading, 14).padding(.vertical, 12)
+        .padding(.leading, 14).padding(.vertical, NoopMetrics.space3)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -212,11 +239,12 @@ private struct ForgeWorkoutActionChip: View {
     var body: some View {
         Label(title, systemImage: symbol)
             .font(.system(.subheadline, weight: .semibold))
-            .foregroundStyle(prominent ? ForgeColor.onTrainingAccent : ForgeColor.text)
+            // Both in the training orange, as everything pressable on these pages: filled for the main one.
+            .foregroundStyle(prominent ? ForgeColor.onTrainingAccent : ForgeColor.trainingAccent)
             .lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
-            .background(Capsule().fill(prominent ? ForgeColor.trainingAccent : ForgeColor.fill))
+            .background(Capsule().fill(prominent ? ForgeColor.trainingAccent : ForgeColor.raised))
     }
 }
 
@@ -270,7 +298,7 @@ struct ForgeWorkoutDetailHost: View {
                     .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                ForgeWorkingGlyphs(tint: ForgeColor.trainingAccent).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(ForgeBackground(tab: .training))

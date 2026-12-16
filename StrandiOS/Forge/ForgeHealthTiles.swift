@@ -115,6 +115,88 @@ enum ForgeVitalTilePick: Identifiable {
     }
 }
 
+/// A tile of the Health grid, laid out as an instrument panel so a row of them lines up: the name on two reserved lines,
+/// the reading in the monospaced face with its unit small beside it ("–" and no unit when missing), an optional quiet
+/// note, the state word, and the trend as a hairline trace on the tile's floor. Tiles in one row take the tallest one's
+/// height (the row is `fixedSize` vertically), so figures share a line and every trace sits on the same baseline.
+struct ForgeInstrumentTile: View {
+    let label: String
+    let value: String?
+    let unit: String
+    var trend: [Double]? = nil
+    var tint: Color = ForgeSection.health.accent
+    var badge: (text: String, tone: ForgeBadge.Tone)? = nil
+    /// Three to a row: a smaller figure and padding, no room for a state word.
+    var compact = false
+    /// A quiet line under the figure: which night it is from, or the last figure and its night.
+    var note: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            // Two lines kept for the name, so a long German name ("Herzfrequenzvariabilität") wrapping in one tile does
+            // not drop its figure below its neighbour's.
+            Text(verbatim: label)
+                .font(.system(.footnote, weight: .medium))
+                .foregroundStyle(ForgeColor.secondary)
+                .lineLimit(2, reservesSpace: true)
+                .minimumScaleFactor(0.85)
+            ForgeReadout(value: value, unit: unit, size: compact ? 22 : 28)
+            if let note {
+                Text(verbatim: note)
+                    .font(ForgeFont.dialLabel)
+                    .foregroundStyle(ForgeColor.tertiary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let badge, !compact { ForgeBadge(text: badge.text, tone: badge.tone) }
+            Spacer(minLength: 0)
+            // No trace under a missing value: "–" over a drawn line says two things at once. The empty floor keeps the
+            // tile level with its neighbours.
+            if value != nil, let trend, trend.count > 1 {
+                ForgeInstrumentTrace(values: trend, tint: tint)
+            } else {
+                Color.clear.frame(height: ForgeInstrumentTrace.standardHeight)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: compact ? 76 : 112, maxHeight: .infinity, alignment: .topLeading)
+        .forgeCard(radius: ForgeRadius.card, padding: compact ? NoopMetrics.space3 : NoopMetrics.space4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A short series as an instrument writes it: a hairline floor and a dotted midline, the trace in the data colour with
+/// straight segments between the readings, and the newest one marked. No fill and no glow; the figure above carries
+/// the number.
+struct ForgeInstrumentTrace: View {
+    static let standardHeight: CGFloat = 28
+    let values: [Double]
+    let tint: Color
+    var height: CGFloat = ForgeInstrumentTrace.standardHeight
+
+    var body: some View {
+        Canvas { context, size in
+            var floor = Path()
+            floor.move(to: CGPoint(x: 0, y: size.height - 0.5)); floor.addLine(to: CGPoint(x: size.width, y: size.height - 0.5))
+            context.stroke(floor, with: .color(ForgeColor.separator), lineWidth: NoopMetrics.hairlineWidth)
+            var midline = Path()
+            midline.move(to: CGPoint(x: 0, y: size.height / 2)); midline.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+            context.stroke(midline, with: .color(ForgeColor.separator),
+                           style: StrokeStyle(lineWidth: NoopMetrics.hairlineWidth, dash: [1, 3]))
+            let points = ForgeGlowArea.points(values, in: size)
+            guard points.count > 1, let last = points.last else { return }
+            var line = Path()
+            line.addLines(points)
+            context.stroke(line, with: .color(tint), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            let dot = Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6))
+            context.fill(dot, with: .color(tint))
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
 /// A plain measure as a Vitals tile: its latest value and two months as a line, drawn like the vitals.
 struct ForgeHealthMeasureTile: View {
     let key: String
@@ -134,7 +216,7 @@ struct ForgeHealthMeasureTile: View {
         // Weight has its own page (trend, forecast, dates, reports); every other measure opens its explorer.
         NavigationLink(value: key == "weight" ? TabRoute.weight
                                               : TabRoute.metricSourced(key: m?.key ?? key, source: m?.source ?? source)) {
-            ForgeMetricTile(label: label,
+            ForgeInstrumentTile(label: label,
                             value: key == "stress"
                                 ? values.last.map { ForgeMeasureWidget.stressWord($0) }
                                 : key == "steps" && !Repository.isRunningDay(lastDay) ? nil
@@ -142,7 +224,7 @@ struct ForgeHealthMeasureTile: View {
                             unit: key == "steps" || key == "stress" ? "" : m.map(ForgeFocusView.unit) ?? "",
                             trend: values.count > 1 ? Array(values.suffix(60)) : nil,
                             tint: ForgeMeasureWidget.tint(key),
-                            minHeight: compact ? 96 : 132)
+                            compact: compact)
         }
         .buttonStyle(LiquidPressStyle())
         .task(id: repo.refreshSeq) { await load() }
@@ -219,13 +301,19 @@ struct ForgeVitalTilePicker: View {
             dismiss()
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: t.symbol).font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.accent)
-                    .frame(width: 36, height: 36).background(Circle().fill(ForgeColor.accent.opacity(ForgeOpacity.wash)))
-                Text(title(t)).font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                Spacer(minLength: 6)
+                // The symbol alone in the area's colour, as every list row (owner 2026-11-28).
+                Image(systemName: t.symbol).font(.system(.body, weight: .semibold))
+                    .foregroundStyle(ForgeSection.health.accent)
+                    .frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
+                Text(title(t)).font(.system(.body)).foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: NoopMetrics.space2)
                 Image(systemName: isPlaced ? "checkmark.circle.fill" : "plus.circle.fill").font(.title3)
-                    .foregroundStyle(isPlaced ? ForgeColor.tertiary : ForgeColor.accent)
+                    .foregroundStyle(isPlaced ? ForgeColor.tertiary : ForgeSection.health.accent)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .disabled(isPlaced)
         .listRowBackground(ForgeColor.card)

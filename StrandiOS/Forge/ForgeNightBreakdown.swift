@@ -25,7 +25,7 @@ struct ForgeNightBreakdown: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             stages
             shaped
         }
@@ -49,7 +49,7 @@ struct ForgeNightBreakdown: View {
             StageRow(name: String(localized: "Awake"), minutes: s.awake, typical: nil, color: StrandPalette.sleepStageColor(.awake)),
         ]
         let top = max(rows.map { max($0.minutes, $0.typical ?? 0) }.max() ?? 1, 1)
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             HStack {
                 ForgeSectionTitle(title: "Stages")
                 Spacer()
@@ -60,35 +60,40 @@ struct ForgeNightBreakdown: View {
                     }
                     .padding(.vertical, -12)
             }
-            VStack(spacing: 10) {
+            VStack(spacing: NoopMetrics.space3) {
                 ForEach(rows, id: \.name) { r in stageRow(r, top: top) }
                 Text("The mark is your typical night from the last 30.")
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         }
     }
 
     private func stageRow(_ r: StageRow, top: Double) -> some View {
         let spoken = r.typical.map { String(localized: "\(Self.duration(r.minutes)), typical \(Self.duration($0))") } ?? Self.duration(r.minutes)
-        return HStack(spacing: 10) {
+        return HStack(spacing: NoopMetrics.space3) {
             Text(r.name).font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                .lineLimit(1).minimumScaleFactor(0.75)
                 .frame(width: 64, alignment: .leading)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(ForgeColor.fill)
-                    Capsule().fill(r.color).frame(width: max(4, geo.size.width * r.minutes / top))
+                        .frame(height: NoopMetrics.space2)
+                    Capsule().fill(r.color)
+                        .frame(width: max(NoopMetrics.space1, geo.size.width * r.minutes / top), height: NoopMetrics.space2)
                     if let typical = r.typical {
                         // The wearer's typical amount, as a mark across the bar.
-                        RoundedRectangle(cornerRadius: 1).fill(ForgeColor.text.opacity(0.6))
-                            .frame(width: 2, height: 18)
-                            .offset(x: geo.size.width * typical / top - 1)
+                        Capsule().fill(ForgeColor.text.opacity(0.6))
+                            .frame(width: NoopMetrics.spaceHalf, height: NoopMetrics.space4)
+                            .offset(x: geo.size.width * typical / top - NoopMetrics.spaceHalf / 2)
                     }
                 }
+                .frame(maxHeight: .infinity)
             }
-            .frame(height: 12)
-            Text(Self.duration(r.minutes)).font(ForgeFont.figure(15)).foregroundStyle(ForgeColor.text)
+            .frame(height: NoopMetrics.space4)
+            ForgeFont.figureText(Self.duration(r.minutes), size: 15).foregroundStyle(ForgeColor.text)
+                .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(width: 52, alignment: .trailing)
         }
         .accessibilityElement(children: .ignore)
@@ -131,11 +136,11 @@ struct ForgeNightBreakdown: View {
                                       String(localized: "Restorative sleep")]
         let rings = rows.filter { ringNames.contains($0.0) }
         let rest = rows.filter { !ringNames.contains($0.0) }
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             ForgeSectionTitle(title: "What shaped the night")
-            VStack(spacing: 12) {
+            VStack(spacing: NoopMetrics.space3) {
                 if !rings.isEmpty {
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: NoopMetrics.space2) {
                         ForEach(Array(rings.enumerated()), id: \.offset) { i, r in
                             if r.0 == needLabel, let needGap {
                                 // Labelled in minutes, not as a share over 100: "+1:12 h" reads where "115 %" did not.
@@ -156,13 +161,13 @@ struct ForgeNightBreakdown: View {
                     }
                     .padding(.top, 4)
                 }
-                if !rings.isEmpty && !rest.isEmpty { Rectangle().fill(ForgeColor.separator).frame(height: 0.5) }
+                if !rings.isEmpty && !rest.isEmpty { Rectangle().fill(ForgeColor.separator).frame(height: NoopMetrics.hairlineWidth) }
                 ForEach(Array(rest.enumerated()), id: \.offset) { i, r in
-                    if i > 0 { Rectangle().fill(ForgeColor.separator).frame(height: 0.5) }
+                    if i > 0 { Rectangle().fill(ForgeColor.separator).frame(height: NoopMetrics.hairlineWidth) }
                     shapedRow(r.0, value: r.1, typical: r.2, unit: r.3, higherIsBetter: r.4)
                 }
             }
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         }
     }
 
@@ -174,14 +179,17 @@ struct ForgeNightBreakdown: View {
             let d = v - t
             return abs(d) < 2 ? 0 : (d > 0 ? 1 : -1)
         }()
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
+        return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                     Text(label).font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                    if let usual { Text(usual).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary) }
+                    if let usual {
+                        Text(usual).font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)
+                    }
                 }
-                Spacer(minLength: 8)
-                Text(value).font(ForgeFont.figure(20)).foregroundStyle(ForgeColor.text)
+                Spacer(minLength: NoopMetrics.space2)
+                ForgeFont.figureText(value, size: 20).foregroundStyle(ForgeColor.text)
+                    .lineLimit(1).fixedSize()
                     .contentTransition(.numericText())
                 if higherIsBetter { ForgeDirection(delta: delta) }
             }
@@ -190,17 +198,19 @@ struct ForgeNightBreakdown: View {
                 ForgeShareBar(fraction: number / 100, typical: typical.map { $0 / 100 })
             }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, NoopMetrics.space3)
         .accessibilityElement(children: .combine)
     }
 }
 
 /// One share of the night as a ring: tonight's figure in the middle, the usual as a tick on the track.
-/// The ring draws in once, a few hundredths after its neighbour; with Reduce Motion it is simply there.
+/// The ring draws in once, with its neighbours rather than after them; under Reduce Motion, Low Power Mode and the
+/// app's quiet-motion preference it is simply there.
 struct ForgeShareRing: View {
     let label: String
     let value: Double
     let typical: Double?
+    /// The ring's place in its row. Kept for callers; the rings no longer enter one after another.
     var index = 0
     /// The figure and unit in the middle when the share is better read as something else (the need ring's
     /// minutes); the percentage otherwise.
@@ -211,6 +221,10 @@ struct ForgeShareRing: View {
     var spoken: String? = nil
     @State private var drawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
+
+    private static let diameter: CGFloat = 74
+    private static let lineWidth: CGFloat = 7
 
     private var fraction: Double { min(max(value / 100, 0), 1) }
 
@@ -228,39 +242,37 @@ struct ForgeShareRing: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: NoopMetrics.space2) {
             ZStack {
-                Circle().stroke(ForgeColor.rest.opacity(0.16), lineWidth: 9)
+                Circle().stroke(ForgeColor.rest.opacity(ForgeOpacity.wash), lineWidth: Self.lineWidth)
+                // One flat violet: the share is the arc's length, not a shade.
                 Circle()
                     .trim(from: 0, to: drawn ? fraction : 0)
-                    .stroke(AngularGradient(colors: [ForgeColor.rest.opacity(0.65), ForgeColor.rest],
-                                            center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(fraction, 0.01))),
-                            style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                    .stroke(ForgeColor.rest, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 if let typical {
                     // The usual, as a short tick across the track.
                     Capsule().fill(ForgeColor.text.opacity(0.7))
-                        .frame(width: 2.5, height: 15)
-                        .offset(y: -37)
+                        .frame(width: NoopMetrics.spaceHalf, height: Self.lineWidth + NoopMetrics.space1 * 1.5)
+                        .offset(y: -(Self.diameter - Self.lineWidth) / 2)
                         .rotationEffect(.degrees(360 * min(max(typical / 100, 0), 1)))
                 }
                 VStack(spacing: 0) {
-                    Text(verbatim: center?.figure ?? "\(Int(value.rounded()))")
-                        .font(ForgeFont.figure(center == nil ? 22 : 18)).foregroundStyle(ForgeColor.text)
+                    ForgeFont.figureText(center?.figure ?? "\(Int(value.rounded()))", size: center == nil ? 22 : 18).foregroundStyle(ForgeColor.text)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                        .padding(.horizontal, 6)
-                    Text(verbatim: center?.unit ?? "%").font(.system(.caption2, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
+                        .padding(.horizontal, NoopMetrics.space2)
+                    Text(verbatim: center?.unit ?? "%").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                 }
             }
-            .frame(width: 74, height: 74)
+            .frame(width: Self.diameter, height: Self.diameter)
             Text(label).font(.system(.caption, weight: .semibold)).foregroundStyle(ForgeColor.text)
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)
             if let caption {
-                Text(caption).font(.system(.caption2))
+                Text(caption).font(ForgeFont.dialLabel)
                     .foregroundStyle(below ? ForgeColor.effortInk : ForgeColor.secondary)
             } else if let typical {
-                Text("usual \(Int(typical.rounded()))").font(.system(.caption2))
+                Text("usual \(Int(typical.rounded()))").font(ForgeFont.dialLabel)
                     .foregroundStyle(below ? ForgeColor.effortInk : ForgeColor.secondary)
             }
         }
@@ -268,8 +280,8 @@ struct ForgeShareRing: View {
         .accessibilityLabel(Text(label))
         .accessibilityValue(spokenValue)
         .revealWhenVisible {
-            if reduceMotion { drawn = true; return }
-            withAnimation(.spring(response: 0.9, dampingFraction: 0.9).delay(0.08 * Double(index))) { drawn = true }
+            if motion.poseStill(reduceMotion) { drawn = true; return }
+            withAnimation(.easeOut(duration: 0.68)) { drawn = true }
         }
     }
 }
@@ -278,30 +290,33 @@ struct ForgeShareRing: View {
 struct ForgeShareBar: View {
     let fraction: Double
     let typical: Double?
-    /// Sleep's blue unless a page passes its own colour.
+    /// Sleep's violet unless a page passes its own colour.
     var tint: Color = ForgeColor.rest
     @State private var drawn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(tint.opacity(0.16))
-                Capsule().fill(LinearGradient(colors: [tint.opacity(0.6), tint],
-                                              startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(6, geo.size.width * min(max(fraction, 0), 1) * (drawn ? 1 : 0)))
+                Capsule().fill(tint.opacity(ForgeOpacity.wash))
+                    .frame(height: 6)
+                // Flat: the share is the bar's length, not a shade.
+                Capsule().fill(tint)
+                    .frame(width: max(6, geo.size.width * min(max(fraction, 0), 1) * (drawn ? 1 : 0)), height: 6)
                 if let typical {
-                    RoundedRectangle(cornerRadius: 1).fill(ForgeColor.text.opacity(0.65))
-                        .frame(width: 2, height: 14)
-                        .offset(x: geo.size.width * min(max(typical, 0), 1) - 1)
+                    Capsule().fill(ForgeColor.text.opacity(0.65))
+                        .frame(width: NoopMetrics.spaceHalf, height: NoopMetrics.space3)
+                        .offset(x: geo.size.width * min(max(typical, 0), 1) - NoopMetrics.spaceHalf / 2)
                 }
             }
+            .frame(maxHeight: .infinity)
         }
-        .frame(height: 8)
+        .frame(height: NoopMetrics.space3)
         .accessibilityHidden(true)
         .revealWhenVisible {
-            if reduceMotion { drawn = true; return }
-            withAnimation(.spring(response: 0.8, dampingFraction: 0.9)) { drawn = true }
+            if motion.poseStill(reduceMotion) { drawn = true; return }
+            withAnimation(.easeOut(duration: 0.68)) { drawn = true }
         }
     }
 }

@@ -6452,6 +6452,13 @@ public final class BLEManager: NSObject, ObservableObject {
         log("Haptic Clock: buzzing \(pulses.count) pulses for the current time (\(is24h ? "24h" : "12h")).")
         // Walk the encoder's pulse list, converting each (durationMs,gapMs) into a scheduled buzz.
         // A long pulse is felt as a heavier buzz (2 stacked loops); a short pulse as a light one (1).
+        // On a 5/MG the maverick notify buzz runs far longer than the encoder's nominal pulse: the strap's
+        // own console logs "Sequence fired" → "SEQ done" 860–900 ms apart per loop (firmware 50.44.1.0),
+        // and it REJECTS a haptic command that lands while one is still playing (COMMAND_RESPONSE FAILURE,
+        // console "Haptics running, ignoring"). Spacing pulses by the encoder's 200/550 ms on-time therefore
+        // dropped roughly a third of the pulses and scrambled the time. Hold each gap until the strap's
+        // buzz has finished; the WHOOP 4.0 schedule is unchanged.
+        let isWhoop5Family = selectedModel.deviceFamily == .whoop5
         var offsetMs = 0
         for pulse in pulses {
             let loops = pulse.isLong ? 2 : 1
@@ -6460,9 +6467,16 @@ public final class BLEManager: NSObject, ObservableObject {
                 // WHOOP 4.0 it's the native runHapticsPattern. Same call the inactivity nudge uses.
                 self?.send(.runHapticsPattern, payload: [2, UInt8(clamping: loops), 0, 0, 0])
             }
-            offsetMs += pulse.durationMs + pulse.gapMs
+            let onTimeMs = isWhoop5Family
+                ? max(pulse.durationMs, loops * Self.whoop5NotifyBuzzLoopMs)
+                : pulse.durationMs
+            offsetMs += onTimeMs + pulse.gapMs
         }
     }
+
+    /// How long one loop of the 5/MG maverick notify buzz keeps the motor busy, with margin for BLE
+    /// write latency. Measured on the strap's console as 860–900 ms from "Sequence fired" to "SEQ done".
+    static let whoop5NotifyBuzzLoopMs = 1_000
 
     /// Inactivity reminder (#419): on each natural offload completion, run the shipped, unit-tested
     /// `SedentaryDetector` over the freshly-arrived gravity window and buzz the wrist if the user has

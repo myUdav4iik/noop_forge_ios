@@ -82,6 +82,7 @@ struct ForgeTileBoardView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
             }
+            .tint(ForgeSection.today.accent)
         }
     }
 }

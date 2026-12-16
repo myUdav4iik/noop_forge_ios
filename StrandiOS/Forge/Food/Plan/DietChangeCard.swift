@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// The coach's proposed plan change (owner, 2026-11-10): what it changes, today's calories before and after, the coach's
 /// reason, and the choice. Confirming applies it through `DietPlanChange` and the plan save, with every safety line.
@@ -15,31 +16,44 @@ struct DietChangeCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             Label("Your coach suggests", systemImage: "bubble.left.fill")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(ForgeColor.secondary)
-            ForEach(lines, id: \.self) { Label($0, systemImage: "arrow.right.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(ForgeColor.text) }
+                .font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.secondary)
+            ForEach(lines, id: \.self) {
+                Label($0, systemImage: "arrow.right.circle.fill")
+                    .labelStyle(TintedIconLabel(tint: ForgeSection.nutrition.accent))
+                    .font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !change.rationale.isEmpty {
-                Text(change.rationale).font(.subheadline).foregroundStyle(ForgeColor.secondary)
+                Text(change.rationale).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let plan = model.plan, let next, let before = model.plannedKcal(on: today, plan: plan),
                let after = model.plannedKcal(on: today, plan: next) {
                 Text("Today: \(FoodText.kcal(before)) kcal → \(FoodText.kcal(after)) kcal")
-                    .font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(ForgeColor.text)
+                    .font(ForgeFont.body.weight(.semibold).monospacedDigit()).foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 10) {
-                Button("Apply") {
-                    if let next { model.savePlan(next) }
-                    onDone()
-                }
-                .buttonStyle(.borderedProminent).tint(ForgeColor.accent)
-                Button("Not now", action: onDone).buttonStyle(.borderless).foregroundStyle(ForgeColor.secondary)
+            // The choice: applying in the tab's own colour as its other main buttons, declining as the inset action;
+            // stacked at large text sizes.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NoopMetrics.space2) { actions }
+                VStack(spacing: NoopMetrics.space2) { actions }
             }
-            .font(.subheadline.weight(.semibold))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .forgeCard(padding: 14)
+        .forgeCard()
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button {
+            if let next { model.savePlan(next) }
+            onDone()
+        } label: { Text("Apply").lineLimit(1) }
+        .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.nutritionAccent, onTint: ForgeColor.onNutritionAccent))
+        Button(action: onDone) { Text("Not now").lineLimit(1) }
+            .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeSection.nutrition.accent))
     }
 
     private var today: String { Repository.localDayKey(.now) }

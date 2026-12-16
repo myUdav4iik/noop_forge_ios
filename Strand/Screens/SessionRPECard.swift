@@ -71,8 +71,7 @@ struct SessionRPECard: View {
     private func savedState(_ entry: SessionRPEEntry) -> some View {
         HStack(alignment: .center, spacing: NoopMetrics.space3) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(String(localized: "RPE \(rpeNumber(entry.rpe))"))
-                    .font(StrandFont.number(26))
+                StrandFont.numberText(String(localized: "RPE \(rpeNumber(entry.rpe))"), size: 26)
                     .foregroundStyle(StrandPalette.textPrimary)
                 Text(loadExplanation(entry.rpe))
                     .font(StrandFont.caption)
@@ -99,8 +98,7 @@ struct SessionRPECard: View {
                     .font(StrandFont.headline)
                     .foregroundStyle(StrandPalette.textPrimary)
                 Spacer()
-                Text(String(localized: "\(rpeNumber(draft)) / 10"))
-                    .font(StrandFont.number(22))
+                StrandFont.numberText(String(localized: "\(rpeNumber(draft)) / 10"), size: 22)
                     .foregroundStyle(StrandPalette.metricCyan)
                     .monospacedDigit()
             }

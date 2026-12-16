@@ -124,15 +124,15 @@ struct ForgeFocusView: View {
         switch c {
         case .metric(let t):
             NavigationLink(value: TabRoute.metricSourced(key: t.metric.key, source: t.metric.source)) {
-                ForgeMetricTile(label: t.metric.title, value: Self.format(t.lead, t.metric),
-                                unit: Self.unit(t.metric), trend: Array(t.values.suffix(30)), tint: area.tint)
+                ForgeInstrumentTile(label: t.metric.title, value: Self.format(t.lead, t.metric),
+                                    unit: Self.unit(t.metric), trend: Array(t.values.suffix(30)), tint: area.tint)
             }
             .buttonStyle(LiquidPressStyle())
         case .energy:
             NavigationLink(value: TabRoute.energy) {
-                ForgeMetricTile(label: String(localized: "Energy"),
-                                value: energyTotals.last.map { Int($0.rounded()).formatted(.number.locale(AppLanguage.activeLocale)) },
-                                unit: "kcal", trend: Array(energyTotals.suffix(30)), tint: StrandPalette.forgeEnergyActive)
+                ForgeInstrumentTile(label: String(localized: "Energy"),
+                                    value: energyTotals.last.map { Int($0.rounded()).formatted(.number.locale(AppLanguage.activeLocale)) },
+                                    unit: "kcal", trend: Array(energyTotals.suffix(30)), tint: StrandPalette.forgeEnergyActive)
             }
             .buttonStyle(LiquidPressStyle())
         }
@@ -155,31 +155,34 @@ struct ForgeFocusView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 ForgeDetailHeader(overline: nil, title: area.title, scrolledPast: $scrolledPast, picture: PagePicture(symbol: area.symbol, accent: "", tint: area.tint))
                 if area == .vitals {
                     // Each vital on its own band against the wearer's usual. Not a second copy of the Health tiles:
                     // the tiles give the figure, the bands show where it sits and how far from the usual.
                     ForgeVitalBandsSection(snapshot: vitals.snapshot,
                                            recalculating: ForgeVitalsReadout.isRecalculating(engine))
-                        .padding(.bottom, 6)
+                        .padding(.bottom, NoopMetrics.space3)
                 }
                 let tiles = self.tiles
                 if !tiles.isEmpty || !energyTotals.isEmpty {
                     // Two to a row; an odd last tile takes the whole row instead of standing half-width beside a
                     // gap (design review 2026-11-28: Mind's single stress tile, Body's lone Energy tile).
                     let cells: [Cell] = tiles.map(Cell.metric) + (energyTotals.isEmpty ? [] : [.energy])
-                    VStack(spacing: 12) {
+                    // Each row takes its taller tile's height, so the two figures and the two traces line up.
+                    VStack(spacing: NoopMetrics.space2) {
                         ForEach(Array(stride(from: 0, to: cells.count, by: 2)), id: \.self) { i in
-                            HStack(spacing: 12) {
+                            HStack(alignment: .top, spacing: NoopMetrics.space2) {
                                 cell(cells[i])
                                 if i + 1 < cells.count { cell(cells[i + 1]) }
                             }
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 } else if loaded, !area.metrics.isEmpty, !series.values.contains(where: { !$0.isEmpty }) {
                     Text("No measurements here yet. They appear once your strap or your imports provide them.")
-                        .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+                        .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, NoopMetrics.space1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 let links = self.links
                 if !links.isEmpty {
@@ -192,8 +195,8 @@ struct ForgeFocusView: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.space4)
+            .padding(.bottom, NoopMetrics.space8)
         }
         .background(ForgeBackground(tab: .health))
         .forgeDetailBar(title: area.title, showsTitle: scrolledPast)

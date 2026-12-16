@@ -1,14 +1,11 @@
 import Foundation
 
-/// The four ready looks (owner 2026-11-08, onboarding concept round 2): the default look without a picture reads
-/// plain, the nice one has some card transparency and the picture that changes with the time of day. A look writes
-/// the existing appearance settings in one go (colour profile, sky, its motif, sky behind the cards, card
-/// transparency, ring style); "Customize" in Settings keeps every one of them adjustable. Shared with the Android
-/// core, which writes the same keys into its own settings.
+/// Each preset writes the same appearance options on both phones. An untouched install
+/// uses the ASCII dial on a plain canvas. A custom combination stays unselected.
 ///
 /// Analysis migration required: no. Appearance only.
 enum ForgeLook: String, CaseIterable, Codable, Sendable {
-    case daylight, coast, calm, clear
+    case ascii, daylight, coast, calm, clear
 
     /// One setting a look writes: the key both apps store it under and its value.
     struct Setting: Equatable, Encodable, Sendable {
@@ -20,6 +17,7 @@ enum ForgeLook: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
+        case .ascii: return "ASCII"
         case .daylight: return String(localized: "Daylight")
         case .coast: return String(localized: "Coast")
         case .calm: return String(localized: "Calm")
@@ -29,6 +27,7 @@ enum ForgeLook: String, CaseIterable, Codable, Sendable {
 
     var blurb: String {
         switch self {
+        case .ascii: return String(localized: "Score rings")
         case .daylight: return String(localized: "Colourful, with the mountain sky changing through the day behind light cards.")
         case .coast: return String(localized: "Cool slate colours by the sea, with firmer cards.")
         case .calm: return String(localized: "Warm stone colours, a meadow and classic rings.")
@@ -38,6 +37,7 @@ enum ForgeLook: String, CaseIterable, Codable, Sendable {
 
     var symbol: String {
         switch self {
+        case .ascii: return "mountain.2.fill"
         case .daylight: return "sun.max.fill"
         case .coast: return "water.waves"
         case .calm: return "leaf.fill"
@@ -50,7 +50,7 @@ enum ForgeLook: String, CaseIterable, Codable, Sendable {
         case .daylight: return "orange"
         case .coast: return "teal"
         case .calm: return "brown"
-        case .clear: return "blue"
+        case .ascii, .clear: return "blue"
         }
     }
 
@@ -61,6 +61,8 @@ enum ForgeLook: String, CaseIterable, Codable, Sendable {
         let profile = "noop.forgeDesign.colorProfile", sky = "noop.showDayCycleBackground", motif = "noop.sceneMotif"
         let behind = "noop.skyBehindCards", cards = "noop.cardOpacityPercent", rings = "noop.scoreRingStyle"
         switch self {
+        case .ascii:
+            return [s(profile, "colorful"), b(sky, false), b(behind, false), i(cards, 78), s(rings, "ascii")]
         case .daylight:
             return [s(profile, "colorful"), b(sky, true), s(motif, "alps"), b(behind, true), i(cards, 75), s(rings, "organic")]
         case .coast:
@@ -83,7 +85,8 @@ enum ForgeLook: String, CaseIterable, Codable, Sendable {
 
     /// The look whose settings are all in place, or nil for a look of the wearer's own.
     static func current(defaults: UserDefaults = .standard) -> ForgeLook? {
-        allCases.first { look in
+        if ascii.settings.allSatisfy({ defaults.object(forKey: $0.key) == nil }) { return .ascii }
+        return allCases.first { look in
             look.settings.allSatisfy { setting in
                 if let v = setting.string { return defaults.string(forKey: setting.key) == v }
                 if let v = setting.bool { return defaults.object(forKey: setting.key) as? Bool == v }

@@ -76,8 +76,8 @@ struct StudioStrengthPrefsCard: View {
     private var supersets: StudioSupersetUse { StudioStrengthPrefsEdit.supersets(prefs, recommended) }
 
     private var header: some View {
+        // The title leads on its own: the dumbbell tile beside it repeated what the title says.
         HStack(alignment: .top, spacing: 12) {
-            ForgeSymbolTile(symbol: "dumbbell.fill", tint: StudioKind.tint(.strength).color, size: 34)
             VStack(alignment: .leading, spacing: 4) {
                 Text(String(localized: "Your strength sessions")).font(ForgeFont.section)
                 Text(String(localized: "The coach suggests these. Change anything you like."))
@@ -89,8 +89,8 @@ struct StudioStrengthPrefsCard: View {
                         prefs = StudioStrengthPrefsEdit.reset(prefs, to: recommended)
                     }
                     .font(.system(.footnote, weight: .semibold))
-                    .tint(ForgeColor.trainingAccent)
-                    .padding(.top, 4)
+                    .tint(ForgeSection.training.accent)
+                    .frame(minHeight: 44)
                 }
             }
         }
@@ -177,9 +177,12 @@ struct StudioReasonChip: View {
                 if reasons.count > 1 { Text(verbatim: "+" + String(reasons.count - 1)).monospacedDigit() }
             }
             .font(.system(.caption, weight: .semibold))
-            .foregroundStyle(StudioKind.tint(.strength).color)
+            .foregroundStyle(ForgeSection.training.accent)
             .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(Capsule().fill(StudioKind.tint(.strength).color.opacity(0.12)))
+            .background(Capsule().fill(ForgeColor.fill))
+            // The capsule stays small; the touch takes the full 44 points.
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(localized: "Why this exercise"))
@@ -203,6 +206,7 @@ struct StudioWhySheet: View {
                         Label(StudioStrengthText.variant(v), systemImage: "metronome")
                     }
                 }
+                .listRowBackground(ForgeColor.card)
             }
             .scrollContentBackground(.hidden)
             .background(ForgeColor.canvas.ignoresSafeArea())
@@ -260,6 +264,7 @@ struct StudioSwapSheet: View {
                         .pickerStyle(.segmented)
                         Toggle(String(localized: "Never plan this exercise again"), isOn: $neverAgain)
                     }
+                    .listRowBackground(ForgeColor.card)
                 }
                 Section(String(localized: "Same movement")) {
                     ForEach(options, id: \.id) { e in
@@ -267,7 +272,7 @@ struct StudioSwapSheet: View {
                             HStack {
                                 Text(e.title).foregroundStyle(ForgeColor.text)
                                 Spacer()
-                                Image(systemName: "arrow.left.arrow.right").foregroundStyle(StudioKind.tint(.strength).color)
+                                Image(systemName: "arrow.left.arrow.right").foregroundStyle(ForgeSection.training.accent)
                             }
                         }
                     }
@@ -275,6 +280,7 @@ struct StudioSwapSheet: View {
                         Label(String(localized: "Browse all exercises"), systemImage: "books.vertical")
                     }
                 }
+                .listRowBackground(ForgeColor.card)
             }
             .scrollContentBackground(.hidden)
             .background(ForgeColor.canvas.ignoresSafeArea())

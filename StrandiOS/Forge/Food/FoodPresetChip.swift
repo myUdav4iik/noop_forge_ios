@@ -1,7 +1,8 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 
-/// A tappable amount ("1 portion (40 g)", "100 g").
+/// A tappable amount ("1 portion (40 g)", "100 g"); the chosen one in the page's sand, its figures in stable digits.
 struct FoodPresetChip: View {
     let title: String
     let selected: Bool
@@ -9,10 +10,13 @@ struct FoodPresetChip: View {
 
     var body: some View {
         Button(title, action: action)
-            .font(.footnote)
-            .foregroundStyle(ForgeColor.text)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(selected ? ForgeColor.food.opacity(ForgeOpacity.band) : ForgeColor.fill, in: .capsule)
+            .font(ForgeFont.caption.weight(selected ? .semibold : .regular))
+            .monospacedDigit()
+            .foregroundStyle(selected ? ForgeColor.onNutritionAccent : ForgeColor.text)
+            .padding(.horizontal, NoopMetrics.space3).padding(.vertical, NoopMetrics.space2)
+            .background(selected ? ForgeColor.nutritionAccent : ForgeColor.raised, in: .capsule)
+            .frame(minHeight: 44)
+            .contentShape(.capsule)
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
     }

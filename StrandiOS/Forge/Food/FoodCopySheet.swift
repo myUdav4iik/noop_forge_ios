@@ -2,6 +2,7 @@
 import SwiftUI
 import StrandAnalytics
 import StrandCore
+import StrandDesign
 
 /// Copy entries to days picked in a calendar (Bevel's "copy to today, tomorrow or several days"). A repeat
 /// fills in chosen weekdays up to a date, so one breakfast goes to every weekday for months at a time
@@ -45,9 +46,11 @@ struct FoodCopySheet: View {
                     MultiDatePicker("Days", selection: $chosen)
                 } footer: {
                     Text("Days chosen: \(chosenDays.count)")
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
                 Section {
-                    HStack(spacing: 6) {
+                    HStack(spacing: NoopMetrics.space1) {
                         ForEach(orderedWeekdays, id: \.self) { weekday in
                             weekdayToggle(weekday)
                         }
@@ -67,6 +70,9 @@ struct FoodCopySheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Copy", action: copy).disabled(chosenDays.isEmpty) }
             }
         }
+        // The Nutrition tab's own ink for the calendar, Copy and the repeat, as its other sheets (one colour per place,
+        // review 2026-11-28).
+        .tint(ForgeSection.nutrition.accent)
         .presentationDetents([.large])
         .onAppear(perform: start)
         .onChange(of: chosen) { _, picked in
@@ -82,10 +88,12 @@ struct FoodCopySheet: View {
             if on { weekdays.remove(weekday) } else { weekdays.insert(weekday) }
         } label: {
             Text(calendar.veryShortStandaloneWeekdaySymbols[weekday - 1])
-                .font(.subheadline.weight(.semibold))
+                .font(ForgeFont.body.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .foregroundStyle(on ? ForgeColor.onAccent : ForgeColor.text)
-                .background(on ? ForgeColor.accent : ForgeColor.fill, in: .circle)
+                .foregroundStyle(on ? ForgeColor.onNutritionAccent : ForgeColor.text)
+                .background(on ? ForgeColor.nutritionAccent : ForgeColor.fill, in: .circle)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(name))

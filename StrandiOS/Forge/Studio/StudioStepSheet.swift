@@ -157,7 +157,7 @@ struct StudioStepSheet: View {
         HStack {
             Text(title)
             Spacer()
-            Text(value).monospacedDigit().foregroundStyle(ForgeColor.secondary)
+            ForgeFont.figureText(value, size: 17).foregroundStyle(ForgeColor.secondary)
         }
     }
 }

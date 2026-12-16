@@ -80,7 +80,7 @@ struct StudioSeasonBand: View {
             VStack(spacing: 4) {
                 Color.clear.frame(height: curveHeight)
                 Text(weekLabel(week))
-                    .font(.system(.caption2, design: .rounded, weight: isSelected ? .bold : .medium))
+                    .font(.system(.caption2, design: .monospaced, weight: isSelected ? .bold : .medium))
                     .foregroundStyle(isSelected ? ForgeColor.text : ForgeColor.tertiary)
                     .monospacedDigit()
                 Circle()

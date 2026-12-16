@@ -243,7 +243,7 @@ struct TrainingPlanBuilderView: View {
                     Button { save(follow: adjusting?.isActive ?? false) } label: {
                         Text(PlanBoardText.saveChanges).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.noopProminent).controlSize(.large)
                     .tint(TrainingMuscleMapAppearance.accent).disabled(saving)
                     Text(PlanBoardText.adjustNote).font(StrandFont.caption)
                         .foregroundStyle(StrandPalette.textSecondary)
@@ -251,7 +251,7 @@ struct TrainingPlanBuilderView: View {
                     Button { save(follow: true) } label: {
                         Text(PlanBoardText.saveAndStart).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.noopProminent).controlSize(.large)
                     .tint(TrainingMuscleMapAppearance.accent).disabled(saving)
                     if let resting {
                         Label(PlanBoardText.restsNotice(resting.title), systemImage: "moon.zzz")

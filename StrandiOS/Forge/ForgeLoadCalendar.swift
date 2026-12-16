@@ -19,7 +19,7 @@ struct ForgeLoadCalendar: View {
     private static let chartHeight: CGFloat = 104
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             HStack {
                 Text(week.map { TrainingFlagshipText.calendarTitle(start: $0.start, current: $0.days.contains(where: \.isToday)) } ?? TrainingFlagshipText.loadCalendarTitle).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                 Spacer()
@@ -52,10 +52,10 @@ struct ForgeLoadCalendar: View {
                     }
                 }
             } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: Self.chartHeight)
+                ForgeWorkingGlyphs().frame(maxWidth: .infinity, minHeight: Self.chartHeight)
             }
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         .task(id: "\(repo.refreshSeq)|\(offset)") { await load() }
     }
 
@@ -95,11 +95,11 @@ struct ForgeLoadCalendar: View {
         HStack(spacing: 6) {
             ForEach(week.days, id: \.day) { day in
                 VStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous)
                         .fill(ForgeColor.fill.opacity(0.5))
                         .frame(height: Self.chartHeight)
                     Text(TrainingFlagshipText.weekdayName(day.weekday).prefix(2))
-                        .font(.system(.caption, weight: day.isToday ? .bold : .regular))
+                        .font(day.isToday ? ForgeFont.dialLabel.weight(.bold) : ForgeFont.dialLabel)
                         .foregroundStyle(day.isToday ? ForgeColor.text : ForgeColor.secondary)
                 }
                 .frame(maxWidth: .infinity)
@@ -130,8 +130,9 @@ struct ForgeLoadCalendar: View {
             } else {
                 Color.clear.frame(height: 12)
             }
+            // The day labels as the chart's axis: monospaced, so the seven columns read as one scale.
             Text(TrainingFlagshipText.weekdayName(day.weekday).prefix(2))
-                .font(.system(.caption, weight: day.isToday ? .bold : .regular))
+                .font(day.isToday ? ForgeFont.dialLabel.weight(.bold) : ForgeFont.dialLabel)
                 .foregroundStyle(day.isToday ? ForgeColor.text : ForgeColor.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -145,8 +146,9 @@ struct ForgeLoadCalendar: View {
             .frame(width: 12, height: share.map { max(3, CGFloat(min($0, 1)) * Self.chartHeight) } ?? 3)
     }
 
+    /// The three keys side by side, stacked when a long translation or a large text size leaves them no room.
     private func legend(_ layout: LoadCalendarLayout) -> some View {
-        HStack(spacing: 16) {
+        let items = Group {
             legendItem(TrainingFlagshipText.strengthLane) {
                 RoundedRectangle(cornerRadius: 2).fill(StrandPalette.strengthColor).frame(width: 10, height: 10)
             }
@@ -160,6 +162,10 @@ struct ForgeLoadCalendar: View {
                         .frame(width: 14, height: 10)
                 }
             }
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: NoopMetrics.space4) { items }
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) { items }
         }
         .font(ForgeFont.caption)
         .foregroundStyle(ForgeColor.secondary)

@@ -14,14 +14,14 @@ struct ForgeSleepPeriodsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 Text("A sleep you delete stays listed here, so a night deleted by mistake can come back.")
                     .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, NoopMetrics.space1)
                 DeletedSleepNightsSection()
             }
-            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.space4).padding(.top, NoopMetrics.space2).padding(.bottom, NoopMetrics.space8)
         }
         .background(ForgeBackground(tab: .sleep))
         .forgeDetailBar(title: String(localized: "Sleep periods"), showsTitle: true)
@@ -35,7 +35,7 @@ struct ForgeSleepPeriodsLink: View {
 
     var body: some View {
         NavigationLink { ForgeSleepPeriodsView(appModel: appModel) } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: NoopMetrics.space1) {
                 Text("Edit sleep periods").font(.system(.subheadline, weight: .medium))
                 Image(systemName: "chevron.right").font(.system(.caption, weight: .semibold))
                     .accessibilityHidden(true)

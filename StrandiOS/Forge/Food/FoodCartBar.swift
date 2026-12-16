@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// The cart above the keyboard: what will be added, the meal and time, and one button with the total.
@@ -15,16 +16,19 @@ struct FoodCartBar: View {
     var overGoal: (dayKcal: Double, goalKcal: Double)? = nil
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: NoopMetrics.space2) {
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: NoopMetrics.space2) {
                     ForEach(cart) { line in
-                        HStack(spacing: 4) {
-                            Text("\(line.item.name) · \(FoodText.grams(line.grams)) g").lineLimit(1)
+                        HStack(spacing: NoopMetrics.space1) {
+                            Text("\(line.item.name) · \(FoodText.grams(line.grams)) g").lineLimit(1).monospacedDigit()
                             Button("Remove", systemImage: "xmark.circle.fill") { remove(line) }.labelStyle(.iconOnly)
+                                .foregroundStyle(ForgeColor.secondary)
+                                .frame(minWidth: 32, minHeight: 32)
+                                .contentShape(.rect)
                         }
-                        .font(.footnote)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .font(ForgeFont.caption)
+                        .padding(.leading, NoopMetrics.space3).padding(.trailing, NoopMetrics.space1)
                         .background(ForgeColor.fill, in: .capsule)
                         .transition(.scale.combined(with: .opacity))
                     }
@@ -34,17 +38,17 @@ struct FoodCartBar: View {
             .animation(.smooth, value: cart.map(\.id))
             // Meal, time and keeping the cart as a meal on one line; the add button has a line of its own, so its
             // figure never wraps.
-            HStack(spacing: 8) {
+            HStack(spacing: NoopMetrics.space2) {
                 FoodMealPicker(meal: $meal).labelsHidden().fixedSize()
                 DatePicker("Time", selection: $time, displayedComponents: [.hourAndMinute]).labelsHidden()
-                Spacer(minLength: 8)
+                Spacer(minLength: NoopMetrics.space2)
                 if let saveAsMeal {
                     Button(action: saveAsMeal) {
                         Label("Keep", systemImage: "star")
                             .font(ForgeFont.caption.weight(.semibold))
-                            .foregroundStyle(ForgeColor.food)
+                            .foregroundStyle(ForgeColor.nutritionInk)
                             .lineLimit(1)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, NoopMetrics.space3)
                             .frame(minHeight: 32)
                             .background(ForgeColor.fill, in: .capsule)
                             .frame(minHeight: 44)
@@ -60,18 +64,18 @@ struct FoodCartBar: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity)
             }
+            // The sheet's one main action in the Nutrition tab's own colour, as the page's Add food button (one colour
+            // per place, review 2026-11-28), with the total in stable digits.
             Button(action: add) {
                 Group {
-                    if saving { ProgressView() } else { Text("Add \(cart.count) · \(FoodText.kcal(total)) kcal").lineLimit(1) }
+                    if saving { ProgressView().tint(ForgeColor.onNutritionAccent) }
+                    else { Text("Add \(cart.count) · \(FoodText.kcal(total)) kcal").lineLimit(1).monospacedDigit() }
                 }
-                .font(.headline).foregroundStyle(ForgeColor.onAccent)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(ForgeColor.accent, in: .capsule)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.nutritionAccent, onTint: ForgeColor.onNutritionAccent))
             .disabled(saving)
         }
-        .padding(12)
+        .padding(NoopMetrics.space3)
         // The whole bar takes touches: a tap between its controls must not reach the list behind it.
         .contentShape(.rect)
         .background(.regularMaterial)

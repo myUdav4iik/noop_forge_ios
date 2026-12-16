@@ -39,8 +39,8 @@ struct NOOPEnergyWidgetView: View {
         VStack(alignment: .leading, spacing: 2) {
             Label("Energy", systemImage: "flame.fill")
                 .font(.caption2.weight(.semibold))
-            Text(energy?.totalKcal.map { "\(number($0)) kcal" } ?? "—")
-                .font(.system(size: 20, weight: .bold, design: .rounded))
+            WidgetForge.figure(energy?.totalKcal.map { "\(number($0)) kcal" } ?? WidgetForge.dash(), size: 20,
+                               weight: .semibold, classic: .system(size: 20, weight: .bold, design: .rounded))
                 .monospacedDigit()
             HStack(spacing: 8) {
                 if let projected = energy?.projectedKcal {
@@ -60,8 +60,8 @@ struct NOOPEnergyWidgetView: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             Spacer(minLength: 0)
-            Text(energy?.totalKcal.map(number) ?? "—")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
+            WidgetForge.figure(energy?.totalKcal.map(number) ?? WidgetForge.dash(), size: 34,
+                               classic: .system(size: 34, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .minimumScaleFactor(0.65)
             Text(energy == nil ? "No energy data today" : "kcal total so far")
@@ -70,7 +70,7 @@ struct NOOPEnergyWidgetView: View {
             if let active = energy?.activeKcal {
                 Label("\(number(active)) active", systemImage: "figure.run")
                     .font(.caption2)
-                    .foregroundStyle(StrandPalette.effortColor)
+                    .foregroundStyle(WidgetForge.effortTint)
             }
             quality
             calibration
@@ -83,8 +83,8 @@ struct NOOPEnergyWidgetView: View {
             VStack(alignment: .leading, spacing: 6) {
                 header
                 Spacer(minLength: 0)
-                Text(energy?.totalKcal.map { "\(number($0)) kcal" } ?? "—")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                WidgetForge.figure(energy?.totalKcal.map { "\(number($0)) kcal" } ?? WidgetForge.dash(), size: 30,
+                                   classic: .system(size: 30, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .minimumScaleFactor(0.7)
                 Text("total burned so far")
@@ -170,7 +170,8 @@ struct NOOPEnergyWidgetView: View {
         HStack {
             Text(label).foregroundStyle(StrandPalette.textSecondary)
             Spacer(minLength: 4)
-            Text(value.map { (approximate ? "~" : "") + number($0) + " kcal" } ?? "—")
+            WidgetForge.figure(value.map { (approximate ? "~" : "") + number($0) + " kcal" } ?? WidgetForge.dash(),
+                               size: 11, weight: .regular, classic: .caption2)
                 .foregroundStyle(StrandPalette.textPrimary)
                 .monospacedDigit()
         }

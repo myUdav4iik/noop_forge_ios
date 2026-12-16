@@ -59,7 +59,7 @@ struct StudioEnduranceEditor: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(String(localized: "Session profile"))
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(.system(.title3, weight: .bold))
                     .foregroundStyle(ForgeColor.text)
                 Spacer()
                 Text(String(localized: "Tap a bar to change it"))
@@ -123,7 +123,7 @@ struct StudioEnduranceEditor: View {
                                  size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(StudioEnduranceEdit.title(step))
-                        .font(.system(.body, design: .rounded, weight: .bold))
+                        .font(.system(.body, weight: .bold))
                         .foregroundStyle(ForgeColor.text)
                     Text(StudioStepText.target(step.target, detailed: detailed))
                         .font(.system(.footnote, weight: .medium))
@@ -131,7 +131,7 @@ struct StudioEnduranceEditor: View {
                 }
                 Spacer(minLength: 8)
                 Text(StudioStepText.length(step.length))
-                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .font(.system(.title3, design: .monospaced, weight: .bold))
                     .foregroundStyle(ForgeColor.text)
                     .monospacedDigit()
             }

@@ -87,7 +87,7 @@ struct StudioStrengthEditor: View {
                 picture(exercise)
                     .overlay(alignment: .topLeading) {
                         Text("\(index + 1)")
-                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .font(.system(.caption, design: .monospaced, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(.white)
                             .frame(minWidth: 22, minHeight: 22)
@@ -97,7 +97,7 @@ struct StudioStrengthEditor: View {
                     }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(name(exercise.exerciseId))
-                        .font(.system(.body, design: .rounded, weight: .bold))
+                        .font(.system(.body, weight: .bold))
                         .foregroundStyle(ForgeColor.text)
                         .lineLimit(2)
                     Text(summary(exercise))

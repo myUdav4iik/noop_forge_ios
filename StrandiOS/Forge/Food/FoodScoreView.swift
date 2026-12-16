@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// What a food note is made of (owner, 2026-11-21): the day's, the week's or the month's, ten parts each up to ten
 /// points in everyday words, and the last eight weeks as a trend. Highly processed food is shown below on its own,
@@ -49,20 +50,28 @@ struct FoodScoreView: View {
                         .frame(height: 200)
                         .clipped()
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(note.map { FoodText.note($0.score) } ?? "–").font(ForgeFont.rounded(56, .bold))
-                                .foregroundStyle(ForgeColor.text).monospacedDigit().contentTransition(.numericText())
-                            Text(verbatim: "/ 10").font(.headline).foregroundStyle(ForgeColor.secondary)
+                    // The note as an instrument prints it: mono digits with the scale small beside them, the word and
+                    // the span under it in the sans serif.
+                    VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                        HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
+                            ForgeFont.figureText(note.map { FoodText.note($0.score) } ?? "–", size: 56)
+                                .foregroundStyle(note == nil ? ForgeColor.secondary : ForgeColor.text)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .contentTransition(.numericText())
+                            Text(verbatim: "/ 10").font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+                                .fixedSize()
                         }
                         if let note {
-                            Text(FoodText.noteWord(note.score)).font(.headline).foregroundStyle(ForgeColor.text)
+                            Text(FoodText.noteWord(note.score)).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(caption).font(.footnote).foregroundStyle(ForgeColor.secondary)
+                        Text(caption).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     // The calm left part of the photo only, so the words never run over the food.
                     .frame(maxWidth: 170, alignment: .leading)
-                    .padding(.leading, 20)
+                    .padding(.leading, NoopMetrics.space5)
                     .accessibilityElement(children: .combine)
                 }
                 .listRowInsets(EdgeInsets())
@@ -129,14 +138,14 @@ struct FoodScoreView: View {
     }
 
     private func row(_ part: FoodScore.Part) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: NoopMetrics.space3) {
             Image(Self.thumbnail(part.component)).resizable().scaledToFill()
                 .frame(width: 44, height: 44)
-                .clipShape(.rect(cornerRadius: 10))
+                .clipShape(.rect(cornerRadius: ForgeRadius.inner, style: .continuous))
                 .accessibilityHidden(true)
             details(part)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, NoopMetrics.space1)
         .accessibilityElement(children: .combine)
     }
 
@@ -159,17 +168,21 @@ struct FoodScoreView: View {
     }
 
     private func details(_ part: FoodScore.Part) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
                 Text(FoodText.component(part.component)).font(.body).foregroundStyle(ForgeColor.text)
-                Spacer()
-                Text(signed(part)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: NoopMetrics.space2)
+                ForgeFont.figureText(signed(part), size: 15)
                     .foregroundStyle(abs(effect(part)) < 0.05 ? ForgeColor.secondary : effect(part) > 0 ? ForgeColor.nutrientLeaf : ForgeColor.nutrientRed)
+                    .fixedSize()
             }
             FoodScoreBar(effect: effect(part))
 
             Text("\(FoodText.componentAmount(part)) · \(FoodText.componentGoal(part.component, male: male))")
-                .font(.footnote).foregroundStyle(ForgeColor.secondary)
+                .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -58,21 +58,14 @@ public struct TodayCardSurface: View {
             }
             .overlay {
                 if NoopVisualStyle.skin == .forge, let wash {
-                    shape.fill(LinearGradient(colors: [wash.opacity(colorScheme == .dark ? 0.14 : 0.13), wash.opacity(0)],
-                                              startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.7)))
+                    shape.fill(wash.opacity(0.035 * opacity))
                 }
             }
             .overlay {
-                // Forge cards catch light from above: a rim that fades out down the side.
                 if NoopVisualStyle.skin == .forge {
-                    shape.strokeBorder(
-                        LinearGradient(colors: [.white.opacity(colorScheme == .light ? 0.9 : 0.10), .white.opacity(0)],
-                                       startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.35)),
-                        lineWidth: 1)
+                    shape.strokeBorder(NoopVisualStyle.cardEdge(opacity: opacity, contrast: contrast),
+                                       lineWidth: NoopMetrics.hairlineWidth)
                 }
-            }
-            .overlay {
-                // The redesign's cards have no edge of their own.
                 switch NoopVisualStyle.skin == .forge ? .none : chrome.rim {
                 case .none:
                     EmptyView()
@@ -86,11 +79,9 @@ public struct TodayCardSurface: View {
                                        lineWidth: chrome.rim == .tintedStrong ? 1.5 : 1)
                 }
             }
-            .shadow(color: NoopVisualStyle.skin == .forge && colorScheme == .light ? NoopVisualStyle.shadowTint.opacity(0.10) : .clear,
-                    radius: 3, x: 0, y: 1)
             .shadow(
-                color: colorScheme == .dark ? .black.opacity(0.18)
-                                            : (NoopVisualStyle.skin == .forge ? NoopVisualStyle.shadowTint.opacity(0.12) : (chrome.shadow ? .black.opacity(NoopCardChrome.lightShadowOpacity) : .clear)),
+                color: NoopVisualStyle.skin == .forge ? .clear : (colorScheme == .dark ? .black.opacity(0.18)
+                    : (chrome.shadow ? .black.opacity(NoopCardChrome.lightShadowOpacity) : .clear)),
                 radius: colorScheme == .dark ? 12 : NoopCardChrome.lightShadowRadius,
                 x: 0,
                 y: colorScheme == .dark ? 6 : NoopCardChrome.lightShadowOffsetY
@@ -120,6 +111,8 @@ public struct TodayMetricTile<Accessory: View>: View {
     private let surfaceOpacity: Double
     /// False keeps the tile's surface neutral and the tint on the icon, bar and sparkline only.
     private let tintsSurface: Bool
+    /// False drops the new design's wash of the measure's colour too, for a flat tile (the ASCII look).
+    private let washesSurface: Bool
     /// The figure alone, without a line under it: set larger to fill the tile.
     private let largeFigure: Bool
     @ViewBuilder private let accessory: () -> Accessory
@@ -147,8 +140,10 @@ public struct TodayMetricTile<Accessory: View>: View {
                 surfaceOpacity: Double = 1,
                 tintsSurface: Bool = true,
                 largeFigure: Bool = false,
+                washesSurface: Bool = true,
                 @ViewBuilder accessory: @escaping () -> Accessory) {
         self.tintsSurface = tintsSurface
+        self.washesSurface = washesSurface
         self.largeFigure = largeFigure
         self.label = label
         self.systemImage = systemImage
@@ -178,15 +173,17 @@ public struct TodayMetricTile<Accessory: View>: View {
     }
 
     public var body: some View {
+        let stackDelta = dense || dynamicTypeSize >= .xxLarge
         VStack(alignment: .leading, spacing: dense ? 5 : 6) {
             HStack(alignment: .center, spacing: dense ? 6 : 8) {
                 ZStack {
-                    Circle().fill(tint.opacity(0.13))
+                    if NoopVisualStyle.skin != .forge { Circle().fill(tint.opacity(0.13)) }
                     Image(systemName: systemImage)
                         .font(.system(size: dense ? 11 : 13, weight: .semibold))
                         .foregroundStyle(tint)
                 }
-                .frame(width: dense ? 26 : 30, height: dense ? 26 : 30)
+                .frame(width: NoopVisualStyle.skin == .forge ? NoopMetrics.space4 : (dense ? 26 : 30),
+                       height: dense ? 26 : 30)
                 .accessibilityHidden(true)
 
                 // The new design names a tile in plain 13 pt: 9 to 10 pt tracked labels sat below the
@@ -210,10 +207,10 @@ public struct TodayMetricTile<Accessory: View>: View {
             // with its number in it, not as a tall one with an empty lower half.
             if largeFigure { Spacer(minLength: 0) }
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value)
-                    // The new design writes figures at medium weight: large, not loud.
-                    .font(StrandFont.number(largeFigure ? (dense ? largeDenseValueSize : largeValueSize) : (dense ? denseValueSize : regularValueSize),
-                                            weight: NoopVisualStyle.skin == .forge ? .medium : .semibold))
+                // The new design writes figures at medium weight: large, not loud.
+                StrandFont.numberText(value,
+                                      size: largeFigure ? (dense ? largeDenseValueSize : largeValueSize) : (dense ? denseValueSize : regularValueSize),
+                                      weight: NoopVisualStyle.skin == .forge ? .medium : .semibold)
                     .foregroundStyle(StrandPalette.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.58)
@@ -224,17 +221,17 @@ public struct TodayMetricTile<Accessory: View>: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if let delta, !dense { TrendChip(text: delta, color: deltaColor) }
+                if let delta, !stackDelta { TrendChip(text: delta, color: deltaColor) }
             }
 
-            // Three columns leave no room beside the number, where the chip was cut to "↘ -…". There it
-            // leads the caption line instead and keeps its full width; the caption gives way.
-            if dense, let delta {
+            // Both a narrow column and larger text can leave insufficient space beside the value.
+            if stackDelta, let delta {
                 HStack(spacing: 5) {
                     TrendChip(text: delta, color: deltaColor).fixedSize()
-                    if let caption { captionText(caption) }
+                    if let caption, dynamicTypeSize < .xxLarge { captionText(caption) }
                     Spacer(minLength: 0)
                 }
+                if let caption, dynamicTypeSize >= .xxLarge { captionText(caption) }
             } else if let caption {
                 captionText(caption)
             }
@@ -266,7 +263,7 @@ public struct TodayMetricTile<Accessory: View>: View {
                     Sparkline(
                         values: sparkline,
                         gradient: Gradient(colors: [sparkColor.opacity(0.42), sparkColor]),
-                        lineWidth: NoopVisualStyle.skin == .forge ? 2.5 : 2
+                        lineWidth: NoopVisualStyle.skin == .forge ? 1.75 : 2
                     )
                     .frame(height: sparklineHeight)
                     .accessibilityHidden(true)
@@ -290,7 +287,7 @@ public struct TodayMetricTile<Accessory: View>: View {
         // the content only, inside a taller frame.
         .frame(maxWidth: .infinity, minHeight: NoopMetrics.tileHeight, maxHeight: .infinity,
                alignment: .topLeading)
-        .background(TodayCardSurface(tint: tintsSurface ? tint : nil, wash: tint, cornerRadius: NoopMetrics.groupedRadius,
+        .background(TodayCardSurface(tint: tintsSurface ? tint : nil, wash: washesSurface ? tint : nil, cornerRadius: NoopVisualStyle.skin == .forge ? NoopMetrics.space3 : NoopMetrics.groupedRadius,
                                      surfaceOpacity: surfaceOpacity))
         .accessibilityElement(children: .combine)
         // The chip is drawn without a caption and hidden from VoiceOver, so its text is spoken here.
@@ -315,7 +312,8 @@ public extension TodayMetricTile where Accessory == EmptyView {
          dense: Bool = false,
          surfaceOpacity: Double = 1,
          tintsSurface: Bool = true,
-         largeFigure: Bool = false) {
+         largeFigure: Bool = false,
+         washesSurface: Bool = true) {
         self.init(
             label: label,
             systemImage: systemImage,
@@ -334,6 +332,7 @@ public extension TodayMetricTile where Accessory == EmptyView {
             surfaceOpacity: surfaceOpacity,
             tintsSurface: tintsSurface,
             largeFigure: largeFigure,
+            washesSurface: washesSurface,
             accessory: { EmptyView() }
         )
     }
@@ -371,7 +370,7 @@ public struct TodayDashboardRow: View {
     public var body: some View {
         HStack(spacing: 12) {
             ZStack {
-                Circle().fill(tint.opacity(0.13))
+                if NoopVisualStyle.skin != .forge { Circle().fill(tint.opacity(0.13)) }
                 if let progress {
                     Circle()
                         .trim(from: 0, to: max(0, min(1, progress)))

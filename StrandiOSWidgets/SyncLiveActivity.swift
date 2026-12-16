@@ -18,8 +18,10 @@ struct SyncLiveActivity: Widget {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(context.attributes.title)
                         .font(.caption).foregroundStyle(StrandPalette.textSecondary)
+                    // A sentence: the redesign writes it in the system face, the classic one in the rounded.
                     Text(context.state.status)
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(NOOPLiveActivity.forgeDesign ? .system(size: 20, weight: .semibold)
+                                                           : .system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(StrandPalette.textPrimary)
                     if let detail = context.state.detail {
                         Text(detail).font(.caption2).foregroundStyle(StrandPalette.textSecondary)
@@ -28,7 +30,8 @@ struct SyncLiveActivity: Widget {
                 Spacer()
                 if isActive(context.state.phase) {
                     elapsed(since: context.state.startedAt)
-                        .font(.system(.headline, design: .rounded).monospacedDigit())
+                        .font(NOOPLiveActivity.figureFont(17, weight: .semibold,
+                                                          classic: .system(.headline, design: .rounded).monospacedDigit()))
                         .foregroundStyle(StrandPalette.textPrimary)
                 }
             }
@@ -49,7 +52,8 @@ struct SyncLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     if isActive(context.state.phase) {
                         elapsed(since: context.state.startedAt)
-                            .font(.system(.subheadline, design: .rounded).monospacedDigit())
+                            .font(NOOPLiveActivity.figureFont(15, weight: .semibold,
+                                                              classic: .system(.subheadline, design: .rounded).monospacedDigit()))
                     }
                 }
             } compactLeading: {
@@ -62,6 +66,7 @@ struct SyncLiveActivity: Widget {
                 // not made.
                 Text(context.state.chunks > 0 ? "\(context.state.chunks)" : "…")
                     .monospacedDigit()
+                    .activityFigureFont(15, weight: .semibold)
             } minimal: {
                 syncGlyph(context.state.phase)
             }

@@ -58,19 +58,22 @@ struct ForgeNutritionWidget: View {
 
     @ViewBuilder private var full: some View {
         NavigationLink(value: ForgeRoute.food) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                HStack(spacing: NoopMetrics.space2) {
                     Text("Nutrition").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                    Spacer()
+                    Spacer(minLength: NoopMetrics.space2)
                     Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(ForgeColor.tertiary)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: left ?? "–").font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
-                    Text("left today").font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
+                HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                    ForgeFont.figureText(left ?? "–", size: 28)
+                        .foregroundStyle(left == nil ? ForgeColor.secondary : ForgeColor.text)
+                        .contentTransition(.numericText())
+                    Text("left today").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                 }
                 if let eatenOfGoal {
                     Text(verbatim: eatenOfGoal).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .monospacedDigit()
                 }
                 if let r = reading {
                     macroBars(r)
@@ -83,14 +86,14 @@ struct ForgeNutritionWidget: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard()
         }
         .buttonStyle(LiquidPressStyle())
     }
 
     /// The three macros as bars against their goals, so "how far" is seen and not only read.
     @ViewBuilder private func macroBars(_ r: ForgeNutritionReading) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space1) {
             // Each in its own colour, the same three the Food page's plate and week strip use (owner, 2026-11-25).
             macroBar(String(localized: "Protein"), r.proteinG, r.proteinGoal, tint: ForgeColor.protein)
             macroBar(String(localized: "Carbs"), r.carbsG, r.carbsGoal, tint: ForgeColor.carbs)
@@ -100,21 +103,28 @@ struct ForgeNutritionWidget: View {
 
     @ViewBuilder private func macroBar(_ label: String, _ value: Double?, _ goal: Double?, tint: Color) -> some View {
         if let value {
-            HStack(spacing: 8) {
-                Text(verbatim: label).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    .frame(width: 64, alignment: .leading)
+            // The macro's short label in the monospaced face as on the plate's legend; label and figures keep their
+            // whole words at large sizes and the bar takes what is left.
+            HStack(spacing: NoopMetrics.space2) {
+                Text(verbatim: label).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
+                    .lineLimit(1)
+                    .frame(minWidth: 64, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
                 GeometryReader { geo in
                     let share = (goal.map { $0 > 0 ? min(1, max(0, value / $0)) : 0 }) ?? 0
                     ZStack(alignment: .leading) {
-                        Capsule().fill(ForgeColor.tertiary.opacity(0.25))
+                        Capsule().fill(ForgeColor.fill)
                         Capsule().fill(tint).frame(width: geo.size.width * share)
                     }
                 }
                 .frame(height: 8)
+                .accessibilityHidden(true)
                 Text(verbatim: goal.map { "\(Int(value.rounded())) / \(Int($0.rounded())) g" }
                      ?? "\(Int(value.rounded())) g")
                     .font(ForgeFont.caption.monospacedDigit()).foregroundStyle(ForgeColor.text)
-                    .frame(width: 92, alignment: .trailing)
+                    .lineLimit(1)
+                    .frame(minWidth: 92, alignment: .trailing)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
     }

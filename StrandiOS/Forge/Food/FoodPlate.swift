@@ -5,6 +5,7 @@ import StrandDesign
 
 /// The Food page's centrepiece, standing free in the scene like the score rings: calories eaten as the outer ring,
 /// protein, carbohydrate and fat as three finer rings inside it, and what is left of the day's goal in the middle.
+/// Flat strokes with no glow under them (STYLE.md); the figure in the instrument's monospaced face.
 struct FoodPlate: View {
     let eaten: Double
     let goal: Double?
@@ -22,11 +23,9 @@ struct FoodPlate: View {
         ZStack {
             GlowRing(fraction: goal.map { eaten / max(1, $0) } ?? 0, value: 0, format: Self.blank,
                      color: ForgeColor.food, diameter: Self.outer.diameter * scale, lineWidth: Self.outer.line * scale, overflow: true)
-                .shadow(color: ForgeColor.food.opacity(0.55), radius: 12)
             ForEach(Array(macros.enumerated()), id: \.offset) { index, macro in
                 GlowRing(fraction: macro.share, value: 0, format: Self.blank, color: macro.tint,
                          diameter: Self.inner[index] * scale, lineWidth: Self.innerLine * scale, overflow: true)
-                    .shadow(color: macro.tint.opacity(0.5), radius: 8)
             }
             centre
         }
@@ -39,14 +38,14 @@ struct FoodPlate: View {
         VStack(spacing: 0) {
             if let goal {
                 let left = goal - eaten
-                Text(FoodText.kcal(abs(left))).font(ForgeFont.rounded(scale < 1 ? 24 : 38, .bold))
+                ForgeFont.figureText(FoodText.kcal(abs(left)), size: scale < 1 ? 24 : 38)
                     .foregroundStyle(left >= 0 ? ForgeColor.text : ForgeColor.effortInk)
                     .contentTransition(.numericText())
-                Text(left >= 0 ? "kcal left" : "kcal over").font(scale < 1 ? ForgeFont.caption : ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                Text(left >= 0 ? "kcal left" : "kcal over").font(scale < 1 ? ForgeFont.dialLabel : ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
             } else {
-                Text(FoodText.kcal(eaten)).font(ForgeFont.rounded(scale < 1 ? 24 : 38, .bold)).foregroundStyle(ForgeColor.text)
+                ForgeFont.figureText(FoodText.kcal(eaten), size: scale < 1 ? 24 : 38).foregroundStyle(ForgeColor.text)
                     .contentTransition(.numericText())
-                Text("kcal eaten").font(scale < 1 ? ForgeFont.caption : ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                Text("kcal eaten").font(scale < 1 ? ForgeFont.dialLabel : ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
             }
         }
         .monospacedDigit()

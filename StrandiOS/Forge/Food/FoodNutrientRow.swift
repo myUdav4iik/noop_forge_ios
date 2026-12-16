@@ -1,8 +1,11 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// One nutrient: the average against the recommended amount, a thin bar, and on a tap the foods it mostly came from.
+/// The badge is the nutrient's hue as a mark; the figures stand in the monospaced face at the trailing edge, so a
+/// column of nutrients reads down one edge, and every bar starts under the name at the same inset.
 struct FoodNutrientRow: View {
     let row: FoodNutrientReport.Row
     var pinned = false
@@ -12,11 +15,12 @@ struct FoodNutrientRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button(action: toggle) {
-                HStack(spacing: 12) {
+                HStack(alignment: .top, spacing: NoopMetrics.space3) {
                     FoodNutrientBadge(nutrient: row.nutrient)
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                        HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
                             Text(FoodText.nutrient(row.nutrient)).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
+                                .fixedSize(horizontal: false, vertical: true)
                             if pinned {
                                 Image(systemName: "pin.fill").font(.caption2).foregroundStyle(ForgeColor.tertiary)
                                     .accessibilityLabel(Text("Pinned"))
@@ -24,12 +28,15 @@ struct FoodNutrientRow: View {
                             if row.status == .attention {
                                 Image(systemName: "exclamationmark.circle.fill").font(.caption).foregroundStyle(ForgeColor.effort)
                             }
-                            Spacer()
-                            Text(FoodText.amount(row.average, row.nutrient)).font(.subheadline).bold().foregroundStyle(ForgeColor.text)
+                            Spacer(minLength: NoopMetrics.space2)
+                            ForgeFont.figureText(FoodText.amount(row.average, row.nutrient), size: 15)
+                                .foregroundStyle(ForgeColor.text)
+                                .lineLimit(1).fixedSize()
                             if let reference = row.reference {
                                 Text(reference.kind == .atLeast ? "of \(FoodText.amount(reference.amount, row.nutrient))"
                                                                 : "max \(FoodText.amount(reference.amount, row.nutrient))")
-                                    .font(.footnote).foregroundStyle(ForgeColor.secondary)
+                                    .font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+                                    .lineLimit(1).fixedSize()
                             }
                         }
                         if let reference = row.reference {
@@ -37,7 +44,8 @@ struct FoodNutrientRow: View {
                             FoodShareBar(share: row.average / max(0.0001, scale), tint: tint, height: 4)
                         }
                         if let note {
-                            Text(note).font(.caption).foregroundStyle(ForgeColor.secondary)
+                            Text(note).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -45,17 +53,21 @@ struct FoodNutrientRow: View {
             }
             .buttonStyle(.plain)
             if expanded, !row.topFoods.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Mostly from").font(.caption).bold().foregroundStyle(ForgeColor.secondary)
+                VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                    Text("Mostly from").font(ForgeFont.caption.weight(.semibold)).foregroundStyle(ForgeColor.secondary)
                     ForEach(row.topFoods, id: \.name) { source in
-                        LabeledContent(source.name, value: FoodText.amount(source.amount, row.nutrient)).font(.footnote)
+                        LabeledContent {
+                            Text(FoodText.amount(source.amount, row.nutrient)).font(ForgeFont.metadata)
+                        } label: {
+                            Text(source.name).font(ForgeFont.caption)
+                        }
                     }
                 }
                 .padding(.leading, 44)
                 .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, NoopMetrics.space3)
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(statusWord))
     }

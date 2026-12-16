@@ -14,6 +14,24 @@ final class ForgeDesignFlipTests: XCTestCase {
         defaults = UserDefaults(suiteName: "forge-flip-\(UUID().uuidString)")!
     }
 
+    func testFreshPhoneShowsASCIIWithoutOverwritingCustomChoices() {
+        XCTAssertEqual(ForgeLook.current(defaults: defaults), .ascii)
+        XCTAssertNil(defaults.object(forKey: "noop.scoreRingStyle"))
+        defaults.set("colored", forKey: "noop.scoreRingStyle")
+        XCTAssertNil(ForgeLook.current(defaults: defaults))
+        XCTAssertEqual(defaults.string(forKey: "noop.scoreRingStyle"), "colored")
+    }
+
+    func testEveryLookCanBeRestoredAfterChoosingASCII() {
+        for look in ForgeLook.allCases {
+            ForgeLook.ascii.apply(defaults: defaults)
+            XCTAssertEqual(defaults.string(forKey: "noop.scoreRingStyle"), "ascii")
+            XCTAssertEqual(defaults.object(forKey: "noop.showDayCycleBackground") as? Bool, false)
+            look.apply(defaults: defaults)
+            XCTAssertEqual(ForgeLook.current(defaults: defaults), look)
+        }
+    }
+
     func testTheFlipReachesAnInstallThatHadItOff() {
         defaults.set(false, forKey: ForgeDesignPrefs.previewKey)
         ForgeDesignPrefs.flipOnce(defaults)

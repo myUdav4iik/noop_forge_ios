@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// How much of one food: grams, its portion, the last amount or a round amount, with the nutrients live.
@@ -69,10 +70,19 @@ struct FoodPortionSheet: View {
                     LabeledContent(item.name, value: item.brand ?? "")
                 }
                 Section("Amount") {
-                    TextField(item.liquid == true ? "Millilitres" : "Grams", value: $grams,
-                              format: .number.precision(.fractionLength(0...1))).keyboardType(.decimalPad)
+                    // The amount as a reading: the figure in the monospaced face, its unit beside it, so the unit stays in
+                    // sight once the placeholder has gone.
+                    HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                        TextField(item.liquid == true ? "Millilitres" : "Grams", value: $grams,
+                                  format: .number.precision(.fractionLength(0...1)))
+                            .keyboardType(.decimalPad)
+                            .font(ForgeFont.figure(22))
+                        Text(verbatim: item.liquid == true ? "ml" : "g").font(ForgeFont.metadata)
+                            .foregroundStyle(ForgeColor.secondary)
+                            .accessibilityHidden(true)
+                    }
                     ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
+                        HStack(spacing: NoopMetrics.space2) {
                             ForEach(presets, id: \.label) { preset in
                                 FoodPresetChip(title: preset.label, selected: abs(grams - preset.grams) < 0.01) { grams = preset.grams }
                             }
@@ -83,18 +93,28 @@ struct FoodPortionSheet: View {
                 Section("Nutrients") {
                     let totals = item.per100g.scaled(toGrams: grams)
                     ForEach([FoodNutrient.energyKcal, .proteinG, .carbsG, .fatG, .fiberG, .sugarG, .saltG], id: \.self) { n in
-                        LabeledContent(FoodText.nutrient(n), value: totals[n].map { FoodText.amount($0, n) } ?? String(localized: "not known"))
+                        LabeledContent {
+                            Text(totals[n].map { FoodText.amount($0, n) } ?? String(localized: "not known"))
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
+                        } label: {
+                            // The nutrient's own hue as a mark beside its name, as the entry sheet lists them.
+                            HStack(spacing: NoopMetrics.space3) {
+                                FoodNutrientBadge(nutrient: n)
+                                Text(FoodText.nutrient(n))
+                            }
+                        }
                     }
                 }
                 Section {
                     Button(action: correct) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "slider.horizontal.3").foregroundStyle(ForgeColor.accent)
-                            VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: NoopMetrics.space3) {
+                            Image(systemName: "slider.horizontal.3").foregroundStyle(ForgeColor.nutritionInk)
+                            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                                 Text("Check values").foregroundStyle(ForgeColor.text)
                                 if let warning { Text(warning).font(.footnote).foregroundStyle(ForgeColor.effortInk) }
                             }
-                            Spacer(minLength: 8)
+                            Spacer(minLength: NoopMetrics.space2)
                             Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(ForgeColor.tertiary)
                         }
                     }
@@ -112,6 +132,7 @@ struct FoodPortionSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Add", action: confirm).disabled(!(grams > 0 && grams <= 10_000)) }
             }
         }
+        .tint(ForgeColor.nutritionInk)
         .presentationDetents([.medium, .large])
         .sheet(isPresented: $correcting) {
             FoodProductEditSheet(item: item, model: model) { item = $0 }

@@ -99,10 +99,9 @@ struct BodySiteDetailView: View {
         NoopCard {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(series.last.map {
+                    StrandFont.numberText(series.last.map {
                         "\(($0.value * scale).formatted(.number.precision(.fractionLength(1)))) \(unit)"
-                    } ?? "—")
-                        .font(StrandFont.number(30)).foregroundStyle(StrandPalette.textPrimary)
+                    } ?? "—", size: 30).foregroundStyle(StrandPalette.textPrimary)
                     Text(series.last.map { dayText($0.day) } ?? " ")
                         .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                 }

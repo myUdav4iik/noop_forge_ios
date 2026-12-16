@@ -16,60 +16,62 @@ struct ForgeWatchSettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                section("When the app opens", footer: "Swipe up or turn the Digital Crown for the other pages.") {
-                    Picker(selection: $startPage) {
-                        Text("Workouts").tag(WatchWorkoutSettings.StartPage.workouts.rawValue)
-                        Text("Today").tag(WatchWorkoutSettings.StartPage.today.rawValue)
-                    } label: {
-                        Label { Text("Start page") } icon: { Image(systemName: "applewatch").foregroundStyle(ForgeColor.accent) }
+            // The Settings pages' own cards (`SettingsListGroup`): a title above, the rows with their tiles and
+            // hairlines, the explanation under the card, so this page reads like the index that opens it.
+            VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
+                SettingsListGroup(title: "When the app opens",
+                                  note: Text("Swipe up or turn the Digital Crown for the other pages.")) {
+                    FormRow(icon: SettingsIcon("applewatch", tint: ForgeColor.accent), label: "Start page") {
+                        Picker("Start page", selection: $startPage) {
+                            Text("Workouts").tag(WatchWorkoutSettings.StartPage.workouts.rawValue)
+                            Text("Today").tag(WatchWorkoutSettings.StartPage.today.rawValue)
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .settingsMenuTint()
                     }
-                    .tint(ForgeColor.accent)
-                    .padding(.horizontal, 16).padding(.vertical, 8)
                 }
-                section("Workouts on the watch",
-                        footer: "The ones you used last come first on the watch. Add or remove sports here or on the watch.") {
-                    ForEach(Array(sportIds.enumerated()), id: \.element) { index, id in
-                        if index > 0 { ForgeRowDivider() }
+                SettingsListGroup(title: "Workouts on the watch",
+                                  note: Text("The ones you used last come first on the watch. Add or remove sports here or on the watch.")) {
+                    ForEach(sportIds, id: \.self) { id in
                         sportRow(id)
                     }
-                    if !sportIds.isEmpty { ForgeRowDivider() }
                     Button {
                         addingSport = true
                     } label: {
-                        Label { Text("Add workout").foregroundStyle(ForgeColor.accent) } icon: {
-                            Image(systemName: "plus.circle.fill").foregroundStyle(ForgeColor.accent)
+                        HStack(spacing: SettingsListMetrics.gap) {
+                            SettingsTile(icon: SettingsIcon("plus", tint: ForgeColor.accent))
+                            Text("Add workout")
+                                .font(.system(.body))
+                                .foregroundStyle(ForgeColor.accent)
+                            Spacer(minLength: 0)
                         }
-                        .font(.system(.callout, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(.horizontal, 16)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
-                section("During a workout",
-                        footer: "Zones come from your heart rate settings in your profile. Splits follow your distance unit.") {
+                SettingsListGroup(title: "During a workout",
+                                  note: Text("Zones come from your heart rate settings in your profile. Splits follow your distance unit.")) {
                     toggle($showsZones, "Heart rate zones", "Show the zone view among the workout views",
                            symbol: "heart.circle.fill", tint: .red)
-                    ForgeRowDivider()
                     toggle($zoneAlerts, "Tap when the zone changes", "Off if you just want to train without zones",
                            symbol: "waveform.path", tint: .orange)
                         .disabled(!showsZones)
-                    ForgeRowDivider()
                     toggle($splitAlerts, "Split alerts", "A tap and the time at every kilometre or mile",
                            symbol: "flag.checkered", tint: .green)
                 }
-                ForgeGroup {
+                SettingsList {
                     ForgeWatchMediaToggle()
-                        .padding(14)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.screenHPadding)
+            .padding(.top, NoopMetrics.space2)
+            .padding(.bottom, NoopMetrics.space8)
         }
         .background(ForgeColor.canvas.ignoresSafeArea())
-        .navigationTitle(Text(verbatim: "Apple Watch"))
-        .navigationBarTitleDisplayMode(.inline)
+        // The head every Settings page wears; the hub's row already uses this same "Apple Watch" key.
+        .settingsHeader("Apple Watch")
         .onChange(of: startPage) { changed() }
         .onChange(of: zoneAlerts) { changed() }
         .onChange(of: splitAlerts) { changed() }
@@ -87,22 +89,25 @@ struct ForgeWatchSettingsView: View {
     }
 
     private func sportRow(_ id: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: sportSymbol(id))
-                .font(.system(.body, weight: .semibold))
-                .foregroundStyle(ForgeColor.accent)
-                .frame(width: 28)
-            Text(WorkoutSource.displaySport(id)).font(.system(.callout)).foregroundStyle(ForgeColor.text)
-            Spacer()
+        HStack(spacing: SettingsListMetrics.gap) {
+            SettingsTile(icon: SettingsIcon(sportSymbol(id), tint: ForgeColor.accent))
+            Text(WorkoutSource.displaySport(id))
+                .font(.system(.body))
+                .foregroundStyle(ForgeColor.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: NoopMetrics.space2)
             Button {
                 setSports(WatchSportList.removing(id, from: sportIds))
             } label: {
-                Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(.red)
+                Image(systemName: "minus.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(ForgeColor.destructive)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Remove \(WorkoutSource.displaySport(id))"))
         }
-        .padding(.horizontal, 16)
         .frame(minHeight: 44)
     }
 
@@ -117,38 +122,20 @@ struct ForgeWatchSettingsView: View {
 
     private func toggle(_ isOn: Binding<Bool>, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey,
                         symbol: String, tint: Color) -> some View {
+        // The Settings pages' switch (`SettingsToggleRow`): the tile, the name, and here one grey line under it.
         Toggle(isOn: isOn) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                    Text(subtitle).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            HStack(spacing: SettingsListMetrics.gap) {
+                SettingsTile(icon: SettingsIcon(symbol, tint: tint))
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                    Text(title).font(.system(.body)).foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(subtitle).font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            } icon: {
-                Image(systemName: symbol).foregroundStyle(tint)
             }
         }
-        .tint(ForgeColor.accent)
-        .padding(.horizontal, 16).padding(.vertical, 10)
-    }
-
-    private func section<Content: View>(_ title: LocalizedStringKey, footer: LocalizedStringKey,
-                                        @ViewBuilder content: () -> Content) -> some View {
-        // Built here, so the group's escaping closure holds the rows rather than the non-escaping builder.
-        let rows = content()
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(.footnote, weight: .semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(ForgeColor.secondary)
-                .padding(.leading, 16)
-                .padding(.top, 8)
-                .accessibilityAddTraits(.isHeader)
-            ForgeGroup { rows }
-            Text(footer)
-                .settingsCaption()
-                .padding(.horizontal, 16)
-        }
+        .toggleStyle(.switch)
+        .tint(StrandPalette.chargeColor)
     }
 }
 /// Every sport the watch can record that is not listed yet, searchable, as Apple's "Add Workout".

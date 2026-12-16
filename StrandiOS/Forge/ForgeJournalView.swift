@@ -16,27 +16,30 @@ struct ForgeJournalView: View {
     @AppStorage(CardAppearancePrefs.opacityKey) private var opacityPercent = ForgeCardModifier.defaultGlassPercent
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    /// Today's glass card and fill, so the journal's cards are Today's cards.
+    /// Today's card and fill, so the journal's cards are Today's cards: the same fill, transparency and radii
+    /// (`ForgeRadius`, 12 for a card and 8 for a tile inside one).
     static func style(opacity: Double) -> JournalStyle {
         JournalStyle(card: ForgeColor.card.opacity(opacity), fill: ForgeColor.fill, edge: ForgeColor.hairline,
-                     cardRadius: 22, tileRadius: 16)
+                     cardRadius: ForgeRadius.card, tileRadius: ForgeRadius.inner)
     }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 JournalDayCard(model: model, dayOffset: $offset, dayAnchor: dayKey)
                 NavigationLink { InsightsView() } label: {
                     JournalCard { whatWentTogether }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LiquidPressStyle())
                 JournalCard { JournalReminderRow() }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 48)
+            .padding(.horizontal, NoopMetrics.screenHPadding)
+            .padding(.top, NoopMetrics.space2)
+            .padding(.bottom, NoopMetrics.space10)
         }
         .environment(\.journalStyle, Self.style(opacity: reduceTransparency ? 1 : Double(opacityPercent) / 100))
+        .navigationTitle("Journal")
+        .navigationBarTitleDisplayMode(.inline)
         .background { backdrop }
         .onAppear { refreshDay() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { refreshDay() } }
@@ -47,45 +50,38 @@ struct ForgeJournalView: View {
         if key != dayKey { dayKey = key }
     }
 
-    /// A deep tint behind the page, cool at the top and fading into the canvas, so the cards rest on a colour of
-    /// the journal's own instead of flat black.
+    /// The plain canvas every page in the redesign stands on; the journal's colour is in its cards, not in a wash
+    /// behind them (STYLE.md: no decorative gradients).
     private var backdrop: some View {
-        ZStack {
-            ForgeColor.canvas
-            LinearGradient(colors: [StrandPalette.metricCyan.opacity(0.16), StrandPalette.restColor.opacity(0.10),
-                                    ForgeColor.canvas.opacity(0)],
-                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.85))
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        ForgeColor.canvas
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
-    /// The way to What works: a small drawn picture and one line on what the stored effects already say.
+    /// The way to What works: its symbol and one line on what the stored effects already say.
     private var whatWentTogether: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle().fill(StrandPalette.metricPurple.opacity(0.22)).frame(width: 26, height: 26).offset(x: -6)
-                Circle().fill(StrandPalette.chargeColor.opacity(0.28)).frame(width: 26, height: 26).offset(x: 6)
-                Image(systemName: "sparkles")
-                    .font(.system(.footnote, weight: .bold))
-                    .foregroundStyle(StrandPalette.textPrimary)
-            }
-            .frame(width: 44, height: 44)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ForgeColor.fill))
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: NoopMetrics.space3) {
+            Image(systemName: "sparkles")
+                .font(.system(.title3, weight: .semibold))
+                .foregroundStyle(StrandPalette.metricPurple)
+                .frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                 Text("What went together")
                     .font(StrandFont.body.weight(.semibold))
                     .foregroundStyle(StrandPalette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: effectsLine)
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NoopMetrics.space2)
             Image(systemName: "chevron.right")
                 .font(.system(.footnote, weight: .semibold))
                 .foregroundStyle(StrandPalette.textTertiary)
+                .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
     }

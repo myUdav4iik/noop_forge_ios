@@ -30,8 +30,8 @@ struct ForgeVitalBandsSection: View {
     var body: some View {
         let head = ForgeVitalsReadout.head(snapshot, recalculating: recalculating)
         let rows = shown
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                 Text("Against your usual").font(.system(.subheadline, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 Text(head.title).font(.system(.title2, weight: .bold)).foregroundStyle(ForgeColor.text)
                     .fixedSize(horizontal: false, vertical: true)
@@ -46,21 +46,21 @@ struct ForgeVitalBandsSection: View {
             if let snapshot, !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.key) { index, r in
-                        if index > 0 { Rectangle().fill(ForgeColor.separator).frame(height: 0.5) }
+                        if index > 0 { ForgeRowDivider(inset: 0) }
                         ForgeVitalBandRow(reading: r, band: snapshot.bands[r.key],
                                           recencyLine: ForgeVitalsReadout.recencyLine(snapshot.recency(r.key),
                                                                                       todayKey: snapshot.todayKey))
                     }
                     let missing = self.missing
                     if !missing.isEmpty {
-                        Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
+                        ForgeRowDivider(inset: 0)
                         Text("No recent reading: \(missing.joined(separator: ", "))")
                             .font(ForgeFont.caption).foregroundStyle(ForgeColor.tertiary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.vertical, 14)
+                            .padding(.vertical, NoopMetrics.space3)
                     }
                 }
-                .forgeCard(radius: ForgeRadius.card, padding: 16)
+                .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
 
                 // How to read the bands, once, under them. Where any band is still the typical adult range, the
                 // second sentence says so instead of claiming the wearer's own nights.
@@ -87,32 +87,29 @@ struct ForgeVitalBandRow: View {
     private var value: Double? { reading.value }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
                 Text(ForgeHealthView.plainLabel(reading))
                     .font(.system(.subheadline, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 if let recencyLine {
-                    Text(recencyLine).font(ForgeFont.caption).foregroundStyle(ForgeColor.tertiary).lineLimit(1)
+                    Text(recencyLine).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.tertiary).lineLimit(1)
                 }
                 if let verdict {
                     Text(verdict.word)
                         .font(.system(.caption, weight: .semibold))
                         .foregroundStyle(verdict.inside ? ForgeColor.chargeInk : ForgeColor.effortInk)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill((verdict.inside ? ForgeColor.chargeInk : ForgeColor.effortInk).opacity(0.14)))
+                        .padding(.horizontal, NoopMetrics.space2).padding(.vertical, NoopMetrics.spaceHalf)
+                        .background(Capsule().fill((verdict.inside ? ForgeColor.chargeInk : ForgeColor.effortInk).opacity(ForgeOpacity.wash)))
                         .lineLimit(1)
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(verbatim: value.map(reading.format) ?? "–")
-                    .font(ForgeFont.figure(30)).foregroundStyle(ForgeColor.text)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                Text(verbatim: reading.unit).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary)
-                Spacer(minLength: 8)
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                ForgeReadout(value: value.map(reading.format), unit: reading.unit, size: 30)
+                Spacer(minLength: NoopMetrics.space2)
                 Text(verbatim: deviationText)
-                    .font(.system(.footnote, weight: .semibold))
+                    .font(ForgeFont.metadata)
                     .foregroundStyle(band.map { $0.isInside ? ForgeColor.secondary : ForgeColor.effortInk } ?? ForgeColor.secondary)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
@@ -123,7 +120,7 @@ struct ForgeVitalBandRow: View {
                                     inside: band.isInside)
             }
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, NoopMetrics.space3)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: accessibilityText))
     }
@@ -195,25 +192,66 @@ struct ForgeUsualBandTrack: View {
     let inside: Bool
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            ZStack(alignment: .leading) {
-                Capsule().fill(ForgeColor.fill).frame(height: 6)
-                Capsule().fill(ForgeColor.chargeInk.opacity(ForgeOpacity.band))
-                    .frame(width: max(8, w * (band.upperBound - band.lowerBound) / 100), height: 12)
-                    .offset(x: max(0, min(w - 8, w * band.lowerBound / 100)))
-                if let usual {
-                    Capsule().fill(ForgeColor.chargeInk.opacity(0.55)).frame(width: 3, height: 18)
-                        .offset(x: max(0, min(w - 3, w * usual / 100 - 1.5)))
-                }
-                Circle().fill(inside ? ForgeColor.chargeInk : ForgeColor.effortInk).frame(width: 16, height: 16)
-                    .overlay(Circle().strokeBorder(ForgeColor.card, lineWidth: 2))
-                    .offset(x: max(0, min(w - 16, w * position / 100 - 8)))
+        ForgeMeasuredTrack(position: position, band: band, usual: usual,
+                           mark: inside ? ForgeColor.chargeInk : ForgeColor.effortInk)
+    }
+}
+
+/// The measuring scale every factor and vital is placed on (Health, the score pages, Today's morning report): a hairline
+/// with a tick every tenth and a taller one at both ends and the middle, the usual range shaded on it, the usual as a
+/// short upright rule and the value as a dot. Positions run 0 to 100. Drawn once into a `Canvas`; the figures beside
+/// it carry the reading, so it is hidden from VoiceOver.
+struct ForgeMeasuredTrack: View {
+    /// The value on a 0 to 100 track.
+    let position: Double
+    /// The usual range on the same track.
+    var band: ClosedRange<Double>? = nil
+    /// The usual on the same track.
+    var usual: Double? = nil
+    /// The dot's colour: what the value did (helps, holds back, neutral; inside or outside the band).
+    let mark: Color
+    /// The band and the usual rule.
+    var bandTint: Color = ForgeColor.chargeInk
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width, mid = size.height / 2
+            let dot: CGFloat = 12
+            func x(_ v: Double) -> CGFloat { CGFloat(min(max(v, 0), 100) / 100) * w }
+            if let band {
+                let low = x(band.lowerBound)
+                let rect = CGRect(x: min(low, w - 4), y: mid - 5, width: max(4, x(band.upperBound) - low), height: 10)
+                context.fill(Path(roundedRect: rect, cornerRadius: 2, style: .continuous),
+                             with: .color(bandTint.opacity(ForgeOpacity.band)))
             }
-            .frame(height: 18)
+            var rule = Path()
+            rule.move(to: CGPoint(x: 0, y: mid)); rule.addLine(to: CGPoint(x: w, y: mid))
+            var minor = Path(), major = Path()
+            for i in 0...10 {
+                let tx = min(max(CGFloat(i) / 10 * w, 0.5), w - 0.5)
+                if i % 5 == 0 {
+                    major.move(to: CGPoint(x: tx, y: mid - 4)); major.addLine(to: CGPoint(x: tx, y: mid + 4))
+                } else {
+                    minor.move(to: CGPoint(x: tx, y: mid - 2)); minor.addLine(to: CGPoint(x: tx, y: mid + 2))
+                }
+            }
+            context.stroke(rule, with: .color(ForgeColor.separator), lineWidth: NoopMetrics.hairlineWidth)
+            context.stroke(minor, with: .color(ForgeColor.separator), lineWidth: NoopMetrics.hairlineWidth)
+            context.stroke(major, with: .color(ForgeColor.tertiary), lineWidth: NoopMetrics.hairlineWidth)
+            if let usual {
+                var u = Path()
+                let ux = min(max(x(usual), 1), w - 1)
+                u.move(to: CGPoint(x: ux, y: mid - 8)); u.addLine(to: CGPoint(x: ux, y: mid + 8))
+                context.stroke(u, with: .color(bandTint.opacity(0.7)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            }
+            let cx = min(max(x(position), dot / 2), w - dot / 2)
+            let circle = Path(ellipseIn: CGRect(x: cx - dot / 2, y: mid - dot / 2, width: dot, height: dot))
+            context.fill(circle, with: .color(mark))
+            context.stroke(circle, with: .color(ForgeColor.card), lineWidth: 2)
         }
         .frame(height: 18)
         .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 #endif

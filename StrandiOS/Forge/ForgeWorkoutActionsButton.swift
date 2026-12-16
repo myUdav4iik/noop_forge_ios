@@ -22,7 +22,7 @@ struct ForgeWorkoutActionsButton: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(.body, weight: .semibold))
-                .foregroundStyle(ForgeColor.secondary)
+                .foregroundStyle(ForgeSection.training.accent)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

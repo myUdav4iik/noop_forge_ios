@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 
 /// The add sheet's three ways besides search: scan, calories only, describe to the coach.
 struct FoodAddActions: View {
@@ -9,7 +10,7 @@ struct FoodAddActions: View {
     let describe: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NoopMetrics.space2) {
             FoodActionTile(title: String(localized: "food.action.scan", defaultValue: "Scan"), systemImage: "barcode.viewfinder", action: scan)
             FoodActionTile(title: String(localized: "Calories"), systemImage: "number", action: quick)
             if coachOn {

@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// What each recommendation on the Nutrients page is based on, in words, behind the page's info button. The rows
 /// themselves only state the amount; who recommends it and why lives here, once.
@@ -47,15 +48,17 @@ struct FoodRecommendationsSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
             }
         }
+        .tint(ForgeSection.nutrition.accent)
         .presentationDetents([.large])
     }
 
     private func explanation(_ nutrient: FoodNutrient, _ text: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space1) {
             if let reference = report.rows.first(where: { $0.nutrient == nutrient })?.reference {
-                HStack(spacing: 8) {
+                HStack(spacing: NoopMetrics.space2) {
                     FoodNutrientBadge(nutrient: nutrient)
-                    Text(FoodText.recommendation(reference, nutrient)).bold().foregroundStyle(ForgeColor.text)
+                    Text(FoodText.recommendation(reference, nutrient)).bold().monospacedDigit()
+                        .foregroundStyle(ForgeColor.text)
                 }
             }
             Text(text).fixedSize(horizontal: false, vertical: true)

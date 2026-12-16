@@ -18,6 +18,8 @@ enum ForgeRoute: Hashable {
     case workouts
     case weekPlan
     case search
+    case journal
+    case settingsSection(SettingsSectionID)
     /// The redesigned AgeLess page. Routing this case to `AgeLessScreen()` restores the shipped page.
     case ageless
     /// One of the Health tab's focus areas.
@@ -47,6 +49,8 @@ extension View {
             case .workouts: ForgeWorkoutsView()
             case .weekPlan: ForgeWeekPlanView(onAsk: onAsk)
             case .search: ForgeSearchView()
+            case .journal: ForgeJournalView()
+            case .settingsSection(let section): ForgeSettingsSearchDestination(section: section)
             case .ageless: ForgeAgeLessView()
             case .focus(let area): ForgeFocusView(area: area)
             case .workout(let startTs, let sport): ForgeWorkoutDetailHost(startTs: startTs, sport: sport)
@@ -139,21 +143,27 @@ struct ForgeChargeDetailView: View {
     var body: some View {
         let pct = display.pct
         let breakdown = ChargeBreakdownFormat.compute(row: row, baselines: repo.chargeBaselines(forDay: row?.day), restScore: rest)
+        // The arc, its bloom and the verdict's mark follow the score, as Today's dial does (`chargeRingColor`); the
+        // figure itself stays neutral.
+        let tint = pct.map { StrandPalette.chargeRingColor($0) } ?? StrandPalette.organicMissing
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space6) {
                 // Which night the score is from, in the overline as Effort ("Today") and Rest ("Last night")
                 // name theirs; a carried score names its date there instead of again under the ring.
                 ForgeDetailHeader(overline: display.carriedCaption ?? String(localized: "Last night"),
                                   title: DomainTheme.charge.productName, scrolledPast: $scrolledPast)
-                VStack(spacing: 10) {
-                    OrganicScoreHeroClock(dataReady: true) { frame in
-                        ScoreRing(
-                            model: OrganicScoreVisualModel.resolve(metric: .charge, value: pct, scaleMaximum: 100),
-                            tint: pct.map { _ in StrandPalette.chargeColor } ?? StrandPalette.organicMissing,
-                            score: pct, decimals: 0, frame: frame, diameter: 170, hitDiameter: 170, namesBand: false)
-                            .frame(width: 170, height: 170)
+                VStack(spacing: NoopMetrics.space2) {
+                    // The page's illustrated moment: the dial at the heart of a bloom in the score's colour.
+                    ForgeScoreBloom(tint: tint) {
+                        OrganicScoreHeroClock(dataReady: true) { frame in
+                            ScoreRing(
+                                model: OrganicScoreVisualModel.resolve(metric: .charge, value: pct, scaleMaximum: 100),
+                                tint: tint,
+                                score: pct, decimals: 0, frame: frame, diameter: 170, hitDiameter: 170, namesBand: false)
+                                .frame(width: 170, height: 170)
+                        }
                     }
-                    ForgeScoreCaption(name: DomainTheme.charge.productName, tint: ForgeColor.chargeInk,
+                    ForgeScoreCaption(name: DomainTheme.charge.productName, tint: tint,
                                       detail: pct.map { ChargeBand.of(score: $0).word.lowercased(with: AppLanguage.activeLocale) })
                     // Only today's own Charge sets today's target; a carried one names its night in the overline.
                     if display.carriedCaption == nil,
@@ -161,42 +171,45 @@ struct ForgeChargeDetailView: View {
                         let t = ForgeToday.targetText(target, scale: UnitPrefs.currentEffortScale())
                         Text("Today's Effort target: \(t.low) to \(t.high).")
                             .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.effortInk)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .legibleOnPhoto()
-                            .padding(.top, 4)
                     }
                 }
                 .frame(maxWidth: .infinity)
 
                 if let breakdown {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(pct.map { value -> LocalizedStringKey in
-                            let figure = "\(Int(value.rounded())) %"
-                            return "Why \(figure)?"
-                        } ?? "What shaped it")
-                            .font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
-                        Spacer()
-                        ForgeBadge(text: Self.confidenceWord(breakdown.confidence), tone: .neutral)
-                    }
-                    .padding(.horizontal, 4)
-                    VStack(spacing: 0) {
-                        ForEach(Array(breakdown.drivers.enumerated()), id: \.offset) { index, driver in
-                            if index > 0 { Rectangle().fill(ForgeColor.separator).frame(height: 0.5) }
-                            let range = usualRange(driver.label)
-                            ForgeWhyRow(label: driver.label, value: ForgeToday.driverValue(driver.valueText), delta: driver.deltaPoints,
-                                        usual: range?.text ?? (driver.baselineText.isEmpty ? nil : ForgeToday.driverUsual(driver.baselineText)),
-                                        track: range.map { ($0.position, nil) }, band: range?.band)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text(ChargeBreakdownFormat.driverAccessibilityLabel(driver)))
+                    VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(pct.map { value -> LocalizedStringKey in
+                                let figure = "\(Int(value.rounded())) %"
+                                return "Why \(figure)?"
+                            } ?? "What shaped it")
+                                .font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
+                            Spacer()
+                            ForgeBadge(text: Self.confidenceWord(breakdown.confidence), tone: .neutral)
                         }
+                        .padding(.horizontal, NoopMetrics.space1)
+                        VStack(spacing: 0) {
+                            ForEach(Array(breakdown.drivers.enumerated()), id: \.offset) { index, driver in
+                                if index > 0 { ForgeRowDivider(inset: 0) }
+                                let range = usualRange(driver.label)
+                                ForgeWhyRow(label: driver.label, value: ForgeToday.driverValue(driver.valueText), delta: driver.deltaPoints,
+                                            usual: range?.text ?? (driver.baselineText.isEmpty ? nil : ForgeToday.driverUsual(driver.baselineText)),
+                                            track: range.map { ($0.position, nil) }, band: range?.band)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel(Text(ChargeBreakdownFormat.driverAccessibilityLabel(driver)))
+                            }
+                        }
+                        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
                     }
-                    .forgeCard(radius: ForgeRadius.card, padding: 16)
                 } else if case .calibrating(let nights) = display {
                     ForgeTabHero(overline: String(localized: "Calibrating"),
                                  headline: ChargeBreakdownFormat.calibrationCountdown(nightsRemaining: nights))
                 }
 
                 if coachFeatureEnabled {
-                    HStack(spacing: 8) {
+                    HStack(spacing: NoopMetrics.space2) {
                         ForgeChip(title: String(localized: "What can I improve?")) {
                             onAsk(String(localized: "Look at what shaped my Charge today and tell me the one thing I could improve."))
                         }
@@ -211,8 +224,8 @@ struct ForgeChargeDetailView: View {
                 ForgeExplainer(title: "How Charge is made",
                                text: "Charge compares last night's heart rate variability, resting heart rate, breathing, skin temperature and sleep with your own usual values. Everything is calculated on this iPhone.") { ExplainerScoreInputs.charge }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.space4)
+            .padding(.bottom, NoopMetrics.space8)
         }
         .background(ForgeBackground(tab: .today))
         .forgeDetailBar(title: DomainTheme.charge.productName, showsTitle: scrolledPast)

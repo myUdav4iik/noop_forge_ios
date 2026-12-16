@@ -524,7 +524,9 @@ struct CoachView: View {
                     CoachAvatarView(size: Self.headerAvatarSize)
                         // Presence while a reply is being written: the avatar breathes. Reduce Motion
                         // holds it still, since this is self-starting, repeating movement.
-                        .scaleEffect(breathing && !motion.poseStill(reduceMotion) ? 1.06 : 1)
+                        // The redesign keeps it still: the thinking orb in the transcript is the one thing
+                        // that moves while the coach writes.
+                        .scaleEffect(breathing && !motion.poseStill(reduceMotion) && !CoachForgeLook.isActive ? 1.06 : 1)
                         .animation(motion.poseStill(reduceMotion) ? nil
                                    : .easeInOut(duration: 1.1).repeatForever(autoreverses: true),
                                    value: breathing)
@@ -645,8 +647,11 @@ struct CoachView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    // An empty chat greets with the coach's orb in the redesign (iPhone, Forge skin); the
+                    // portrait returns once the conversation has begun.
                     CoachChatHero(name: identityStore.identity.name, status: heroStatus,
-                                  isPrivate: isPrivateChat, size: coach.messages.isEmpty ? 104 : 88)
+                                  isPrivate: isPrivateChat, size: coach.messages.isEmpty ? 104 : 88,
+                                  showsOrb: coach.messages.isEmpty)
                         .padding(.bottom, coach.messages.isEmpty ? 4 : 18)
                         .onGeometryChange(for: Bool.self) { proxy in
                             proxy.frame(in: .named(Self.scrollSpace)).maxY > 24
@@ -835,7 +840,7 @@ struct CoachView: View {
                         .background(chosen ? AnyShapeStyle(StrandPalette.accent)
                                            : AnyShapeStyle(.clear),
                                     in: Capsule(style: .continuous))
-                        .liquidGlass(in: Capsule(style: .continuous))
+                        .modifier(CoachTopicChipGround(chosen: chosen))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -857,11 +862,7 @@ struct CoachView: View {
     private var notConnected: some View {
         VStack(spacing: 16) {
             Spacer()
-            Image(systemName: "sparkles")
-                .font(.system(size: 40))
-                .foregroundStyle(appleHealthColors
-                                 ? CoachIconColors.color(for: "chat.notConnected")
-                                 : StrandPalette.accent)
+            notConnectedMark
             Text("Connect a provider to start")
                 .font(StrandFont.headline)
                 .foregroundStyle(StrandPalette.textPrimary)
@@ -877,11 +878,51 @@ struct CoachView: View {
             }
             .frame(maxWidth: 420, alignment: .leading)
             .padding(.horizontal, NoopMetrics.space4)
-            NoopButton("Connect a provider", systemImage: "link", kind: .primary) { activeSheet = .settings }
+            connectButton
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
+    }
+
+    /// The coach's mark before a key: the orb, its identity in the redesign, in place of a generic sparkle.
+    @ViewBuilder private var notConnectedMark: some View {
+        #if os(iOS)
+        if CoachForgeLook.isActive {
+            ForgeAsciiArt(scene: .orb, height: 88, columns: 30)
+                .frame(width: 104)
+        } else {
+            notConnectedSparkle
+        }
+        #else
+        notConnectedSparkle
+        #endif
+    }
+
+    private var notConnectedSparkle: some View {
+        Image(systemName: "sparkles")
+            .font(.system(size: 40))
+            .foregroundStyle(appleHealthColors
+                             ? CoachIconColors.color(for: "chat.notConnected")
+                             : StrandPalette.accent)
+    }
+
+    /// The one action, as the redesign's primary button: full width up to the text's measure, 48 points tall.
+    @ViewBuilder private var connectButton: some View {
+        #if os(iOS)
+        if CoachForgeLook.isActive {
+            Button { activeSheet = .settings } label: {
+                Label("Connect a provider", systemImage: "link")
+            }
+            .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeSection.coach.accent, onTint: ForgeSection.coach.onAccent))
+            .frame(maxWidth: 420)
+            .padding(.horizontal, NoopMetrics.space4)
+        } else {
+            NoopButton("Connect a provider", systemImage: "link", kind: .primary) { activeSheet = .settings }
+        }
+        #else
+        NoopButton("Connect a provider", systemImage: "link", kind: .primary) { activeSheet = .settings }
+        #endif
     }
 
     private func notConnectedLine(_ symbol: String, _ text: Text) -> some View {
@@ -1494,7 +1535,7 @@ struct CoachView: View {
                 Label(line, systemImage: "brain")
                     .font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textSecondary)
-                    .padding(.leading, Self.assistantAvatarSize + 10)
+                    .padding(.leading, (CoachForgeLook.isActive ? CoachThinkingLine.orbSide : Self.assistantAvatarSize) + 10)
             }
         }
     }
@@ -2193,6 +2234,25 @@ enum CoachClipboard {
         #elseif canImport(AppKit)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+        #endif
+    }
+}
+
+/// A topic chip's ground: glass in the shipped look; in the redesign the plain fill every chip of the new design
+/// uses (`ForgeChip`), since glass is kept for floating controls (STYLE.md). A chosen chip keeps its accent.
+private struct CoachTopicChipGround: ViewModifier {
+    let chosen: Bool
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if CoachForgeLook.isActive {
+            content.background(chosen ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ForgeColor.fill),
+                               in: Capsule(style: .continuous))
+        } else {
+            content.liquidGlass(in: Capsule(style: .continuous))
+        }
+        #else
+        content.liquidGlass(in: Capsule(style: .continuous))
         #endif
     }
 }

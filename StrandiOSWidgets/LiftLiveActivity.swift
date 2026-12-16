@@ -30,11 +30,11 @@ struct LiftLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Label {
-                        Text(context.state.bpm.map(String.init) ?? "—").monospacedDigit()
+                        Text(context.state.bpm.map(String.init) ?? Self.dash).monospacedDigit()
                     } icon: {
                         Image(systemName: "heart.fill")
                     }
-                    .font(.caption)
+                    .font(Self.forge ? StrandFont.mono(12, weight: .medium) : .caption)
                     .foregroundStyle(context.state.bpm == nil
                                      ? StrandPalette.textTertiary
                                      : StrandPalette.metricRose)
@@ -46,7 +46,8 @@ struct LiftLiveActivity: Widget {
                             .foregroundStyle(StrandPalette.textSecondary)
                         Spacer(minLength: 8)
                         clock(context.state, tint: tint)
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .font(Self.forge ? StrandFont.mono(15, weight: .semibold)
+                                             : .system(size: 15, weight: .semibold, design: .rounded))
                     }
                 }
             } compactLeading: {
@@ -79,10 +80,19 @@ struct LiftLiveActivity: Widget {
         }
     }
 
+    /// The phone's "New design" switch, read as the workout activity reads it (`NOOPLiveActivity.forgeDesign`). The
+    /// redesign sets the readings below in the monospaced face and writes a missing one as "–".
+    private static var forge: Bool { NOOPLiveActivity.forgeDesign }
+    private static var dash: String { forge ? "–" : "—" }
+
     /// The Lock Screen clock's face, shared by the clock and the hidden template that sizes it.
-    private static let clockFont = Font.system(size: 22, weight: .bold, design: .rounded)
+    private static var clockFont: Font {
+        forge ? StrandFont.mono(22, weight: .medium) : .system(size: 22, weight: .bold, design: .rounded)
+    }
     /// The Dynamic Island's compact face, shared by its heart rate, its clock and that clock's template.
-    private static let islandFont = Font.system(size: 13, weight: .semibold, design: .rounded)
+    private static var islandFont: Font {
+        forge ? StrandFont.mono(13, weight: .semibold) : .system(size: 13, weight: .semibold, design: .rounded)
+    }
 
     /// Green while working, amber through the rest — the sheet's and the bar's colour language.
     private func tint(_ state: LiftActivityAttributes.ContentState) -> Color {
@@ -129,11 +139,11 @@ struct LiftLiveActivity: Widget {
             // was first reported.
             VStack(alignment: .trailing, spacing: 2) {
                 Label {
-                    Text(state.bpm.map(String.init) ?? "—").monospacedDigit()
+                    Text(state.bpm.map(String.init) ?? Self.dash).monospacedDigit()
                 } icon: {
                     Image(systemName: "heart.fill")
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .font(Self.forge ? StrandFont.mono(15, weight: .semibold) : .system(size: 15, weight: .semibold))
                 .foregroundStyle(state.bpm == nil
                                  ? StrandPalette.textTertiary
                                  : StrandPalette.metricRose)

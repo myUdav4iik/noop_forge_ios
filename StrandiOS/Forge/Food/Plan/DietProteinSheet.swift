@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandCore
+import StrandDesign
 
 /// Where more protein comes from (owner, 2026-11-10), opened by the protein suggestion: the plan's own goal beside
 /// last week's mean, so the figure matches the plan page, and the food groups richest in protein with an everyday
@@ -19,52 +20,65 @@ struct DietProteinSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Your plan: \(Int(goalG.rounded())) g a day").font(.title3.weight(.semibold)).foregroundStyle(ForgeColor.text)
+                VStack(alignment: .leading, spacing: NoopMetrics.space4) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                        Text("Your plan: \(Int(goalG.rounded())) g a day").font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                            .monospacedDigit()
+                            .fixedSize(horizontal: false, vertical: true)
                         if let meanG {
                             Text("Last week on average \(Int(meanG.rounded())) g, about \(Int(max(0, goalG - meanG).rounded())) g short.")
-                                .font(.subheadline).foregroundStyle(ForgeColor.secondary)
+                                .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                                .monospacedDigit()
+                                .fixedSize(horizontal: false, vertical: true)
                             // A portion from the list brings about 30 g.
                             let portions = DietProteinSources.portionsToClose(goalG: goalG, meanG: meanG)
                             if portions > 0 {
                                 Text(portions == 1 ? String(localized: "One more portion from this list a day closes it.")
                                                    : String(localized: "About \(portions) more portions from this list a day close it."))
-                                    .font(.subheadline).foregroundStyle(ForgeColor.secondary)
+                                    .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .forgeCard(padding: 14)
+                    .forgeCard()
                     VStack(spacing: 0) {
                         ForEach(Array(groups.enumerated()), id: \.offset) { i, g in
-                            HStack(spacing: 12) {
+                            HStack(spacing: NoopMetrics.space3) {
                                 Image(FoodMealPicture.assetName(g.0)).resizable().scaledToFill()
-                                    .frame(width: 56, height: 44).clipShape(.rect(cornerRadius: 10))
+                                    .frame(width: 56, height: 44)
+                                    .clipShape(.rect(cornerRadius: ForgeRadius.inner, style: .continuous))
                                     .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(FoodText.motif(g.0)).font(.headline).foregroundStyle(ForgeColor.text)
-                                    Text(portion(g.0)).font(.footnote).foregroundStyle(ForgeColor.secondary)
+                                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                                    Text(FoodText.motif(g.0)).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Text(portion(g.0)).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Spacer(minLength: 8)
-                                Text("\(g.1) g").font(.headline).monospacedDigit().foregroundStyle(ForgeColor.text)
+                                Spacer(minLength: NoopMetrics.space2)
+                                // One localized string, since the unit is translated ("г", "克"); stable digits.
+                                Text("\(g.1) g").font(ForgeFont.cardTitle).monospacedDigit().foregroundStyle(ForgeColor.text)
+                                    .fixedSize()
                             }
-                            .padding(.vertical, 10)
+                            .padding(.vertical, NoopMetrics.space3)
                             .accessibilityElement(children: .combine)
-                            if i < groups.count - 1 { Divider() }
+                            if i < groups.count - 1 { Divider().overlay(ForgeColor.separator) }
                         }
                     }
-                    .forgeCard(padding: 14)
+                    .forgeCard()
                     Text("Protein per everyday portion, rounded from common food tables.")
-                        .font(.footnote).foregroundStyle(ForgeColor.secondary)
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(16)
+                .padding(NoopMetrics.space4)
             }
-            .background(ForgeBackground(tab: .today))
+            .background(ForgeBackground(tab: .nutrition))
             .navigationTitle("More protein")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
+        // The Nutrition tab's own ink for Done (one colour per place, review 2026-11-28).
+        .tint(ForgeSection.nutrition.accent)
         .presentationDetents([.medium, .large])
     }
 

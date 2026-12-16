@@ -200,7 +200,8 @@ struct GoalWidgetView: View {
                     .font(.caption2.weight(.semibold)).foregroundStyle(tint(goal.tone)).lineLimit(1)
             }
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(goal.progress).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1)
+                WidgetForge.figure(goal.progress, size: 15, weight: .semibold, classic: .subheadline.weight(.semibold))
+                    .monospacedDigit().lineLimit(1)
                 Text(goal.remaining).font(.caption2).foregroundStyle(StrandPalette.textSecondary).lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -218,13 +219,25 @@ struct GoalWidgetView: View {
                     .font(.caption.weight(.semibold)).lineLimit(1)
                     .foregroundStyle(StrandPalette.textSecondary)
                 Spacer(minLength: 0)
-                // A long figure ("1,012,989") takes the next size down instead of being squeezed.
-                ViewThatFits(in: .horizontal) {
-                    Text(goal.headline).font(.title2.weight(.bold))
-                    Text(goal.headline).font(.title3.weight(.bold))
-                    Text(goal.headline).font(.headline)
+                // A long figure ("1,012,989") takes the next size down instead of being squeezed. The redesign
+                // sets it monospaced at the same three sizes.
+                Group {
+                    if WidgetForge.isOn {
+                        ViewThatFits(in: .horizontal) {
+                            StrandFont.numberText(goal.headline, size: 22)
+                            StrandFont.numberText(goal.headline, size: 20)
+                            StrandFont.numberText(goal.headline, size: 17)
+                        }
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            Text(goal.headline).font(.title2.weight(.bold))
+                            Text(goal.headline).font(.title3.weight(.bold))
+                            Text(goal.headline).font(.headline)
+                        }
+                        .fontDesign(.rounded).monospacedDigit()
+                    }
                 }
-                .fontDesign(.rounded).monospacedDigit().lineLimit(1)
+                .lineLimit(1)
                 shape(goal)
                 Label(goal.stateWord, systemImage: goal.stateSymbol)
                     .font(.caption2.weight(.semibold)).foregroundStyle(tint(goal.tone))

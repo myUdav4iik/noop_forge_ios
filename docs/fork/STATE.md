@@ -3,7 +3,7 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-13 (13.1 release preparation on `feature/gedaechtnis-coach`)
+Last updated: 2026-12-16 (iPhone implementation plan saved locally on `main`)
 
 ## Release
 
@@ -16,6 +16,130 @@ Last updated: 2026-12-13 (13.1 release preparation on `feature/gedaechtnis-coach
 
 `feature/gedaechtnis-coach` holds the local 13.1 work. The original Training Studio branch
 (`feature/training-studio`) is on `origin/main`; `feature/strapless-devices` stays local and unmerged.
+
+## Checkpoint 2026-12-16 (iPhone planning only)
+
+- Added the [implementation checklist](ios-redesign/IMPLEMENTATION_PLAN.md) for scrolling, sleep score
+  investigation, Home, Deep Timeline, ASCII graphics, inactivity reminders and motion. The owner requests
+  a local checkpoint commit before every UI or backend change.
+- No implementation, device testing or commits in this checkpoint. The reported night remains unverified.
+- Analysis migration required: no.
+
+## Checkpoint 2026-12-15 (local Watch signing)
+
+- The device build stopped at `CodeSign NOOPWatch.app`. The macOS log recorded `errno=28` while writing
+  `NOOPWatch.cstemp`. Clearing generated NOOP simulator and StrandAnalytics build outputs recovered 3.67 GB.
+  Replaying Xcode's Watch signing command succeeded with the existing identity and profile. Both Watch
+  architectures matched the generated entitlements. Strict signature verification passed for the Watch app,
+  complications and iPhone widgets. A full app build remains pending with only about 4 GB free.
+- Analysis migration required: no.
+
+## Checkpoint 2026-12-15 (Android removed, uncommitted on `main`)
+
+- Owner asked to delete the Android version, full removal (2026-12-15; [`decisions.md`](decisions.md)). Backup
+  of the tree before it, untracked files included: `refs/backup/pre-android-removal` (local clone only).
+- Gone: `android/`, `Packages/NoopCoreJNI/`, `docs/fork/android/`, the four Android workflows, the Android
+  jobs in `fork-release.yml`, `fork-testing-build.yml` and `publish-ios-release.yml`, the platform-parity
+  job and hook step, `Tools/ChartStyleOracle/`, and the Android-only Tools suites and baselines.
+- New: `Tools/resolve-upstream-merge.py` with `Tools/fork_removed_paths.txt` and its test; `sync-upstream.yml`
+  runs it.
+- `Tools/local-tests.sh` has the app and package legs only. `docs/ANDROID.md` and the FAQ say the app is
+  gone; README, BUILD, ARCHITECTURE, CROSS_PLATFORM and the other docs no longer describe it.
+- Not done: no package or app build since the removal (disk about 1 GB free). `Tools/code_health.py` still
+  sorts packages by whether `NoopCoreJNI` imports them, so it now files every package as Apple-only.
+  Inactive Android branches remain in `i18n_audit.py` (`--platform android`), `appchangelog-gen.py` (runs
+  only if `AppChangelog.kt` exists) and `#if os(Android)` code in the packages.
+- Analysis migration required: no.
+
+## Checkpoint 2026-12-15 (iPhone Today and navigation, uncommitted on `main`)
+
+- The Forge heading groups the date with Today and uses a dot for unread updates. The status and
+  Customize controls sit below the ASCII dials. Long press still opens the editor. Its toolbar remains
+  in reach while arranging. Cancel restores the starting tiles, columns and timeline preferences.
+  Search in Add a widget covers Metrics and Cards. Tile menus support moving, pinning to the first
+  position, resizing where available, changing measure presentation and removing a tile.
+- The board defers offscreen rows outside editing. The day card and timeline share notice selection.
+  Routine notices stay on the timeline when the card already has advice. The Effort readouts use the
+  same adjusted range and carried-score gate. No scoring, protocol or storage schema changes.
+- The gear opens Settings alongside You. Search can target a section. Journal routes converge on the
+  journal page. Add entry separates starting or resuming a session from entering a past workout.
+  The phone onboarding and device screens received a layout pass. Android remains outside this pass.
+- Checked all 19 edited app Swift files with `swiftc -frontend -typecheck` against existing Xcode 27.2
+  iPhoneOS modules, with warnings. The six shared sources passed macOS syntax parsing. The 34 focused
+  Tools tests, doc comment check and scoped diff check passed. A temporary Swift probe exercised notice
+  selection and tile order and width across 17,496 layouts. The second source review flagged refresh
+  overlap, toolbar width, search with keyboard and the accessibility column setting. Fixes are in place.
+- Still open are fresh simulator screenshots, tap and drag testing, and iOS and macOS app builds.
+  Free disk space was below the 15 GB build threshold. No hardware testing. The repository i18n audit
+  reported 297 missing translations and 632 stale entries, with no new unextracted literals.
+- Analysis migration required: no.
+
+## Checkpoint 2026-12-14 (iOS redesign "ASCII Horizon", uncommitted on `main`)
+
+- Analysis migration required: no. Presentation only: no scoring, storage, BLE, sync or preference changes.
+- Plan, rules and file ownership: [`ios-redesign/PLAN.md`](ios-redesign/PLAN.md); screen list:
+  [`ios-redesign/INVENTORY.md`](ios-redesign/INVENTORY.md). The owner's uncommitted work from before the redesign
+  is kept at `refs/backup/pre-ios-redesign` (`git diff refs/backup/pre-ios-redesign` shows only the redesign).
+- New: `StrandiOS/Forge/ForgeAscii.swift` (procedural ASCII scenes per section, `ForgeSection`),
+  `StrandiOS/Forge/ForgeKit.swift` (readout, tick rule, scene head, primary/secondary buttons, empty state,
+  working glyphs), `ForgeFont.figureText` (digits mono, separators proportional).
+- Done in round 1 + QA fixes: Today, Sleep, Training (+ Studio), Health (+ Charge, Energy, Cycle, AgeLess, Trends),
+  Nutrition day view and sheets, Coach chat, You, Settings, Log, Journal, Morning, Weekly report, Today widget.
+  Under the ASCII ring style cards drop their colour wash (`forgeCard(wash:)`).
+- Round 2 (2026-12-15): every remaining Nutrition screen (setup, data settings, scan, copy/describe/label/recipe/
+  meal editor sheets, score, badges, the diet plan), the Training/Health/Today leftovers (Studio sheets, workout
+  actions, Today "more" cards, goal rows, search, cycle fertile, driver scale, arrange hint), and every iPhone
+  widget and Live Activity (Forge path only; `WidgetForge` in `NOOPWidget.swift`, classic look unchanged).
+  Shared parts: `StrandFont.numberText` (figures with proportional separators) used in `TodayMetricTile` and
+  25 shared screens; `NoopButton`, `.noopProminent` and `NoopCard` take STYLE.md's 12-point corner in the
+  redesign; plain `.borderedProminent` buttons moved to `.noopProminent`; Health vitals share one stroke colour.
+- Today debloat (2026-12-15, owner's request): each ring carries one line of meaning (Charge's band, Effort's
+  target range, last night's hours unless the Sleep tile shows them); the day card no longer repeats the Effort
+  range and drops the swipe hint (its context menu stays); quieter marks and count; flat tiles under ASCII
+  (`TodayMetricTile(washesSurface:)`). Not yet seen on a screen.
+- Open: devices and onboarding, accessibility-size and small-phone pass, a build of everything since build 5
+  (206 changed Swift files pass `swiftc -parse` only), the macOS `Strand` build (shared Coach files, `ScoreRing`,
+  StrandDesign parts and 25 shared screens changed). Builds wait for disk space (3.8 GB free).
+- Compiled under Xcode 27.2 for the iPhone 17 simulator, not under the pinned Xcode 26.6. The last round
+  (`StrandFont.numberText`, used by `TodayMetricTile` and `ForgeFont.figureText`; bolder contour scene) is
+  syntax-checked only. The macOS build did not run: disk at 2.8 GB free, build database locked.
+- Tools Python tests: 686 of 704 pass; 17 need PyYAML (not installed here), 1 is the strict i18n gate's stale
+  `'Form'` allowance from the pre-redesign catalogue work.
+- Android-follow-up: the Forge Compose screens do not have the redesign yet.
+
+## Checkpoint 2026-12-15 ("Day reserve", Lab, uncommitted on `main`)
+
+- Owner asked for a Garmin-Body-Battery-like reading (2026-12-15). Built as an experiment: default-off Lab switch
+  `noopDayReserve` (`PuffinExperiment.dayReserveKey`), a Today card `dayReserve` offered in "Add a widget" only
+  while it is on and hidden from the board while it is off.
+- Analysis migration required: no. Computed when drawn from what Today already reads (today's own Charge,
+  `LiveEffort`, `DaytimeStress.Result.hours`); nothing stored, nothing fed to a score.
+- Core: `Packages/StrandAnalytics/.../DayReserve.swift` + `DayReserveTests` (8 tests pass, including that more
+  stress ends lower). Rates are chosen, not fitted; the file says so.
+- iOS: `StrandiOS/Forge/ForgeDayReserveWidget.swift`, Lab row in `SettingsView` (iOS only), 4 strings in 9
+  languages. Syntax-checked only; no build (1 GB free). Needs `xcodegen generate` for the new file.
+- (`tokens.json` and its Kotlin generator `Tools/design_tokens.py` went with the Android removal; they only fed
+  the Android palette.)
+- The Android follow-up is void: the Android app was removed the same day (checkpoint above).
+
+## Checkpoint 2026-12-14 (phone dashboard)
+
+- Analysis migration required: no. Appearance and interactions only.
+- [STYLE.md](../../STYLE.md) records the iPhone ASCII Horizon look, its visual references, design
+  tokens, motion and layout checks for future screens.
+- Fresh phone installs use a segmented score dial and an original ASCII mountain scene on Today.
+  Earlier choices still apply. The other presets, score styles, sky and custom photos remain available.
+- Both phones use quieter surfaces, monospaced figures and a brief cue when arranging sections.
+  The date opens the timeline only when it is visible.
+- Xcode 27.2 built NOOPiOS for the iPhone 17 simulator. Reviewed Today with demo data in both
+  appearances, at larger text sizes and scrolled, plus Health, Training, Sleep, Nutrition setup,
+  Appearance and the classic rings. The review led to tighter battery sizing, stacked metric
+  changes at larger sizes, space around the pinned bar and stronger contrast in the daytime art.
+- StrandDesign passed 268 tests. The Tools suite passed with one skip in 757 tests. After the
+  screenshot fixes, the revised iOS views and the macOS design package passed type checking,
+  and both translation audits and the doc comment check passed. A second simulator build
+  and macOS app build remain pending the 15 GB disk minimum. Xcode 26.6 remains unverified.
+  Android work paused at the owner's request before a device comparison.
 
 ## Checkpoint 2026-12-13 (13.1 release preparation)
 

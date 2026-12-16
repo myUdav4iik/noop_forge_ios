@@ -1261,8 +1261,7 @@ struct InsightsView: View {
                     .font(StrandFont.headline)
                     .foregroundStyle(StrandPalette.textPrimary)
                 Spacer()
-                Text(verbatim: UnitFormatter.correlation(r))
-                    .font(StrandFont.number(16))
+                StrandFont.numberText(UnitFormatter.correlation(r), size: 16)
                     .foregroundStyle(strength)
                 StatePill(rel.clear ? "Clear pattern" : "Still exploring",
                           tone: rel.clear ? .accent : .neutral,

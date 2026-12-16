@@ -18,9 +18,10 @@ struct WeekBarsWidgetView: View {
     private var title: LocalizedStringKey { metric == .charge ? "Charge" : "Effort" }
     private var symbol: String { metric == .charge ? "bolt.heart" : "flame" }
     /// The colours the app's own rings use: Charge by its band, Effort one fixed accent (as the NOOP
-    /// widget and Today draw them), so a day reads the same here and there.
+    /// widget and Today draw them, the redesign's Effort dial colour while it is on), so a day reads the same here
+    /// and there.
     private var tint: Color {
-        metric == .charge ? StrandPalette.chargeRingColor(series.last.flatMap { $0 } ?? 70) : StrandPalette.effortColor
+        metric == .charge ? StrandPalette.chargeRingColor(series.last.flatMap { $0 } ?? 70) : WidgetForge.effortTint
     }
     private var series: [Double?] { (metric == .charge ? entry.snapshot?.charge : entry.snapshot?.effort) ?? [] }
     private var week: [Double?] { FitnessWidgetSnapshot.tail(series, 7) }
@@ -35,7 +36,7 @@ struct WeekBarsWidgetView: View {
     }
 
     private func color(_ value: Double) -> Color {
-        metric == .charge ? StrandPalette.chargeRingColor(value) : StrandPalette.effortColor
+        metric == .charge ? StrandPalette.chargeRingColor(value) : WidgetForge.effortTint
     }
 
     var body: some View {

@@ -20,6 +20,7 @@ struct ForgeHealthView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
     @Environment(\.scrollToTopSignal) private var scrollToTopSignal
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Not read here: they redraw the tab when the wearer changes units, which re-keys the vitals snapshot.
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @AppStorage(UnitPrefs.temperatureKey) private var temperatureRaw = ""
@@ -61,10 +62,12 @@ struct ForgeHealthView: View {
             ForgeVitalsReadout.recencyLine(s.recency(r.key), todayKey: s.todayKey, lastKnown: r.lastKnownText)
         }
         return NavigationLink(value: TabRoute.metric(r.key == "spo2raw" ? "spo2" : r.key)) {
-            // Three to a row leave no room for the state words; the hero above still names what is out.
-            ForgeMetricTile(label: name, value: r.value.map(r.format), unit: r.unit,
-                            trend: r.sparkline, tint: r.metricColor,
-                            badge: compact ? nil : badge(r), minHeight: compact ? 96 : 132, note: line)
+            // Three to a row leave no room for the state words; the hero above still names what is out. One instrument
+            // stroke for every vital, so the page reads as one instrument rather than a set of hues (HRV's violet read
+            // as Sleep's); the label names each trace.
+            ForgeInstrumentTile(label: name, value: r.value.map(r.format), unit: r.unit,
+                                trend: r.sparkline, tint: ForgeSection.health.accent,
+                                badge: compact ? nil : badge(r), compact: compact, note: line)
         }
         .buttonStyle(LiquidPressStyle())
     }
@@ -79,30 +82,41 @@ struct ForgeHealthView: View {
         let scored = readings.filter { $0.banding.band != .noData && $0.key != "spo2raw" }
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     ForgeLargeHeader(title: "Health", onProfile: onProfile) {
                         ForgeCoachButton(page: .health, day: Repository.logicalDayKey(Date()))
                         ForgeSearchButton()
                     }
                     .id("forge-health-top")
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space6) {
                         // The sections in the wearer's order, arranged by holding one (package 9). The vitals' tiles keep
                         // their own hold, which edits the tiles; the vitals' head arranges the page.
                         if layoutStore.arranging {
                             ForgeArrangeBoard(store: layoutStore)
                         } else {
-                            ForgeArrangeHint()
-                            ForgeLiveReadingsRow()
+                            // The page's one illustrated moment: the pulse trace on its measured grid, the scale ruled
+                            // under it, on a card as Sleep's and Training's scenes are (uncarded it ran to the screen's
+                            // edges), and the way to the live readings right beneath. The arranging hint follows them so
+                            // it never stands between the picture and the readings.
+                            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                                ForgeSceneHead(section: .health, height: 76) {
+                                    ForgeTickRule(tint: ForgeSection.health.accent)
+                                        .padding(.top, NoopMetrics.space1)
+                                }
+                                .forgeCard(radius: ForgeRadius.hero, padding: NoopMetrics.space4)
+                                ForgeLiveReadingsRow()
+                                ForgeArrangeHint()
+                            }
                             ForEach(layoutStore.layout.visible, id: \.self) { section in
                                 healthSection(section, readings: readings, scored: scored, all: all)
                             }
                             ForgeArrangeFoot(store: layoutStore)
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, NoopMetrics.space4)
                 }
-                .padding(.top, 6)
-                .padding(.bottom, 32)
+                .padding(.top, NoopMetrics.space1)
+                .padding(.bottom, NoopMetrics.space8)
             }
             .scrollIndicators(.hidden)
             .forgeDemoScrollAnchor()
@@ -131,7 +145,7 @@ struct ForgeHealthView: View {
             // One head for the vitals (owner, 2026-12-05): how many sit in the wearer's range, and the tiles straight
             // under it. The chip list that named each vital a second time is gone, as is "last night": the tiles
             // carry their own state, and the night itself lives on Sleep.
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 vitalsHead.forgeArrangeHold(layoutStore)
                 if let off = scored.first(where: { $0.banding.band == .outOfRange }) {
                     offRangeCard(off).forgeArrangeHold(layoutStore)
@@ -144,7 +158,7 @@ struct ForgeHealthView: View {
         case "longTerm":
             // Where the body stands over months: AgeLess when it is on, then the last week as rings (the way into
             // Trends), then the read-backs.
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 ForgeSectionTitle(title: "Long term")
                 if healthspanEnabled { ForgeAgeLessHero(week: healthspan) }
                 weekInRings
@@ -154,14 +168,19 @@ struct ForgeHealthView: View {
         case "areas":
             // The three areas that have no tab of their own. Fitness, Sleep and the old "More" tile are gone:
             // Training and Sleep are tabs, and Explore and Compare live on the profile page.
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 ForgeSectionTitle(title: "Areas")
-                HStack(alignment: .top, spacing: 10) {
+                // Three equal tiles side by side; at accessibility text sizes they stack, so a name is never cut.
+                let areas = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: NoopMetrics.space2))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: NoopMetrics.space2))
+                areas {
                     ForEach([ForgeFocusArea.vitals, .body, .mind]) { area in
                         NavigationLink(value: ForgeRoute.focus(area)) { ForgeAreaTile(area: area) }
                             .buttonStyle(LiquidPressStyle())
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .forgeArrangeHold(layoutStore)
         default:
@@ -175,7 +194,7 @@ struct ForgeHealthView: View {
     private var vitalsHead: some View {
         let head = ForgeVitalsReadout.head(vitals.snapshot, recalculating: ForgeVitalsReadout.isRecalculating(engine))
         return HStack(alignment: .bottom, spacing: NoopMetrics.space3) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                 Text("Your vitals").font(.system(.subheadline, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 Text(head.title)
                     .font(.system(.title2, weight: .bold)).foregroundStyle(ForgeColor.text)
@@ -191,16 +210,17 @@ struct ForgeHealthView: View {
             Spacer(minLength: NoopMetrics.space2)
             if !editingTiles {
                 Button { withAnimation(.snappy) { editingTiles = true } } label: {
-                    Text("Edit").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.accent)
+                    Text("Edit").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeSection.health.accent)
                         .lineLimit(1).fixedSize()
-                        .padding(.horizontal, 14).frame(minHeight: 34)
-                        .background(Capsule().fill(StrandPalette.surfaceRaised.opacity(0.72)))
-                        .contentShape(Capsule())
+                        .padding(.horizontal, NoopMetrics.space4).frame(minHeight: 34)
+                        .background(Capsule().fill(ForgeColor.raised))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(LiquidPressStyle())
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, NoopMetrics.space1)
     }
 
     /// The last seven days' Charge, Effort and Rest as small stacked rings under the name of the page they open:
@@ -208,42 +228,44 @@ struct ForgeHealthView: View {
     private var weekInRings: some View {
         let days = Array(repo.days.suffix(7))
         return NavigationLink(value: TabRoute.trends) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 HStack(alignment: .center, spacing: NoopMetrics.space3) {
                     Image(systemName: "chart.line.uptrend.xyaxis")
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(ForgeColor.charge)
                         .frame(width: 28)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Trends").font(.system(.headline)).foregroundStyle(ForgeColor.text)
+                    VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                        Text("Trends").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                         Text("Charge, Effort and Rest over months").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                             .lineLimit(2)
                     }
                     Spacer(minLength: NoopMetrics.space2)
                     Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(ForgeColor.tertiary)
+                        .accessibilityHidden(true)
                 }
                 if !days.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Last 7 days").font(.system(.caption, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
+                    // The week on the card's own surface under a hairline, its days in the monospaced face so the
+                    // seven columns read as measured intervals.
+                    ForgeRowDivider(inset: 0)
+                    VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                        Text("Last 7 days").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                         HStack(spacing: 0) {
                             ForEach(days, id: \.day) { d in
-                                VStack(spacing: 4) {
+                                VStack(spacing: NoopMetrics.space1) {
                                     ForgeMiniRings(charge: d.recovery, effort: d.strain, rest: restByDay[d.day])
                                         .frame(width: 34, height: 34)
-                                    Text(Self.weekday(d.day)).font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
+                                    Text(Self.weekday(d.day)).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                                 }
                                 .frame(maxWidth: .infinity)
                             }
                         }
                     }
-                    .padding(12)
-                    .background(ForgeCardSurface(radius: ForgeRadius.inner))
                 }
             }
             // No wash: AgeLess right above already carries the green, and two green cards ran together.
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         }
         .buttonStyle(LiquidPressStyle())
     }
@@ -255,12 +277,13 @@ struct ForgeHealthView: View {
                                        title: String(localized: "Weekly report"), subtitle: String(localized: "Your week read back"),
                                        wide: !rhythmAgeEnabled)
         if rhythmAgeEnabled {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: NoopMetrics.space2) {
                 report
                 ForgeLongTermTile(route: MoreDestination.rhythmAge, symbol: "sun.and.horizon", tint: ForgeColor.food,
                                   title: String(localized: "Daily rhythm"),
                                   subtitle: String(localized: "Your rhythm age from movement over the day"))
             }
+            .fixedSize(horizontal: false, vertical: true)
         } else {
             report
         }
@@ -281,9 +304,10 @@ struct ForgeHealthView: View {
     /// The first vital outside the wearer's range, as the prototype's card: what it is, last night's value
     /// and its recent nights large, with the coach's questions when the coach is on. Works with it off.
     private func offRangeCard(_ r: BodyVitalReading) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            // The attention colour, paired with the words: what is out of range is never said by colour alone.
             Label("Outside your usual range", systemImage: "waveform.path.ecg")
-                .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.accent)
+                .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.effortInk)
             Text("\(Self.plainLabel(r)) is outside your usual range").font(.system(.title3, weight: .bold))
                 .foregroundStyle(ForgeColor.text).fixedSize(horizontal: false, vertical: true)
             if let value = r.value {
@@ -299,15 +323,11 @@ struct ForgeHealthView: View {
                 }
             }
             if let line = r.sparkline, line.count > 1 {
-                Sparkline(values: line, gradient: Gradient(colors: [ForgeColor.effort.opacity(0.6), ForgeColor.effort]),
-                          lineWidth: 2, showsArea: true)
-                    .frame(height: 90)
-                    .padding(12)
-                    .background(ForgeCardSurface(radius: ForgeRadius.inner))
-                    .accessibilityHidden(true)
+                ForgeInstrumentTrace(values: line, tint: ForgeColor.effort, height: 72)
+                    .padding(.vertical, NoopMetrics.space2)
             }
             if coachFeatureEnabled {
-                FlowRows(spacing: 8) {
+                FlowRows(spacing: NoopMetrics.space2) {
                     ForgeChip(title: String(localized: "What's causing it?")) {
                         onAsk(String(localized: "My \(r.label) was outside my usual range last night. What could be causing it?"))
                     }
@@ -317,7 +337,7 @@ struct ForgeHealthView: View {
                 }
             }
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
     }
 
     /// The strap's blood-oxygen figure is an estimate, not a calibrated reading, and the tile says so.
@@ -397,23 +417,26 @@ extension ForgeHealthView {
         let tiles = shownTiles(readings)
         let current = tileStore.tiles(default: defaultTiles(readings))
         let rows = stride(from: 0, to: tiles.count, by: tileColumns).map { Array(tiles[$0..<min($0 + tileColumns, tiles.count)]) }
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             if editingTiles {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     HStack {
-                        Text("Edit Vitals").font(.system(.headline)).foregroundStyle(ForgeColor.text)
+                        Text("Edit Vitals").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                            .accessibilityAddTraits(.isHeader)
                         Spacer()
                         Button { withAnimation(.snappy) { editingTiles = false } } label: {
                             Text("Done").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.onAccent)
-                                .padding(.horizontal, 16).frame(minHeight: 36)
+                                .padding(.horizontal, NoopMetrics.space4).frame(minHeight: 36)
                                 .background(Capsule().fill(ForgeColor.accent))
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(LiquidPressStyle())
                     }
                     Text("Tap a tile to swap it, drag to reorder. Up to nine tiles.")
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                         Text("Tiles per row").font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
                         Picker("Tiles per row", selection: Binding(get: { tileColumns }, set: { tileColumnsRaw = $0 })) {
                             ForEach(KeyMetricPrefs.columnChoices, id: \.self) { Text(verbatim: "\($0)").tag($0) }
@@ -421,11 +444,10 @@ extension ForgeHealthView {
                         .pickerStyle(.segmented).labelsHidden()
                     }
                 }
-                .padding(14)
-                .background(ForgeCardSurface(radius: 22))
+                .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
             }
             ForEach(rows, id: \.first!.id) { row in
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: NoopMetrics.space2) {
                     ForEach(row) { t in tileCell(t, all: all, current: current) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -433,11 +455,8 @@ extension ForgeHealthView {
             if editingTiles && current.count < ForgeVitalTileStore.maxTiles {
                 Button { tilePick = .add } label: {
                     Label("Add a tile", systemImage: "plus.circle.fill")
-                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.accent)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(ForgeCardSurface(radius: 22))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeSection.health.accent))
             }
         }
         .sensoryFeedback(.impact, trigger: editingTiles)
@@ -449,20 +468,20 @@ extension ForgeHealthView {
             if let r = all.first(where: { $0.key == t.rawValue }) {
                 vitalTile(r, compact: compact)
             } else {
-                ForgeMetricTile(label: tileTitle(t, all: all), value: nil, unit: "", minHeight: compact ? 96 : 132)
+                ForgeInstrumentTile(label: tileTitle(t, all: all), value: nil, unit: "", compact: compact)
             }
         } else if t == .ageless {
             NavigationLink(value: ForgeRoute.ageless) {
-                ForgeMetricTile(label: "AgeLess",
-                                value: healthspan.map { HealthspanSection.years($0.result.healthspanAge) },
-                                unit: String(localized: "years"),
-                                tint: ForgeColor.accent,
-                                badge: compact ? nil : healthspan.map {
-                                    let younger = $0.result.healthspanAge <= $0.result.chronologicalAge
-                                    return (String(localized: "Age \(HealthspanSection.years($0.result.chronologicalAge))"),
-                                            younger ? .good : .attention)
-                                },
-                                minHeight: compact ? 96 : 132)
+                ForgeInstrumentTile(label: "AgeLess",
+                                    value: healthspan.map { HealthspanSection.years($0.result.healthspanAge) },
+                                    unit: String(localized: "years"),
+                                    tint: ForgeColor.accent,
+                                    badge: healthspan.map {
+                                        let younger = $0.result.healthspanAge <= $0.result.chronologicalAge
+                                        return (String(localized: "Age \(HealthspanSection.years($0.result.chronologicalAge))"),
+                                                younger ? .good : .attention)
+                                    },
+                                    compact: compact)
             }
             .buttonStyle(LiquidPressStyle())
         } else if let m = t.measure {
@@ -538,16 +557,14 @@ extension ForgeHealthView {
 #endif
 
 #if os(iOS)
-/// One of the three areas at the foot of the Health tab: its symbol in its colour, its name, and a soft wash of
-/// the same colour from the top, as the tiles on the profile page, so the two pages read as one family.
+/// One of the three areas at the foot of the Health tab: its symbol in its colour (owner 2026-11-28: the plain mark),
+/// its name and what it holds, on a flat card, so the three read as an index of the instrument rather than as posters.
 struct ForgeAreaTile: View {
     let area: ForgeFocusArea
-    @ScaledMetric(relativeTo: .title2) private var markSize: CGFloat = 26
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+    @ScaledMetric(relativeTo: .title2) private var markSize: CGFloat = 22
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             Image(systemName: area.symbol)
                 .font(.system(size: markSize, weight: .semibold))
                 .symbolRenderingMode(.hierarchical)
@@ -562,14 +579,9 @@ struct ForgeAreaTile: View {
                 .lineLimit(2, reservesSpace: true)
                 .minimumScaleFactor(0.8)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .leading)
-        .background {
-            ForgeCardSurface(radius: 22)
-                .overlay(shape.fill(LinearGradient(colors: [area.tint.opacity(0.18), area.tint.opacity(0.03)],
-                                                   startPoint: .top, endPoint: .bottom)))
-        }
-        .contentShape(shape)
+        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: .infinity, alignment: .topLeading)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space3)
+        .contentShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(area.title))
         .accessibilityHint(Text(area.subtitle))
@@ -589,8 +601,6 @@ struct ForgeLongTermTile<Route: Hashable>: View {
     let subtitle: String
     var wide = false
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
-
     var body: some View {
         NavigationLink(value: route) {
             Group {
@@ -602,24 +612,19 @@ struct ForgeLongTermTile<Route: Hashable>: View {
                         Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
                             .foregroundStyle(ForgeColor.tertiary)
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 } else {
                     VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                         mark
                         Spacer(minLength: 0)
                         words
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 100, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
-            .background {
-                ForgeCardSurface(radius: 22)
-                    .overlay(shape.fill(LinearGradient(colors: [tint.opacity(0.16), tint.opacity(0.02)],
-                                                       startPoint: .top, endPoint: .bottom)))
-            }
-            .contentShape(shape)
+            // Flat, as every ordinary card (STYLE.md): the colour stays in the symbol.
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
+            .contentShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
         }
         .buttonStyle(LiquidPressStyle())
         .accessibilityElement(children: .ignore)
@@ -638,9 +643,9 @@ struct ForgeLongTermTile<Route: Hashable>: View {
     }
 
     private var words: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(.headline)).foregroundStyle(ForgeColor.text)
-                .lineLimit(1).minimumScaleFactor(0.85)
+        VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+            Text(title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                .lineLimit(2).minimumScaleFactor(0.85)
             Text(subtitle).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 .lineLimit(2, reservesSpace: !wide)
         }
@@ -652,24 +657,23 @@ struct ForgeLongTermTile<Route: Hashable>: View {
 struct ForgeLiveReadingsRow: View {
     var body: some View {
         NavigationLink(value: MoreDestination.live) {
-            HStack(spacing: 12) {
+            HStack(spacing: NoopMetrics.space3) {
+                // The plain mark every list row uses (owner 2026-11-28), in the heart's colour.
                 Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(.body, weight: .semibold))
                     .foregroundStyle(ForgeColor.food)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(ForgeColor.food.opacity(0.14)))
+                    .frame(width: 28, height: 28)
                     .accessibilityHidden(true)
                 Text("Live readings").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.system(.caption, weight: .bold))
-                    .foregroundStyle(ForgeColor.secondary).accessibilityHidden(true)
+                Spacer(minLength: NoopMetrics.space2)
+                Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
+                    .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous).fill(ForgeColor.card))
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space3)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
     }
 }
 #endif

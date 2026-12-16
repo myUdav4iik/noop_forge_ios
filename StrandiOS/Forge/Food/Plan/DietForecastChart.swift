@@ -2,6 +2,7 @@
 import SwiftUI
 import Charts
 import StrandCore
+import StrandDesign
 
 /// Where the plan's weight is heading: a band, not a promise. The middle line runs through it, the goal is a quiet
 /// rule, the weeks after reaching it read as holding.
@@ -35,23 +36,28 @@ struct DietForecastChart: View {
             if let goalKg {
                 RuleMark(y: .value("Goal", goalKg * perKg))
                     .foregroundStyle(ForgeColor.secondary)
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .lineStyle(StrokeStyle(lineWidth: NoopMetrics.hairlineWidth, dash: [4, 4]))
                     .annotation(position: .top, alignment: .leading) {
-                        Text("Goal \(DietText.weight(goalKg))").font(.caption2).foregroundStyle(ForgeColor.secondary)
+                        Text("Goal \(DietText.weight(goalKg))").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                     }
             }
         }
         .chartYScale(domain: yDomain)
+        // Measured axes in the instrument's face: hairline grid at even intervals, labels in the monospaced face.
         .chartXAxis {
             AxisMarks(values: .stride(by: weeks > 30 ? 8 : 4)) { value in
-                AxisGridLine().foregroundStyle(ForgeColor.fill)
-                AxisValueLabel { if let w = value.as(Int.self) { Text("Wk \(w)") } }
+                AxisGridLine(stroke: StrokeStyle(lineWidth: NoopMetrics.hairlineWidth)).foregroundStyle(ForgeColor.separator)
+                AxisValueLabel { if let w = value.as(Int.self) { Text("Wk \(w)").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary) } }
             }
         }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine().foregroundStyle(ForgeColor.fill)
-                AxisValueLabel { if let plotted = value.as(Double.self) { Text(DietText.weight(plotted / perKg)) } }
+                AxisGridLine(stroke: StrokeStyle(lineWidth: NoopMetrics.hairlineWidth)).foregroundStyle(ForgeColor.separator)
+                AxisValueLabel {
+                    if let plotted = value.as(Double.self) {
+                        Text(DietText.weight(plotted / perKg)).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
+                    }
+                }
             }
         }
         .frame(height: 200)
@@ -101,29 +107,36 @@ struct DietChoiceCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                 if let image {
                     Image(image).resizable().scaledToFill()
                         .frame(maxWidth: .infinity).frame(height: 96).clipped()
-                        .clipShape(.rect(cornerRadius: ForgeRadius.inner))
+                        .clipShape(.rect(cornerRadius: ForgeRadius.inner, style: .continuous))
                         .accessibilityHidden(true)
                 }
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(.headline).foregroundStyle(ForgeColor.text)
-                    Spacer(minLength: 4)
+                HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
+                    Text(title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: NoopMetrics.space1)
                     if let effort { DietEffortDots(effort: effort) }
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(ForgeSection.nutrition.onAccent, ForgeSection.nutrition.accent)
+                            .accessibilityHidden(true)
+                    }
                 }
                 if let badge {
-                    Text(badge).font(.caption.weight(.semibold)).foregroundStyle(ForgeColor.accent)
+                    Text(badge).font(.caption.weight(.semibold)).foregroundStyle(ForgeSection.nutrition.accent)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(detail).font(.footnote).foregroundStyle(ForgeColor.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ForgeColor.fill.opacity(0.6), in: .rect(cornerRadius: ForgeRadius.card))
+            // A flat card like every other on the page; the chosen one carries the tab's ink as its edge and a check,
+            // so the choice reads by shape as well as colour.
+            .forgeCard(padding: NoopMetrics.space3)
             .overlay {
-                RoundedRectangle(cornerRadius: ForgeRadius.card)
-                    .strokeBorder(selected ? ForgeColor.accent : .clear, lineWidth: 2)
+                RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous)
+                    .strokeBorder(selected ? ForgeSection.nutrition.accent : .clear, lineWidth: 2)
             }
             .contentShape(.rect)
         }
@@ -137,7 +150,7 @@ struct DietEffortDots: View {
     let effort: Int
 
     var body: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: NoopMetrics.space1) {
             ForEach(1...5, id: \.self) { i in
                 Circle().fill(i <= effort ? DietText.effortTint(Double(effort)) : ForgeColor.fill).frame(width: 6, height: 6)
             }
@@ -169,24 +182,26 @@ struct DietExplainCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             Image(image).resizable().scaledToFill()
                 .frame(maxWidth: .infinity).frame(height: 150).clipped()
-                .clipShape(.rect(cornerRadius: ForgeRadius.inner))
+                .clipShape(.rect(cornerRadius: ForgeRadius.inner, style: .continuous))
                 .accessibilityHidden(true)
-            Text(title).font(.headline).foregroundStyle(ForgeColor.text)
-            Text(expanded ? text : lead).font(.subheadline).foregroundStyle(ForgeColor.secondary)
+            Text(title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(expanded ? text : lead).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if expanded {
-                Text(sources).font(.caption).foregroundStyle(ForgeColor.secondary)
+                Text(sources).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Button(expanded ? String(localized: "Show less") : String(localized: "Read more")) {
                 withAnimation(.smooth) { expanded.toggle() }
             }
-            .font(.subheadline.weight(.semibold)).tint(ForgeColor.accent)
+            .font(ForgeFont.body.weight(.semibold)).tint(ForgeSection.nutrition.accent)
             .frame(minHeight: 44)
         }
-        .forgeCard(padding: 12)
+        .forgeCard()
     }
 }
 #endif

@@ -65,9 +65,8 @@ enum ForgeDesignPrefs {
         defaults.set(true, forKey: retiredKey)
     }
 
-    /// The day-cycle sky follows the colour profile until the person sets it: on under Colorful, off under
-    /// the calm ones. Choosing a profile also writes the switch, and a person's own choice stays after that.
-    static var skyDefaultInNewDesign: Bool { NoopVisualStyle.forgeProfile == .colorful }
+    /// Use the same initial sky setting as the switch in Appearance.
+    static var skyDefaultInNewDesign: Bool { SceneBackgroundPrefs.defaultEnabled }
 
     /// The stored colour profile, read before the first frame.
     static func applyStoredProfile(_ defaults: UserDefaults = .standard) {

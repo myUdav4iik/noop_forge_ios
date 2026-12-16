@@ -27,6 +27,7 @@ struct ForgeTrainingView: View {
     @EnvironmentObject private var session: ActiveSessionController
     @StateObject private var hub = TrainingHubModel()
     @Environment(\.scrollToTopSignal) private var scrollToTopSignal
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage("training.weekStartsOn") private var weekStartRaw = TrainingWeekStart.monday.rawValue
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
@@ -101,10 +102,11 @@ struct ForgeTrainingView: View {
                         ForEach(Page.allCases) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, NoopMetrics.space4)
                     // Room under the page switch, so the big start button does not sit on it (owner 2026-12-09).
                     .padding(.bottom, 14)
-                    VStack(alignment: .leading, spacing: 14) {
+                    // 12 between cards; a section title adds its own 12 above it, so major sections sit 24 apart.
+                    VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                         switch page {
                         case .workouts:
                             // Start (with the plans and their library), the body's state, the week.
@@ -130,7 +132,7 @@ struct ForgeTrainingView: View {
                             history
                         }
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, NoopMetrics.space4)
                 }
                 .padding(.top, 6)
                 .padding(.bottom, 32)
@@ -163,15 +165,20 @@ struct ForgeTrainingView: View {
         let workouts = weekWorkouts
         let minutes = workouts.reduce(0.0) { $0 + ($1.durationS ?? Double(max($1.endTs - $1.startTs, 0))) / 60 }
         let cal = Calendar.current
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: NoopMetrics.space1) {
             // No "This week" line: the section heading above already says it (design check 2026-12-02).
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // The count leads in strong type, the time sits beside it as a reading in the monospaced face; they wrap
+            // onto two lines at large text rather than truncating either.
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
                 Text(workouts.isEmpty ? String(localized: "No workouts yet")
                                       : String(localized: "\(workouts.count) workouts"))
-                    .font(.system(.title2, weight: .bold)).foregroundStyle(ForgeColor.text)
+                    .font(.system(.title2, weight: .bold)).monospacedDigit().foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.numericText())
                 if !workouts.isEmpty {
-                    Text(Self.duration(minutes)).font(.system(.body, weight: .medium))
+                    Text(Self.duration(minutes)).font(ForgeFont.metadata)
                         .foregroundStyle(ForgeColor.secondary)
+                        .contentTransition(.numericText())
                 }
             }
             // How much of the plan's week is still open, counted on the days the plan names (openGym review
@@ -183,7 +190,8 @@ struct ForgeTrainingView: View {
                 }.count
                 Text(open == 0 ? String(localized: "Every planned session done")
                                : String(localized: "\(open) of \(planned.count) planned sessions left"))
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 0) {
                 ForEach(weekDays, id: \.self) { day in
@@ -191,12 +199,12 @@ struct ForgeTrainingView: View {
                     let done = first != nil
                     let isToday = cal.isDateInToday(day)
                     let plannedOpen = !done && isPlanned(day)
-                    VStack(spacing: 4) {
+                    VStack(spacing: NoopMetrics.space1) {
                         // A trained day shows that day's sport, as in the prototype; an open day stays light.
                         Circle()
                             .fill(done ? ForgeColor.trainingAccent.opacity(ForgeOpacity.band) : ForgeColor.fill)
                             .overlay(Circle().strokeBorder(isToday ? ForgeColor.trainingAccent : ForgeColor.hairline,
-                                                           lineWidth: isToday ? 1.5 : 1))
+                                                           lineWidth: isToday ? 1.5 : NoopMetrics.hairlineWidth))
                             // A day the plan names and nobody trained yet: a dashed ring in the tab's colour.
                             .overlay {
                                 if plannedOpen, !isToday {
@@ -210,8 +218,9 @@ struct ForgeTrainingView: View {
                                     WorkoutTypeIcon(workoutType: first.sport, size: 14, weight: .semibold, color: ForgeColor.trainingAccent)
                                 }
                             }
+                        // The day letters as the dials' labels: monospaced, so the seven columns read as one scale.
                         Text(day, format: .dateTime.weekday(.narrow).locale(AppLanguage.activeLocale))
-                            .font(.system(.caption, weight: isToday ? .bold : .regular))
+                            .font(isToday ? ForgeFont.dialLabel.weight(.bold) : ForgeFont.dialLabel)
                             .foregroundStyle(isToday ? ForgeColor.text : ForgeColor.secondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -221,7 +230,7 @@ struct ForgeTrainingView: View {
                                              : plannedOpen ? String(localized: "Planned") : String(localized: "No workout")))
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, NoopMetrics.space2)
         }
     }
 
@@ -238,60 +247,67 @@ struct ForgeTrainingView: View {
 
     /// "Start training" as the tab's one big button (owner 2026-12-02): it opens the shared start sheet that picks
     /// the activity. Importing workout files and logging a past session sit under it, side by side.
+    /// The tab's illustrated moment (STYLE.md: "On Training, lead with the start action"): the contour scene, a summit
+    /// with its dashed route, drawn once above the start button in one card. The art is decorative and outside hit
+    /// testing; the button is the page's one filled action in the training orange.
     private var startHero: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button(action: onStartWorkout) {
-                HStack(spacing: 12) {
-                    Image(systemName: "play.fill").font(.system(size: 16, weight: .bold))
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(ForgeColor.onTrainingAccent.opacity(0.18)))
-                        .accessibilityHidden(true)
-                    Text(TrainingFlagshipText.startTraining).font(.system(.title3, weight: .bold))
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.right").font(.system(.subheadline, weight: .bold))
-                        .opacity(0.7).accessibilityHidden(true)
+        ForgeSceneHead(section: .training, height: 92) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                Button(action: onStartWorkout) {
+                    HStack(spacing: NoopMetrics.space3) {
+                        Image(systemName: "play.fill").font(.system(size: 16, weight: .bold))
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(ForgeColor.onTrainingAccent.opacity(0.18)))
+                            .accessibilityHidden(true)
+                        Text(TrainingFlagshipText.startTraining).font(.system(.title3, weight: .bold))
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: NoopMetrics.space2)
+                        Image(systemName: "chevron.right").font(.system(.subheadline, weight: .bold))
+                            .opacity(0.7).accessibilityHidden(true)
+                    }
+                    .padding(.vertical, NoopMetrics.space1)
                 }
-                .foregroundStyle(ForgeColor.onTrainingAccent)
-                .padding(.leading, 12).padding(.trailing, 20)
-                .frame(maxWidth: .infinity, minHeight: 60)
                 // A flat fill without a glow beneath it (design round 2026-12-02): the button is the tab's one
                 // action and needs no halo to say so.
-                .background(Capsule().fill(ForgeColor.trainingAccent))
-                .contentShape(Capsule())
-            }
-            .buttonStyle(LiquidPressStyle())
-            // Two buttons with one job each (owner 2026-12-12): workout files from a watch or another app, and a
-            // session that already happened but was not recorded. Live readings moved to Health; intervals are
-            // part of starting a workout.
-            HStack(spacing: 10) {
-                Button {
-                    guard !importing else { return }
-                    importing = true
-                    Task {
-                        importSummary = await ForgeWorkoutImport.run(repo: repo, model: model)
-                        importing = false
+                .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.trainingAccent, onTint: ForgeColor.onTrainingAccent))
+                // Two buttons with one job each (owner 2026-12-12): workout files from a watch or another app, and a
+                // session that already happened but was not recorded. Live readings moved to Health; intervals are
+                // part of starting a workout. Side by side, stacked at accessibility text sizes.
+                let quick = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: NoopMetrics.space2))
+                    : AnyLayout(HStackLayout(spacing: NoopMetrics.space2))
+                quick {
+                    Button {
+                        guard !importing else { return }
+                        importing = true
+                        Task {
+                            importSummary = await ForgeWorkoutImport.run(repo: repo, model: model)
+                            importing = false
+                        }
+                    } label: {
+                        chipLabel(importing ? "Importing…" : "Import", "square.and.arrow.down")
                     }
-                } label: {
-                    chipLabel(importing ? "Importing…" : "Import", "square.and.arrow.down")
+                    .disabled(importing)
+                    Button { addingWorkout = true } label: { chipLabel("Log past workout", "plus") }
                 }
-                .disabled(importing)
-                Button { addingWorkout = true } label: { chipLabel("Log past workout", "plus") }
+                .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.trainingAccent))
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.plain)
+            .padding(.top, NoopMetrics.space2)
         }
+        .forgeCard(radius: ForgeRadius.hero, padding: NoopMetrics.space4)
     }
 
-    /// The prototype's quick-start chip: a light glass capsule with a dark icon and title.
+    /// A secondary action under the start button: the inset tone, its words in the training orange.
     private func chipLabel(_ title: LocalizedStringKey, _ image: String) -> some View {
         Label(title, systemImage: image)
             .font(.system(.subheadline, weight: .semibold))
-            .foregroundStyle(ForgeColor.text)
             // Two lines rather than an ellipsis: "Vergangenes Training protokollieren" does not fit one.
             .lineLimit(2).minimumScaleFactor(0.85)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 14).padding(.vertical, 6)
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .background(Capsule().fill(ForgeColor.card.opacity(0.75)))
+            // Both actions take the taller one's height, so a one-line "Import" lines up with a two-line neighbour.
+            .frame(maxHeight: .infinity)
     }
 
     // MARK: The week
@@ -392,23 +408,26 @@ struct ForgeTrainingView: View {
                     Text("All").font(.system(.subheadline)).foregroundStyle(ForgeColor.trainingAccent)
                 }
             }
-            .padding(.horizontal, 4).padding(.top, 12)
+            .padding(.horizontal, NoopMetrics.space1).padding(.top, NoopMetrics.space3)
             if recent.isEmpty, recentLoaded {
-                Text("Workouts you record or import appear here.")
-                    .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+                // Calm and actionable: what is missing, where it will come from, and the tab's own start.
+                ForgeEmptyState(section: .training, title: String(localized: "No workouts yet"),
+                                message: String(localized: "Workouts you record or import appear here."),
+                                actionTitle: TrainingFlagshipText.startTraining, action: onStartWorkout)
             }
             ForEach(historyWeeks, id: \.start) { week in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                    // The week's head as a ruled line of the log: its name, then its count and time as readings.
                     HStack(alignment: .firstTextBaseline) {
                         Text(weekTitle(week.start))
-                            .font(StrandFont.caption.weight(.semibold)).tracking(1.2).textCase(.uppercase)
+                            .font(.system(.footnote, weight: .semibold))
                             .foregroundStyle(ForgeColor.secondary)
-                        Spacer(minLength: 8)
+                        Spacer(minLength: NoopMetrics.space2)
                         Text(weekSummary(week.rows))
-                            .font(StrandFont.caption).monospacedDigit()
-                            .foregroundStyle(ForgeColor.tertiary)
+                            .font(ForgeFont.dialLabel)
+                            .foregroundStyle(ForgeColor.secondary)
                     }
-                    .padding(.horizontal, 6).padding(.top, 10)
+                    .padding(.horizontal, NoopMetrics.space1).padding(.top, NoopMetrics.space3)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     ForgeGroup {
@@ -468,23 +487,25 @@ struct ForgeTrainingView: View {
             // The list rows' one mark: the sport's symbol alone in its colour (design review 2026-11-28).
             WorkoutTypeIcon(workoutType: row.sport, size: 20, weight: .semibold, color: tint)
                 .frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                 // Two lines each, so a long name or a distance is not cut ("Funktionelles Krafttraini…",
                 // "10,1…"), design critique 2026-11-28.
                 Text(Repository.sessionName(row, titles: repo.sessionTitles))
                     .font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text).lineLimit(2)
-                Text(detail(row)).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(2)
+                // When, how long and how far as the log writes them: the monospaced face, so times and minutes align
+                // from row to row.
+                Text(detail(row)).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary).lineLimit(2)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NoopMetrics.space2)
             if let strain = row.strain {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(ForgeToday.effortText(strain, scale: effortScale))
-                        .font(ForgeFont.figure(19)).foregroundStyle(ForgeColor.text)
-                    Text(DomainTheme.effort.productName).font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
+                    ForgeFont.figureText(ForgeToday.effortText(strain, scale: effortScale), size: 19).foregroundStyle(ForgeColor.text)
+                    Text(DomainTheme.effort.productName).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
+                        .lineLimit(1).fixedSize()
                 }
             }
         }
-        .padding(.leading, 14).padding(.vertical, 12)
+        .padding(.leading, 14).padding(.vertical, NoopMetrics.space3)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -504,7 +525,8 @@ struct ForgeTrainingView: View {
     /// (owner 2026-12-05: its own page, and nicer than a list). Training Load reads the week's load; Fitness &
     /// progress what it builds; Strength and Cardio the two lanes in depth.
     private var analysis: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: NoopMetrics.space3),
+                            GridItem(.flexible(), spacing: NoopMetrics.space3)], spacing: NoopMetrics.space3) {
             analysisTile(TabRoute.trainingLoad, symbol: "chart.bar.fill", tint: ForgeColor.food,
                          title: String(localized: "Training Load"), caption: String(localized: "How much you train"))
             analysisTile(ForgeRoute.fitnessProgress, symbol: "chart.line.uptrend.xyaxis", tint: ForgeColor.charge,
@@ -517,32 +539,35 @@ struct ForgeTrainingView: View {
         .padding(.top, 12)
     }
 
+    /// A flat card per page (STYLE.md: no decorative gradients): the lane's mark in its colour, the title, one line of
+    /// what it answers, and the chevron that says it opens. The tiles share one height, so titles and captions align.
     private func analysisTile<R: Hashable>(_ route: R, symbol: String, tint: Color, title: String, caption: String) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        return NavigationLink(value: route) {
-            VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 34, weight: .regular))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(tint)
-                    .frame(height: 44, alignment: .leading)
-                    .accessibilityHidden(true)
-                Spacer(minLength: 12)
+        NavigationLink(value: route) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                HStack(alignment: .top) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 28, weight: .regular))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(tint)
+                        .frame(height: 36, alignment: .leading)
+                        .accessibilityHidden(true)
+                    Spacer(minLength: NoopMetrics.space2)
+                    Image(systemName: "chevron.right")
+                        .font(.system(.footnote, weight: .semibold))
+                        .foregroundStyle(ForgeColor.trainingAccent)
+                        .accessibilityHidden(true)
+                }
+                Spacer(minLength: NoopMetrics.space3)
                 Text(title)
-                    .font(.system(.headline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                    .font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                     .lineLimit(2).minimumScaleFactor(0.85)
                 Text(caption)
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     .lineLimit(2, reservesSpace: true)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 168, alignment: .leading)
-            .background {
-                ForgeCardSurface(radius: 24)
-                    .overlay(shape.fill(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.03)],
-                                                       startPoint: .top, endPoint: .bottom)))
-            }
-            .contentShape(shape)
+            .frame(maxWidth: .infinity, minHeight: 124, alignment: .leading)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
+            .contentShape(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous))
         }
         .buttonStyle(LiquidPressStyle())
         .accessibilityElement(children: .combine)

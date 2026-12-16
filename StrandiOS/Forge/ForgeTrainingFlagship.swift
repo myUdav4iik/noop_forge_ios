@@ -454,7 +454,7 @@ struct ForgeLadderPlanPage: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .padding(.top, 8)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                    ForgeWorkingGlyphs(tint: ForgeColor.trainingAccent).frame(maxWidth: .infinity, minHeight: 200)
                 }
             }
             .padding(16)
@@ -595,7 +595,8 @@ struct ForgePlanBar: View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(ForgeColor.fill)
-                Capsule().fill(tint.gradient)
+                // A flat fill: the share is the reading, a gradient on it would only decorate (STYLE.md).
+                Capsule().fill(tint)
                     .frame(width: max(6, geo.size.width * min(1, max(0, share))))
             }
         }
@@ -1155,11 +1156,13 @@ struct ForgeEnoughWeekCard: View {
                 ForgeSymbolTile(symbol: symbol, tint: tint, size: 28)
                 Text(label).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(verbatim: "\(value)").font(.system(.title2, design: .rounded, weight: .semibold))
+            // The reading in the monospaced face with stable digits, its target and unit small beside it.
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
+                ForgeFont.figureText("\(value)", size: 24)
                     .foregroundStyle(ForgeColor.text).contentTransition(.numericText())
                 Text(verbatim: "/ \(target)" + (unit.map { " " + $0 } ?? ""))
-                    .font(.system(.subheadline, design: .rounded)).foregroundStyle(ForgeColor.secondary)
+                    .font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+                    .lineLimit(1).fixedSize()
             }
             meter()
         }

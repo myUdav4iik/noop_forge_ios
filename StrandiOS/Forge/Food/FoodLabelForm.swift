@@ -2,6 +2,7 @@
 import SwiftUI
 import StrandCore
 import StrandImport
+import StrandDesign
 
 /// A label's values in a form: filled from a photo read on the phone, every field editable, saved as the wearer's
 /// own food with the barcode when there is one.
@@ -24,7 +25,7 @@ struct FoodLabelForm: View {
         Form {
             Section {
                 Button(action: openCamera) {
-                    if reading { ProgressView() } else { Label("Photograph the nutrition label", systemImage: "camera") }
+                    if reading { ForgeWorkingGlyphs(tint: ForgeSection.nutrition.accent) } else { Label("Photograph the nutrition label", systemImage: "camera") }
                 }
                 .disabled(reading)
             } footer: {
@@ -34,7 +35,9 @@ struct FoodLabelForm: View {
             Section {
                 TextField("Name", text: $name)
                 TextField("Brand", text: $brand)
-                if let barcode { LabeledContent("Barcode", value: barcode) }
+                if let barcode {
+                    LabeledContent("Barcode") { ForgeFont.figureText(barcode, size: 15).foregroundStyle(ForgeColor.secondary) }
+                }
             }
             Section("Per 100 g") {
                 ForEach(Self.fields, id: \.self) { nutrient in
@@ -48,10 +51,15 @@ struct FoodLabelForm: View {
                     }
                 }
             }
+            // The form's one main action, standing free under the values, in the tab's own colour as the add sheet's.
             Section {
                 Button("Save food", action: save).disabled(!complete)
+                    .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.nutritionAccent, onTint: ForgeColor.onNutritionAccent))
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
         }
+        .tint(ForgeSection.nutrition.accent)
         .sheet(isPresented: $showCamera) { FoodCamera(onImage: read).ignoresSafeArea() }
     }
 

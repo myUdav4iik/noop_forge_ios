@@ -25,6 +25,11 @@ public enum StrandFont {
 
     // MARK: Scale (§9.2)
 
+    /// A fixed-size score in the centre of a segmented dial.
+    public static func dial(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .medium, design: .monospaced)
+    }
+
     /// Display 64–80 / Bold — the SF Rounded gauge score number. Fixed geometry and tabular digits
     /// keep a changing live value from reflowing its ring or tile.
     public static func display(_ size: CGFloat = 72) -> Font {
@@ -109,7 +114,33 @@ public enum StrandFont {
     /// A rounded numeric style at an arbitrary size/weight for live values.
     /// Without a weight the new design writes figures at medium weight, the classic one semibold.
     public static func number(_ size: CGFloat, weight: Font.Weight? = nil) -> Font {
-        roundedSystem(size, weight: weight ?? (NoopVisualStyle.skin == .forge ? .medium : .semibold)).monospacedDigit()
+        if NoopVisualStyle.skin == .forge {
+            return .system(size: size, weight: weight ?? .medium, design: .monospaced)
+        }
+        return roundedSystem(size, weight: weight ?? .semibold).monospacedDigit()
+    }
+
+    /// A reading in `number(_:weight:)`, its punctuation (decimal comma or point, grouping space, a clock's colon) in
+    /// the proportional face. The new design's figures are monospaced, where each of those marks takes a whole digit's
+    /// cell: "12 754" read as two numbers and "15,3" as broken. The value is shown as given; nothing is formatted here.
+    public static func numberText(_ value: String, size: CGFloat, weight: Font.Weight? = nil) -> Text {
+        let digits = number(size, weight: weight)
+        guard NoopVisualStyle.skin == .forge else { return Text(verbatim: value).font(digits) }
+        let marks = Font.system(size: size, weight: weight ?? .medium)
+        var text = Text(verbatim: "")
+        var run = ""
+        var runIsMark = false
+        for character in value {
+            let mark = character == "," || character == "." || character == ":" || character == "'" || character.isWhitespace
+            if !run.isEmpty && mark != runIsMark {
+                text = text + Text(verbatim: run).font(runIsMark ? marks : digits)
+                run = ""
+            }
+            run.append(character)
+            runIsMark = mark
+        }
+        if !run.isEmpty { text = text + Text(verbatim: run).font(runIsMark ? marks : digits) }
+        return text
     }
 
     #if os(iOS)

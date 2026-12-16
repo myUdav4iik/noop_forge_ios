@@ -221,7 +221,7 @@ struct StudioAuditView: View {
                     ForEach(Array(gaps.enumerated()), id: \.offset) { _, hours in
                         VStack(spacing: 4) {
                             Text("\(hours) h")
-                                .font(.system(.title3, design: .rounded, weight: .semibold)).monospacedDigit()
+                                .font(.system(.title3, design: .monospaced, weight: .semibold)).monospacedDigit()
                                 .foregroundStyle(StudioAuditLogic.isShort(hours) ? ForgeColor.effort : ForgeColor.text)
                         }
                         .frame(maxWidth: .infinity)

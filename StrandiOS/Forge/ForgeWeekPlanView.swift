@@ -65,20 +65,26 @@ struct ForgeWeekPlanView: View {
     var body: some View {
         let week = self.week
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space4) {
                 ForgeDetailHeader(overline: nil, title: String(localized: "This week's plan"),
-                                  scrolledPast: $scrolledPast, picture: PagePicture(symbol: "calendar", accent: "checkmark", tint: .blue))
+                                  scrolledPast: $scrolledPast,
+                                  picture: PagePicture(symbol: "calendar", accent: "checkmark", tint: ForgeColor.trainingAccent))
                 effortColumns(week)
                 if !conflicts.isEmpty {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                         ForEach(Array(conflicts.enumerated()), id: \.offset) { _, c in
-                            Label(HybridWeekText.conflict(c), systemImage: "figure.run")
-                                .font(ForgeFont.body).foregroundStyle(ForgeColor.text)
-                                .fixedSize(horizontal: false, vertical: true)
+                            Label {
+                                Text(HybridWeekText.conflict(c)).foregroundStyle(ForgeColor.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } icon: {
+                                // The run the heavy leg day sits too close to, marked in the Effort colour.
+                                Image(systemName: "figure.run").foregroundStyle(ForgeColor.effort)
+                            }
+                            .font(ForgeFont.body)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .forgeCard(radius: ForgeRadius.card, padding: 16)
+                    .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
                 }
                 ForgeSectionTitle(title: "This week")
                 ForgeGroup {
@@ -94,13 +100,17 @@ struct ForgeWeekPlanView: View {
                 }
                 .buttonStyle(.plain)
                 if coachFeatureEnabled {
-                    ForgeChip(title: String(localized: "Change the plan with the coach"), systemImage: "bubble.left.and.text.bubble.right",
-                              prominent: true) {
+                    // A secondary action in the training orange (ForgeChip's prominent tint is the app accent).
+                    Button {
                         onAsk(String(localized: "Look at this week's plan, my Charge and what I have done so far, and suggest changes to the rest of the week."))
+                    } label: {
+                        Label(String(localized: "Change the plan with the coach"), systemImage: "bubble.left.and.text.bubble.right")
+                            .font(.system(.subheadline, weight: .semibold))
                     }
+                    .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.trainingAccent))
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, NoopMetrics.space4)
             .padding(.bottom, 32)
         }
         .background(ForgeBackground(tab: .training))
@@ -130,30 +140,32 @@ struct ForgeWeekPlanView: View {
     /// what the plan targets on a day still to come.
     private func effortColumns(_ week: [Day]) -> some View {
         let cal = Calendar.current
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Effort").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                Spacer()
-                Text("filled: done · dashed: planned").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+        let title = Text("Effort").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+        let legend = Text("filled: done · dashed: planned").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+        return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            // The legend wraps under the title at large text rather than truncating.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) { title; Spacer(minLength: NoopMetrics.space2); legend }
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) { title; legend }
             }
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(week) { day in
                     let future = cal.startOfDay(for: day.date) > cal.startOfDay(for: Date())
                     VStack(spacing: 6) {
                         ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ForgeColor.fill)
+                            RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous).fill(ForgeColor.fill)
                             if let e = day.effort, !future, e > 0 {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ForgeColor.effort)
+                                RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous).fill(ForgeColor.effort)
                                     .frame(height: 96 * min(1, e / 100))
                             } else if let p = day.plannedEffort {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous)
                                     .strokeBorder(ForgeColor.effort, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
                                     .frame(height: 96 * min(1, p / 100))
                             }
                         }
                         .frame(height: 96)
                         Text(day.date, format: .dateTime.weekday(.narrow).locale(AppLanguage.activeLocale))
-                            .font(.system(.caption, weight: cal.isDateInToday(day.date) ? .bold : .regular))
+                            .font(cal.isDateInToday(day.date) ? ForgeFont.dialLabel.weight(.bold) : ForgeFont.dialLabel)
                             .foregroundStyle(cal.isDateInToday(day.date) ? ForgeColor.trainingAccent : ForgeColor.secondary)
                     }
                     .frame(maxWidth: .infinity)
@@ -163,7 +175,7 @@ struct ForgeWeekPlanView: View {
                 }
             }
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
     }
 
     // MARK: Day rows
@@ -191,23 +203,29 @@ struct ForgeWeekPlanView: View {
             : isToday && !day.planned.isEmpty ? (String(localized: "today"), .attention)
             : nil
         return HStack(spacing: 14) {
+            // The date as a dial: the day's number over its short name, both monospaced, so the column aligns.
             VStack(spacing: 0) {
                 Text(day.date, format: .dateTime.day().locale(AppLanguage.activeLocale))
                     .font(ForgeFont.figure(20))
                     .foregroundStyle(past && day.done.isEmpty ? ForgeColor.secondary : ForgeColor.text)
                 Text(day.date, format: .dateTime.weekday(.abbreviated).locale(AppLanguage.activeLocale))
-                    .font(.system(.caption)).foregroundStyle(ForgeColor.secondary)
+                    .font(ForgeFont.dialLabel).foregroundStyle(isToday ? ForgeColor.trainingAccent : ForgeColor.secondary)
+                    .lineLimit(1).fixedSize()
             }
-            .frame(width: 44)
-            VStack(alignment: .leading, spacing: 2) {
+            .frame(minWidth: 44)
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                 Text(title).font(.system(.callout, weight: .semibold))
                     .foregroundStyle(past && day.done.isEmpty ? ForgeColor.secondary : ForgeColor.text)
-                if let detail { Text(detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary) }
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail {
+                    Text(detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NoopMetrics.space2)
             if let tag { ForgeBadge(text: tag.0, tone: tag.1) }
         }
-        .padding(.horizontal, 14).padding(.vertical, 12)
+        .padding(.horizontal, 14).padding(.vertical, NoopMetrics.space3)
         .accessibilityElement(children: .combine)
     }
 }

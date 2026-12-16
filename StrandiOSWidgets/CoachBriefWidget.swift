@@ -81,7 +81,7 @@ struct CoachBriefWidgetView: View {
                 Spacer(minLength: 0)
                 if let date = entry.briefDate {
                     Text(date, style: .time)
-                        .font(.caption2)
+                        .font(WidgetForge.isOn ? StrandFont.mono(11) : .caption2)
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
             }
@@ -131,8 +131,9 @@ struct CoachBriefWidgetView: View {
             }
             Spacer(minLength: 0)
             if let date = entry.briefDate {
+                // Times are readings: the redesign sets them in the monospaced face.
                 Text(date, format: .dateTime.hour().minute())
-                    .font(.caption2)
+                    .font(WidgetForge.isOn ? StrandFont.mono(11) : .caption2)
                     .foregroundStyle(StrandPalette.textTertiary)
             }
         }

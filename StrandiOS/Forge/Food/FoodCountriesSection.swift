@@ -22,7 +22,7 @@ struct FoodCountriesSection: View {
             ForEach(tags, id: \.self) { tag in
                 Button { toggle(tag) } label: {
                     LabeledContent(name(tag)) {
-                        if chosen.contains(tag) { Image(systemName: "checkmark").foregroundStyle(ForgeColor.accent) }
+                        if chosen.contains(tag) { Image(systemName: "checkmark").foregroundStyle(ForgeSection.nutrition.accent) }
                     }
                 }
                 .foregroundStyle(ForgeColor.text)

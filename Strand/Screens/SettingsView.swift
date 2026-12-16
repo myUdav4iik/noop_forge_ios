@@ -145,6 +145,11 @@ private struct SettingsPageContent: View, Equatable {
     /// single-subject so far. Display-only; never feeds recovery/illness. See
     /// [PuffinExperiment.stressPersonalBaselineKey].
     @AppStorage(PuffinExperiment.stressPersonalBaselineKey) private var stressPersonalBaselineEnabled = false
+    #if os(iOS)
+    /// Opt-in Today card "Day reserve" (`DayReserve`), drawn only by the new design's Today on iPhone, so its switch
+    /// is offered only there. See [PuffinExperiment.dayReserveKey].
+    @AppStorage(PuffinExperiment.dayReserveKey) private var dayReserveEnabled = false
+    #endif
     #if os(iOS) && DEBUG
     /// The debug-only comparison board, presented from Lab.
     @State private var showsTileBoard = false
@@ -318,7 +323,12 @@ private struct SettingsPageContent: View, Equatable {
     // "Breathing coach tile" (default ON): the Today coach entry's gentle pulse. See CoachTilePrefs.
     @AppStorage(CoachTilePrefs.breathingKey) private var coachTileBreathing = true
     // Card-surface opacity percent (100 = solid). Reactive — moving the slider live-updates every card.
+    #if os(iOS)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage(CardAppearancePrefs.opacityKey) private var cardOpacityPercent = CardAppearancePrefs.forgeDefaultPercent
+    #else
     @AppStorage(CardAppearancePrefs.opacityKey) private var cardOpacityPercent = CardAppearancePrefs.defaultPercent
+    #endif
     // "Reduce motion in NOOP" (default OFF): pose every looping animation still and stop the decorative
     // tilt sensor, without needing system Low Power Mode or system Reduce Motion. Apple-only so far —
     // Android has no such toggle yet and its gate reads two signals, not three (#941).
@@ -649,6 +659,7 @@ private struct SettingsPageContent: View, Equatable {
             // A section named like its page (Training on Training, Lab on Lab) would only repeat the page's title
             // under its head, so it goes without a header, as a page's only section does.
             sectionCard(id)
+                .id(id)
                 .environment(\.settingsSectionHeaderHidden, ids.count == 1 || id.rawValue == page.rawValue)
         }
     }
@@ -2086,7 +2097,7 @@ private struct SettingsPageContent: View, Equatable {
                 rowDivider
             }
             #endif
-            // The score rings, a look choice since there are three: under the colour profile (owner, 2026-11-27).
+            // Each dial can be previewed without changing the background or colour profile.
             if NoopVisualStyle.skin == .forge {
                 scoreRingTiles
             } else {
@@ -2158,7 +2169,7 @@ private struct SettingsPageContent: View, Equatable {
             (NoopVisualStyle.ForgeColorProfile.slate.rawValue, Text("Slate")),
             (NoopVisualStyle.ForgeColorProfile.sage.rawValue, Text("Sage")),
             (NoopVisualStyle.ForgeColorProfile.ember.rawValue, Text("Ember")),
-        ], selection: $forgeProfileRaw) { raw in
+        ], selection: $forgeProfileRaw, columns: dynamicTypeSize >= .xxLarge ? 2 : 3) { raw in
             switch NoopVisualStyle.ForgeColorProfile.resolve(raw) {
             case .colorful: ProfilePreview(colors: [.pink, .green, .cyan])
             case .stone: ProfilePreview(colors: [Color(red: 0.91, green: 0.71, blue: 0.29), Color(red: 0.76, green: 0.46, blue: 0.20), Color(red: 0.60, green: 0.24, blue: 0.11)])
@@ -2178,10 +2189,11 @@ private struct SettingsPageContent: View, Equatable {
 
     private var scoreRingTiles: some View {
         SettingsPreviewTiles(title: "Score rings", options: [
+            (ScoreRingStyle.ascii.rawValue, Text(verbatim: ForgeLook.ascii.title)),
             (ScoreRingStyle.organic.rawValue, Text("Living")),
             (ScoreRingStyle.classic.rawValue, Text("Classic")),
             (ScoreRingStyle.colored.rawValue, Text("Colored")),
-        ], selection: $scoreRingStyleRaw, height: 96) { raw in
+        ], selection: $scoreRingStyleRaw, columns: 2, height: 96) { raw in
             RingStylePreview(style: ScoreRingStyle.resolve(raw))
         }
     }
@@ -2360,6 +2372,7 @@ private struct SettingsPageContent: View, Equatable {
     private var scoreRingsRow: some View {
         FormRow(label: "Score rings") {
             Picker("Score rings", selection: $scoreRingStyleRaw) {
+                Text(verbatim: ForgeLook.ascii.title).tag(ScoreRingStyle.ascii.rawValue)
                 Text("Living").tag(ScoreRingStyle.organic.rawValue)
                 Text("Classic").tag(ScoreRingStyle.classic.rawValue)
                 Text("Colored").tag(ScoreRingStyle.colored.rawValue)
@@ -2376,6 +2389,8 @@ private struct SettingsPageContent: View, Equatable {
     private var scoreRingsExplanation: some View {
         Group {
             switch ScoreRingStyle.resolve(scoreRingStyleRaw) {
+            case .ascii:
+                RingStylePreview(style: .ascii)
             case .organic:
                 Text("Living rings move and breathe.")
             case .classic:
@@ -4765,6 +4780,10 @@ private struct SettingsPageContent: View, Equatable {
             SettingsListGroup(note: Text("Unfinished features. Off by default; turn one off again any time.")) {
                 labToggle("brain.head.profile", "Personal stress baseline", isOn: $stressPersonalBaselineEnabled,
                           blurb: "Compares your hourly stress with how your days usually run, instead of with the calm hours of the same day. Needs a few worn days. Tuned on one person so far. Never feeds recovery or illness scores.")
+                #if os(iOS)
+                labToggle("gauge.with.dots.needle.50percent", "Day reserve", isOn: $dayReserveEnabled,
+                          blurb: "A Today card that starts at your morning Recovery and runs down with stressed and active hours, and back up a little in calm ones. Add it from Edit Today. A rough sketch from your heart rate, not a measurement. Never feeds any score.")
+                #endif
                 labToggle("lungs.fill", "Training-based VO₂max", isOn: $exerciseVO2maxEnabled,
                           blurb: "Estimates VO₂max from runs and walks with distance and heart rate, including measured climbs. Shown on Training Load beside the weekly estimate, compared with Apple Watch. Not counted as evidence until that comparison passes.")
                 labToggle("dumbbell.fill", "Strength in Effort", isOn: $effortStrengthBonusEnabled,
@@ -5647,8 +5666,7 @@ struct StepsCalibrationSheet: View {
                     let coeff = profile.stepsManualCoefficient > 0
                         ? profile.stepsManualCoefficient : profile.stepsCalibrationCoefficient
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(String(format: "%.1f", locale: .current, coeff))
-                            .font(StrandFont.number(30))
+                        StrandFont.numberText(String(format: "%.1f", locale: .current, coeff), size: 30)
                             .foregroundStyle(StrandPalette.accent)
                         Text("steps per motion unit")
                             .font(StrandFont.footnote)
@@ -5765,8 +5783,7 @@ struct StepsCalibrationSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(draftManual > 0 ? String(format: "%.1f", locale: .current, draftManual) : String(localized: "Auto"))
-                        .font(StrandFont.number(24))
+                    StrandFont.numberText(draftManual > 0 ? String(format: "%.1f", locale: .current, draftManual) : String(localized: "Auto"), size: 24)
                         .foregroundStyle(draftManual > 0 ? StrandPalette.accent : StrandPalette.textSecondary)
                     Text(draftManual > 0 ? "steps / motion unit" : "fit from your phone")
                         .font(StrandFont.footnote)

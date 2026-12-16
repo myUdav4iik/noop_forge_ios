@@ -110,7 +110,7 @@ struct StudioActiveCard: View {
                 }
                 choices
             }
-            .padding(16)
+            .padding(NoopMetrics.space4)
         }
         .forgeCard(radius: ForgeRadius.card, padding: 0)
     }
@@ -145,7 +145,7 @@ struct StudioActiveCard: View {
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(StudioPlanText.title(plan))
-                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .font(.system(.title2, weight: .bold))
                         .foregroundStyle(ForgeColor.onDarkPhoto)
                         .lineLimit(2)
                     Text(current.map(weekLine) ?? String(localized: "Starts \(StudioDateText.dayOfMonth(plan.startDay))"))
@@ -157,7 +157,7 @@ struct StudioActiveCard: View {
                     .font(.system(.footnote, weight: .bold))
                     .foregroundStyle(ForgeColor.onDarkPhoto)
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(.white.opacity(0.2)))
+                    .background(Circle().fill(ForgeColor.onDarkPhoto.opacity(0.2)))
                     .accessibilityHidden(true)
             }
             .padding(16)
@@ -189,20 +189,21 @@ struct StudioActiveCard: View {
     @ViewBuilder private var choices: some View {
         let offers = today.isEmpty ? [] : studio.todayChoices(for: plan, advice: advice)
         if !offers.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                 Text(String(localized: "Not feeling it? Pick another one this week:"))
                     .font(ForgeFont.caption)
                     .foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 ForEach(offers) { offer in
                     if let chosen = offer.changes[offer.day]?.first(where: { $0.id == offer.values["session"] }) {
                         Button {
                             Task { await studio.take(offer, plan: plan, limits: limits, repo: repo) }
                         } label: {
-                            HStack(spacing: 8) {
+                            HStack(spacing: NoopMetrics.space2) {
                                 StudioSessionCard(session: chosen, exerciseName: studio.exerciseName, compact: true)
                                 Image(systemName: "arrow.uturn.left")
                                     .font(.system(.footnote, weight: .semibold))
-                                    .foregroundStyle(ForgeColor.tertiary)
+                                    .foregroundStyle(ForgeColor.trainingAccent)
                                     .accessibilityHidden(true)
                             }
                         }
@@ -215,17 +216,18 @@ struct StudioActiveCard: View {
     }
 
     private func todayRow(_ session: StudioSession) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: NoopMetrics.space3) {
             StudioSessionCard(session: session, exerciseName: studio.exerciseName, compact: true)
             if let start = startAction(session) {
+                // Start in the training orange, as every start on this tab; the card beside it carries the kind's colour.
                 Button(action: start) {
                     Image(systemName: "play.fill")
                         .font(.system(.body, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ForgeColor.onTrainingAccent)
                         .frame(width: 44, height: 44)
-                        .background(Circle().fill(StudioKind.tint(session.family).color))
+                        .background(Circle().fill(ForgeColor.trainingAccent))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(StudioPressStyle())
                 .accessibilityLabel(Text(String(localized: "Start \(StudioSessionText.title(session))")))
             }
         }

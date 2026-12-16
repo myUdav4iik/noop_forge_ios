@@ -6,7 +6,39 @@ import OuraProtocol
 import WhoopProtocol   // Whoop5Ecg.WristSelection — the MG ECG wrist-selection step
 
 // MARK: - Devices
-//
+
+var usesForgeDevices: Bool {
+    #if os(iOS)
+    NoopVisualStyle.skin == .forge
+    #else
+    false
+    #endif
+}
+
+#if os(iOS)
+/// Keep the value intact and let the label take the full row when the pair is too wide.
+struct DeviceLine<Leading: View, Trailing: View>: View {
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                leading.fixedSize()
+                Spacer(minLength: 0)
+                trailing.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                leading
+                trailing
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+#endif
+
 // Pair and manage the bands NOOP reads from. WHOOP-FIRST: the WHOOP is the primary, fully-supported
 // device; generic heart-rate straps (Polar / Wahoo / Coospo / Garmin HRM …) are an early, in-development
 // addition. The screen is a thin UI over `DeviceRegistry` (the Phase 1A/1B data layer): every mutation
@@ -91,6 +123,13 @@ private struct DevicesContent: View {
     /// activating it demote the live WHOOP driving BLE routing + day-owner priority 0.
     private var activatableDevices: [PairedDevice] { activeDevices.filter { !$0.isImportSource } }
 
+    /// Only the cards move. The comparison still reads the first two sources in registry order.
+    private var displayedDevices: [PairedDevice] {
+        let devices = activeDevices
+        guard usesForgeDevices, let active = devices.first(where: { $0.status == .active }) else { return devices }
+        return [active] + devices.filter { $0.id != active.id }
+    }
+
     /// #987: the active+connected strap's clock state, from the SAME pure ConnectionReadout parsers the
     /// Test Centre Connection panel binds (one source of truth). nil (no row at all) until the WHOOP path
     /// has produced any clock signal - a routed frame, a clock correlation, or a data-range reply - so a
@@ -156,18 +195,27 @@ private struct DevicesContent: View {
                     .font(StrandFont.footnote).foregroundStyle(StrandPalette.statusWarningForeground)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: NoopMetrics.space2) {
-                Button("Merge") { mergeConfirmText = ""; showMergeConfirm = true }
-                    .buttonStyle(.noopProminent)
-                    .appleInspiredTint("deviceSetup")
-                Button("Keep separate") { model.declineWhoopFold() }
-                    .buttonStyle(.bordered)
+            #if os(iOS)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NoopMetrics.space2) { foldActions }.fixedSize()
+                VStack(alignment: .leading, spacing: NoopMetrics.space2) { foldActions }
             }
+            #else
+            HStack(spacing: NoopMetrics.space2) { foldActions }
+            #endif
         }
         .padding(NoopMetrics.space3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(NoopPanelSurface(cornerRadius: 18))
         .sheet(isPresented: $showMergeConfirm) { mergeConfirmSheet }
+    }
+
+    @ViewBuilder private var foldActions: some View {
+        Button("Merge") { mergeConfirmText = ""; showMergeConfirm = true }
+            .buttonStyle(.noopProminent)
+            .appleInspiredTint("deviceSetup")
+        Button("Keep separate") { model.declineWhoopFold() }
+            .buttonStyle(.bordered)
     }
 
     /// The word the user types to confirm a merge, in the app language ("MERGE" in English).
@@ -180,6 +228,15 @@ private struct DevicesContent: View {
 
     /// Merging moves data for good, so it takes a typed word, and a backup is written before anything moves.
     private var mergeConfirmSheet: some View {
+        #if os(iOS)
+        ScrollView { mergeConfirmContent }
+            .presentationDetents([.medium, .large])
+        #else
+        mergeConfirmContent.presentationDetents([.medium])
+        #endif
+    }
+
+    private var mergeConfirmContent: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             Text("Merge WHOOP entries?")
                 .font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
@@ -217,7 +274,6 @@ private struct DevicesContent: View {
             }
         }
         .padding(NoopMetrics.space4)
-        .presentationDetents([.medium])
     }
 
     /// One WHOOP entry: shown while extra WHOOP entries are being folded into the one WHOOP.
@@ -238,7 +294,7 @@ private struct DevicesContent: View {
         .accessibilityElement(children: .combine)
     }
 
-    var body: some View {
+    private var deviceList: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
             // #802: the re-pair guide belongs HERE too, not only on Live. A strap that connects but never
             // finishes bonding leaves the user on this screen — it is where you go to fix a device — while
@@ -253,24 +309,30 @@ private struct DevicesContent: View {
                             onDismiss: { model.ble.clearStrapChoice() })
             if let moved = model.whoopFoldMoved {
                 whoopFoldBanner(moved: moved)
-            } else if model.whoopFoldOffered {
+            } else if !usesForgeDevices && model.whoopFoldOffered {
                 whoopFoldOffer
             }
-            DeviceSyncStatusCard()
-                // #1300 tier 2: compute the two-strap comparison off the giant body-modifier chain (attaching
-                // .task to the whole `body` tips the iOS type-check budget on this already-heavy view).
-                .task(id: activeDevices.count) { await loadStrapCompare() }
-            // UPPERCASE overline section header, matching the liquid Today. Counts the paired bands so the
-            // multi-WHOOP reality reads at a glance.
+            pairedSection
+            if usesForgeDevices && model.whoopFoldMoved == nil && model.whoopFoldOffered {
+                whoopFoldOffer
+            }
+
+            if let strapCompare { compareCard(strapCompare) }
+            if !removedDevices.isEmpty { removedSection }
+            whoopFirstFooter
+        }
+    }
+
+    private var pairedSection: some View {
+        VStack(alignment: .leading, spacing: usesForgeDevices ? NoopMetrics.gap : NoopMetrics.sectionSpacing) {
+            if !usesForgeDevices { DeviceSyncStatusCard() }
             sectionHead(NoopVisualStyle.skin == .forge ? "Your bands" : "YOUR BANDS", trailing: activeDevices.count == 1
                         ? String(localized: "1 paired")
                         : String(localized: "\(activeDevices.count) paired"))
                 .task(id: registry.devices.count) { await model.refreshWhoopFoldOffer() }
-            // #1300: a prominent switcher to flip which strap is active — the "switch, don't combine"
-            // option for a user with two straps (e.g. a 4.0 + a 5/MG). Shown only with 2+ straps, so it
-            // auto-collapses when one is forgotten. Reuses the existing active-strap confirmation.
-            if activeDevices.count > 1 { strapSwitcher }
-            ForEach(Array(activeDevices.enumerated()), id: \.element.id) { idx, device in
+            if usesForgeDevices { DeviceSyncStatusCard() }
+            if !usesForgeDevices && activeDevices.count > 1 { strapSwitcher }
+            ForEach(Array(displayedDevices.enumerated()), id: \.element.id) { idx, device in
                 // Shared read-only probe gate (Test Centre → Connection + a live WHOOP), hoisted so the two
                 // probe closures below don't each re-inline a 4-term && chain — which tips the iOS Swift
                 // type-checker over its budget ("unable to type-check this expression in reasonable time").
@@ -389,21 +451,18 @@ private struct DevicesContent: View {
                     // #103 device-config READ probe: read-only (asks for VALUES, writes none), both
                     // families. Same Test Centre → Connection gate.
                     onDeviceConfigProbe: probeGate ? { deviceConfigProbeTarget = device } : nil)
-                    .staggeredAppear(index: idx)
+                    .staggeredAppear(index: usesForgeDevices ? 0 : idx)
             }
 
             addButton
-                .staggeredAppear(index: activeDevices.count)
-
-            // #1300 tier 2: read-only "compare straps" card — how the two straps' most recent shared day
-            // lines up per metric (agree / a little different / conflict), reusing the fusion tolerances.
-            // Never mixes into a score (I2). Shown only when 2 WHOOP straps share a readable day.
-            if let strapCompare { compareCard(strapCompare) }
-
-            if !removedDevices.isEmpty { removedSection }
-
-            whoopFirstFooter
+                .staggeredAppear(index: usesForgeDevices ? 0 : activeDevices.count)
         }
+        // Keep the comparison task outside the dialog chain and independent of sync visibility.
+        .task(id: activeDevices.count) { await loadStrapCompare() }
+    }
+
+    var body: some View {
+        deviceList
         // Add a device — guided, branching wizard (asks the device TYPE first, then runs the right
         // scan/register path: WHOOP present-scan for WHOOP families, StandardHRSource for HR straps).
         .sheet(isPresented: $showAddWizard) {
@@ -551,7 +610,9 @@ private struct DevicesContent: View {
     // MARK: Pieces
 
     private var addButton: some View {
-        NoopButton("Add a device", systemImage: "plus", kind: .primary, fullWidth: true) {
+        NoopButton("Add a device", systemImage: "plus",
+                   kind: usesForgeDevices && !activatableDevices.isEmpty ? .secondary : .primary,
+                   fullWidth: true, multiline: usesForgeDevices) {
             showAddWizard = true
         }
         .accessibilityLabel("Add a device")
@@ -559,7 +620,7 @@ private struct DevicesContent: View {
 
     private var removedSection: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
-            sectionHead("REMOVED", trailing: String(localized: "Data kept"))
+            sectionHead("REMOVED", trailing: String(localized: "Data kept"), removed: true)
             ForEach(removedDevices) { device in
                 DeviceCard(
                     device: device,
@@ -588,8 +649,6 @@ private struct DevicesContent: View {
         }
     }
 
-    /// UPPERCASE overline section header with tracking + a muted trailing note, matching the liquid Today's
-    /// `sectionHead`. Keeps every page's section chrome identical.
     // #1300 tier 2: the computed two-strap comparison for the compare card. nil until loaded / when there
     // aren't two WHOOP straps sharing a readable day.
     @State private var strapCompare: StrapCompareData?
@@ -683,6 +742,53 @@ private struct DevicesContent: View {
     }
 
     @ViewBuilder private func compareCard(_ c: StrapCompareData) -> some View {
+        #if os(iOS)
+        if usesForgeDevices {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    Text(c.day).font(ForgeFont.metadata)
+                    ForEach(c.rows, id: \.metric) { row in
+                        Divider()
+                        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                            DeviceLine {
+                                Text(metricLabel(row.metric)).font(ForgeFont.cardTitle)
+                            } trailing: {
+                                agreementPill(row.agreement)
+                            }
+                            comparisonValue(c.aName, row.a)
+                            comparisonValue(c.bName, row.b)
+                        }
+                    }
+                    Text(compareFootnote).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                }
+                .padding(.top, NoopMetrics.space2)
+            } label: {
+                Text(compareTitle).font(ForgeFont.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(ForgeColor.text)
+            .tint(ForgeColor.accent)
+            .forgeCard()
+        } else {
+            comparisonTable(c)
+        }
+        #else
+        comparisonTable(c)
+        #endif
+    }
+
+    #if os(iOS)
+    private func comparisonValue(_ name: String, _ value: Double?) -> some View {
+        DeviceLine {
+            Text(name).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+        } trailing: {
+            Text(compareValue(value)).font(ForgeFont.metadata)
+        }
+        .accessibilityElement(children: .combine)
+    }
+    #endif
+
+    private func comparisonTable(_ c: StrapCompareData) -> some View {
         StrandCard(padding: 18, tint: StrandPalette.accent) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(compareTitle).strandOverline()
@@ -744,7 +850,56 @@ private struct DevicesContent: View {
         .padding(.horizontal, 2)
     }
 
-    private func sectionHead(_ title: LocalizedStringKey, trailing: String) -> some View {
+    #if os(iOS)
+    /// Keep the quick switch available even with many long names. The cards still switch in one tap.
+    private var switchMenu: some View {
+        Menu {
+            ForEach(activatableDevices) { device in
+                if device.status == .active {
+                    Label { Text(device.displayName) } icon: { Image(systemName: "checkmark") }
+                        .accessibilityAddTraits(.isSelected)
+                } else {
+                    Button(device.displayName) { switchTarget = device }
+                }
+            }
+        } label: {
+            Label("Make active", systemImage: "chevron.up.chevron.down")
+                .font(ForgeFont.body.weight(.medium))
+                .foregroundStyle(ForgeColor.accent)
+                .frame(minHeight: NoopMetrics.controlHeight)
+                .contentShape(Rectangle())
+        }
+    }
+    #endif
+
+    @ViewBuilder
+    private func sectionHead(_ title: LocalizedStringKey, trailing: String, removed: Bool = false) -> some View {
+        #if os(iOS)
+        if usesForgeDevices {
+            let heading = Text(title).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                .accessibilityAddTraits(.isHeader)
+            let note = Text(trailing).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            if !removed && activatableDevices.count > 1 {
+                DeviceLine {
+                    VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                        heading
+                        note
+                    }
+                } trailing: {
+                    switchMenu
+                }
+            } else {
+                DeviceLine { heading } trailing: { note }
+            }
+        } else {
+            overline(title, trailing: trailing)
+        }
+        #else
+        overline(title, trailing: trailing)
+        #endif
+    }
+
+    private func overline(_ title: LocalizedStringKey, trailing: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title).font(NoopVisualStyle.skin == .forge ? StrandFont.title2 : StrandFont.overline)
                 .tracking(NoopVisualStyle.skin == .forge ? 0 : 1.6)
@@ -821,12 +976,33 @@ private struct DeviceSyncStatusCard: View {
         }
     }
 
-    private func statusCard(
+    @ViewBuilder private func statusCard(
         systemImage: String,
         detail: String,
         tint: Color,
         accessibility: String
     ) -> some View {
+        #if os(iOS)
+        if usesForgeDevices {
+            DeviceLine {
+                Label("Strap history", systemImage: systemImage)
+                    .foregroundStyle(ForgeColor.text, tint)
+            } trailing: {
+                Text(detail).foregroundStyle(ForgeColor.secondary).monospacedDigit()
+            }
+            .font(ForgeFont.body)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(accessibility))
+        } else {
+            fullStatusCard(systemImage, detail, tint, accessibility)
+        }
+        #else
+        fullStatusCard(systemImage, detail, tint, accessibility)
+        #endif
+    }
+
+    private func fullStatusCard(_ systemImage: String, _ detail: String, _ tint: Color,
+                                _ accessibility: String) -> some View {
         NoopCard(tint: NoopVisualStyle.skin == .forge ? nil : tint) {
             HStack(alignment: .center, spacing: NoopMetrics.space3) {
                 Image(systemName: systemImage)
@@ -1003,26 +1179,7 @@ private struct DeviceCard: View {
                     deviceCapabilityDetails
                 }
 
-                // #221: the full #78 pairing-refusal guidance, self-service right on the card instead of
-                // buried in the strap log — only when the bond was genuinely refused.
-                if bondRefused, let hint = pairingHint {
-                    HStack(spacing: 7) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                        Text("Pairing needs attention")
-                    }
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.statusWarningForeground)
-                    DisclosureGroup("How to fix pairing", isExpanded: $showsPairingHelp) {
-                        Text(hint)
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, NoopMetrics.space2)
-                    }
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.textSecondary)
-                    .accessibilityLabel(hint)
-                }
+                pairingHelp
 
                 // Live battery for the active+connected device, shown as a liquid tube that fills to the
                 // charge — same surface for WHOOP / strap / FTMS. The tube reads the charge band's colour.
@@ -1033,55 +1190,14 @@ private struct DeviceCard: View {
                 // #987: strap clock state for the active+connected strap - "clock latched" + frame
                 // freshness, with the plain amber 1970/71 warning when the RTC was never set (the strap
                 // banks no history in that state, which otherwise looks like a NOOP sync bug).
-                if let clockLine = liveClockLine {
-                    Text(clockLine)
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.textTertiary)
-                        .accessibilityLabel(clockLine)
-                }
-                if let warning = liveClockWarning {
-                    Text(warning)
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.statusWarningForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(warning)
-                }
+                clockReading
+                clockWarning
 
                 HStack(spacing: 6) {
                     Text(lastSeenLine)
                         .font(StrandFont.footnote)
                         .foregroundStyle(StrandPalette.textTertiary)
-                    // Firmware version for the active+connected strap, read on connect.
-                    if let fw = liveFirmware {
-                        Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
-                        Text("FW \(fw)")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .accessibilityLabel("Firmware version \(fw)")
-                    }
-                    // #592: strap pack voltage beside the percent, when the battery event has reported it.
-                    if let mv = liveBatteryMv {
-                        Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
-                        Text("\(Double(mv) / 1000.0, specifier: "%.2f") V")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .accessibilityLabel("Battery voltage \(Double(mv) / 1000.0, specifier: "%.2f") volts")
-                    }
-                    // The pack and strap gauges are distinct facts. Show the pack once, only while the
-                    // live event says it exists; detach/disconnect clears the source value.
-                    if let soc = livePackSocPct {
-                        Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
-                        Text("Battery pack \(soc, specifier: "%.1f")%")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                    }
-                    if let layout = liveHistoryLayout {
-                        Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary)
-                        Text("v\(layout) history")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .accessibilityLabel("Historical record layout v\(layout)")
-                    }
+                    technicalReadings
                     // The whole-card tap hint sits on the left; the ⋮ menu is a bottom-trailing overlay above
                     // the press button (so its own taps win). No hint on the active card (no make-active),
                     // nor on a removed card whose re-add is menu-only.
@@ -1102,6 +1218,86 @@ private struct DeviceCard: View {
         .accessibilityElement(children: .contain)
     }
 
+    @ViewBuilder private var clockReading: some View {
+        if let clockLine = liveClockLine {
+            Text(clockLine)
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textTertiary)
+                .accessibilityLabel(clockLine)
+        }
+    }
+
+    @ViewBuilder private var packReading: some View {
+        // The pack and strap gauges are distinct facts. Show the pack once, only while the
+        // live event says it exists; detach/disconnect clears the source value.
+        if let soc = livePackSocPct {
+            if !usesForgeDevices { Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary) }
+            Text("Battery pack \(soc, specifier: "%.1f")%")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textSecondary)
+        }
+    }
+
+    @ViewBuilder private var technicalReadings: some View {
+        // Firmware version for the active+connected strap, read on connect.
+        if let fw = liveFirmware {
+            if !usesForgeDevices { Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary) }
+            Text("FW \(fw)")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .accessibilityLabel("Firmware version \(fw)")
+        }
+        // #592: strap pack voltage beside the percent, when the battery event has reported it.
+        if let mv = liveBatteryMv {
+            if !usesForgeDevices { Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary) }
+            Text("\(Double(mv) / 1000.0, specifier: "%.2f") V")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .accessibilityLabel("Battery voltage \(Double(mv) / 1000.0, specifier: "%.2f") volts")
+        }
+        if !usesForgeDevices { packReading }
+        if let layout = liveHistoryLayout {
+            if !usesForgeDevices { Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary) }
+            Text("v\(layout) history")
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .accessibilityLabel("Historical record layout v\(layout)")
+        }
+    }
+
+    @ViewBuilder private var pairingHelp: some View {
+        // #221: the full #78 pairing-refusal guidance, self-service right on the card instead of
+        // buried in the strap log — only when the bond was genuinely refused.
+        if bondRefused, let hint = pairingHint {
+            HStack(spacing: 7) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                Text("Pairing needs attention")
+            }
+            .font(StrandFont.subhead)
+            .foregroundStyle(StrandPalette.statusWarningForeground)
+            DisclosureGroup("How to fix pairing", isExpanded: $showsPairingHelp) {
+                Text(hint)
+                    .font(StrandFont.footnote)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, NoopMetrics.space2)
+            }
+            .font(StrandFont.subhead)
+            .foregroundStyle(StrandPalette.textSecondary)
+            .accessibilityLabel(hint)
+        }
+    }
+
+    @ViewBuilder private var clockWarning: some View {
+        if let warning = liveClockWarning {
+            Text(warning)
+                .font(StrandFont.footnote)
+                .foregroundStyle(StrandPalette.statusWarningForeground)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(warning)
+        }
+    }
+
     /// Analysis migration required: no. Long capability and protocol copy is disclosed on demand;
     /// device state, actions, and captured data remain unchanged.
     @ViewBuilder private var deviceCapabilityDetails: some View {
@@ -1120,11 +1316,131 @@ private struct DeviceCard: View {
         }
     }
 
+    var body: some View {
+        #if os(iOS)
+        if usesForgeDevices {
+            forgeCardContent
+        } else {
+            standardCard
+        }
+        #else
+        standardCard
+        #endif
+    }
+
+    #if os(iOS)
+    /// Only the summary switches devices. The menu and both disclosures have independent tap targets.
+    private var forgeCardContent: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.cardInnerSpacing) {
+            HStack(alignment: .top, spacing: NoopMetrics.space2) {
+                if let action = primaryAction {
+                    Button(action: action) { deviceSummary }
+                        .buttonStyle(LiquidPressStyle())
+                } else {
+                    deviceSummary
+                        .accessibilityAddTraits(isActive ? .isSelected : [])
+                }
+                actionsMenu
+            }
+            pairingHelp
+            clockWarning
+            if let pct = liveBatteryPct { batteryTube(pct) }
+            packReading
+            if let onAbortSync {
+                Button(action: onAbortSync) {
+                    Label("Stop sync", systemImage: "stop.circle")
+                }
+                .buttonStyle(ForgeSecondaryButtonStyle())
+            }
+            Divider()
+            DisclosureGroup(isExpanded: $showsDeviceDetails) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                    if isLiveConnected || dimmed {
+                        Text(lastSeenLine).font(ForgeFont.caption)
+                    }
+                    technicalReadings
+                    clockReading
+                    deviceCapabilityDetails
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, NoopMetrics.space2)
+            } label: {
+                Text("More about this device")
+                    .font(ForgeFont.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: NoopButtonMetrics.minHitTarget)
+            }
+            .foregroundStyle(ForgeColor.secondary)
+            .tint(ForgeColor.accent)
+        }
+        .forgeCard()
+        .accessibilityElement(children: .contain)
+    }
+
+    private var deviceSummary: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                Image(systemName: isActive ? "checkmark.circle.fill" : icon)
+                    .foregroundStyle(isActive ? ForgeColor.accent : (dimmed ? ForgeColor.secondary : deviceTint))
+                    .accessibilityHidden(true)
+                Text(device.displayName)
+                    .foregroundStyle(ForgeColor.text)
+            }
+            .font(isActive ? ForgeFont.section : ForgeFont.cardTitle)
+            if profile.displayModel != device.displayName {
+                Text(profile.displayModel).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+            }
+            if device.sourceKind == .oura {
+                DeviceLine {
+                    connectionStatus
+                } trailing: {
+                    StatePill("Beta", tone: .warning, showsDot: false)
+                }
+            } else {
+                connectionStatus
+            }
+            if !isLiveConnected && !dimmed {
+                if isActive && !isReconnecting {
+                    Text("Not connected").font(ForgeFont.body).foregroundStyle(ForgeColor.text)
+                }
+                Text(lastSeenLine).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            }
+            if let hint = primaryActionHint {
+                Label { Text(hint) } icon: { Image(systemName: "bolt.fill") }
+                    .font(ForgeFont.body.weight(.semibold))
+                    .foregroundStyle(ForgeColor.accent)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var connectionStatus: some View {
+        let state = pillState
+        if isActive && !isLiveConnected && !isReconnecting {
+            // The check identifies the selection. A green live dot would contradict “Not connected”.
+            Text(LocalizedStringKey(state.label)).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                statePill.fixedSize()
+                Text(LocalizedStringKey(state.label))
+                    .font(ForgeFont.body.weight(.medium))
+                    .foregroundStyle(state.tone.foregroundColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+    #endif
+
     /// The whole-card liquid press wrapper: tapping the card performs its PRIMARY action (make active for a
     /// paired band, re-add for a removed one), with the settle-in `LiquidPressStyle`. The ⋮ menu is layered
     /// on top as an overlay so it captures its own taps; cards with no primary action (the active one, or a
     /// removed one whose re-add is menu-only) fall back to a plain container so nothing taps by accident.
-    var body: some View {
+    private var standardCard: some View {
         Group {
             if let action = primaryAction {
                 Button(action: action) { cardContent }
@@ -1163,13 +1479,13 @@ private struct DeviceCard: View {
     /// The live battery as a liquid tube (fills to the charge, coloured by band) with a trailing percent.
     /// Static-posed so it costs nothing per frame — one of many small liquid elements on the screen.
     private func batteryTube(_ pct: Int) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: usesForgeDevices ? NoopMetrics.space2 : 10) {
             Image(systemName: batterySymbol(pct))
-                .font(StrandFont.caption)
+                .font(usesForgeDevices ? StrandFont.subhead : StrandFont.caption)
                 .foregroundStyle(batteryTint(pct))
-                .frame(width: 18)
+                .frame(width: usesForgeDevices ? nil : 18)
                 .accessibilityHidden(true)
-            LiquidTube(frac: Double(pct) / 100, tint: batteryTint(pct), height: 8, animated: false)
+            LiquidTube(frac: Double(pct) / 100, tint: batteryTint(pct), height: NoopMetrics.indicatorTrackHeight, animated: false)
             HStack(spacing: 4) {
                 if liveCharging {
                     Image(systemName: "bolt.fill")
@@ -1178,9 +1494,10 @@ private struct DeviceCard: View {
                         .modifier(ChargingBoltPulse())
                 }
                 Text("\(pct)%")
-                    .font(StrandFont.captionNumber)
-                    .foregroundStyle(StrandPalette.textSecondary)
+                    .font(usesForgeDevices ? StrandFont.bodyNumber : StrandFont.captionNumber)
+                    .foregroundStyle(usesForgeDevices ? StrandPalette.textPrimary : StrandPalette.textSecondary)
             }
+            .fixedSize(horizontal: usesForgeDevices, vertical: usesForgeDevices)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery \(pct) percent")
@@ -1285,8 +1602,13 @@ private struct DeviceCard: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(StrandFont.headline)
+                .font(usesForgeDevices ? StrandFont.title2 : StrandFont.headline)
                 .foregroundStyle(StrandPalette.textSecondary)
+                #if os(iOS)
+                .frame(minWidth: usesForgeDevices ? NoopButtonMetrics.minHitTarget : nil,
+                       minHeight: usesForgeDevices ? NoopButtonMetrics.minHitTarget : nil)
+                .contentShape(Rectangle())
+                #endif
         }
         .menuStyle(.borderlessButton)
         .fixedSize()

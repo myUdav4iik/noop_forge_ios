@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 import WhoopStore
 
@@ -32,18 +33,26 @@ struct FoodEntrySheet: View {
                 }
                 if let per100g = entry.per100g {
                     Section("Amount") {
-                        TextField(isDrink ? "Millilitres" : "Grams", value: $grams,
-                                  format: .number.precision(.fractionLength(0...1)))
-                            .keyboardType(.decimalPad)
+                        // The amount as a reading, its unit kept in sight beside the figure (as the amount sheet does).
+                        HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                            TextField(isDrink ? "Millilitres" : "Grams", value: $grams,
+                                      format: .number.precision(.fractionLength(0...1)))
+                                .keyboardType(.decimalPad)
+                                .font(ForgeFont.figure(22))
+                            Text(verbatim: isDrink ? "ml" : "g").font(ForgeFont.metadata)
+                                .foregroundStyle(ForgeColor.secondary)
+                                .accessibilityHidden(true)
+                        }
                         LabeledContent("Energy", value: "\(FoodText.kcal(NutrientAmounts(stored: per100g).scaled(toGrams: grams)[.energyKcal])) kcal")
+                            .monospacedDigit()
                     }
                 }
                 Section {
                     ForEach(nutrients, id: \.0) { nutrient, value in
                         LabeledContent {
-                            Text(FoodText.amount(value, nutrient))
+                            Text(FoodText.amount(value, nutrient)).monospacedDigit().contentTransition(.numericText())
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: NoopMetrics.space3) {
                                 FoodNutrientBadge(nutrient: nutrient)
                                 Text(FoodText.nutrient(nutrient))
                                 if entry.estimatedKeys.contains(nutrient.rawValue) || entry.estimatedKeys.contains(FoodEstimate.aiPrefix + nutrient.rawValue) {
@@ -64,10 +73,10 @@ struct FoodEntrySheet: View {
                 if let product {
                     Section {
                         Button(action: correct) {
-                            HStack(spacing: 12) {
-                                Image(systemName: "slider.horizontal.3").foregroundStyle(ForgeColor.accent)
+                            HStack(spacing: NoopMetrics.space3) {
+                                Image(systemName: "slider.horizontal.3").foregroundStyle(ForgeColor.nutritionInk)
                                 Text("Correct the product's values").foregroundStyle(ForgeColor.text)
-                                Spacer(minLength: 8)
+                                Spacer(minLength: NoopMetrics.space2)
                                 Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(ForgeColor.tertiary)
                             }
                         }
@@ -86,6 +95,7 @@ struct FoodEntrySheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
             }
         }
+        .tint(ForgeColor.nutritionInk)
         .presentationDetents([.medium, .large])
         .task { await loadProduct() }
         .sheet(isPresented: $correcting) {

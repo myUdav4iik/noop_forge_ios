@@ -322,8 +322,7 @@ struct ForgeTrendsView: View {
             }
             if let avg = mean(pts) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: fmt(avg))
-                        .font(ForgeFont.rounded(40, .semibold)).monospacedDigit()
+                    ForgeFont.figureText(fmt(avg), size: 40)
                         .foregroundStyle(ForgeColor.text)
                         .contentTransition(.numericText())
                     Text("average").font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
@@ -341,7 +340,7 @@ struct ForgeTrendsView: View {
                     .background(ForgeCardSurface(radius: ForgeRadius.inner))
             } else if shown.count >= 2 {
                 TrendChart(points: shown, gradient: Self.gradient(score.color), valueRange: rangeY,
-                           showsArea: true, showsBars: TrendChartStyle(rawValue: trendChartStyleRaw) == .bar,
+                           showsArea: false, showsBars: TrendChartStyle(rawValue: trendChartStyleRaw) == .bar,
                            height: 190, valueFormat: fmt, accessibilityLabel: mean(pts).map(fmt) ?? "",
                            nowCapColor: score.color)
                     .id("\(score.rawValue)-\(range.rawValue)")

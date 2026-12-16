@@ -14,7 +14,7 @@ struct ForgeCycleFertileInfo: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ForgeDetailHeader(overline: nil, title: String(localized: "Fertile days"), scrolledPast: $scrolledPast, picture: PagePicture(symbol: "sparkles", accent: "heart.fill", tint: .pink))
+                ForgeDetailHeader(overline: nil, title: String(localized: "Fertile days"), scrolledPast: $scrolledPast, picture: PagePicture(symbol: "sparkles", accent: "heart.fill", tint: ForgeColor.cycleFertile))
                 warning
                 steps
                 if let f = snap.fertile, !f.pastRiseDays.isEmpty {
@@ -70,7 +70,7 @@ struct ForgeCycleFertileInfo: View {
             return (lo, hi)
         }
         return VStack(alignment: .leading, spacing: 14) {
-            Text("How NOOP estimates your fertile days").font(.system(.headline)).foregroundStyle(ForgeColor.text)
+            Text("How NOOP estimates your fertile days").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
             step(1, String(localized: "Your temperature rises a day or two after ovulation."),
                  range.map { r in
                      String(localized: "In your last \(f?.pastRiseDays.count ?? 0) cycles it rose between day \(r.0) and day \(r.1).")
@@ -86,7 +86,7 @@ struct ForgeCycleFertileInfo: View {
 
     private func step(_ n: Int, _ text: String, _ detail: String?) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text("\(n)").font(.system(.footnote, weight: .bold)).foregroundStyle(ForgeColor.text)
+            Text(verbatim: String(n)).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.text)
                 .frame(width: 26, height: 26).background(Circle().fill(ForgeColor.fill))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -131,7 +131,7 @@ struct ForgeCycleSummaryCard: View {
             NavigationLink(value: ForgeRoute.cycle) {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Cycle · \(snap.cycleDayText)").font(.system(.headline)).foregroundStyle(ForgeColor.text)
+                        Text("Cycle · \(snap.cycleDayText)").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                         Spacer(minLength: 8)
                         if let phase = snap.phase {
                             Text(phase.title).font(.system(.footnote, weight: .semibold)).foregroundStyle(phase.color)
@@ -198,7 +198,7 @@ struct ForgeCycleSummaryCard: View {
             }
                 .font(.system(.subheadline, weight: .semibold))
                 .lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight)
                 .background(Capsule().fill(ForgeColor.fill))
         }
         .buttonStyle(.plain)

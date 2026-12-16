@@ -469,8 +469,7 @@ struct StrengthView: View {
                     .foregroundStyle(StrandPalette.textTertiary)
             }
             Spacer(minLength: 0)
-            Text(weekCharge.map { "\(Int($0.rounded()))" } ?? "—")
-                .font(StrandFont.number(24))
+            StrandFont.numberText(weekCharge.map { "\(Int($0.rounded()))" } ?? "—", size: 24)
                 .foregroundStyle(StrandPalette.textPrimary)
         }
         .padding(NoopMetrics.space3)

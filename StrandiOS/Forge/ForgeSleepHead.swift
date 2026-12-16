@@ -54,9 +54,10 @@ enum ForgeNightNeed {
     }
 }
 
-/// The head of the Sleep page: the night in words. Time asleep large, the gap to the need under it, and Rest
-/// as a ring beside it. While last night is still syncing or being worked out the head says so on its first
-/// line and keeps the night it already has below, so the page never empties while it waits.
+/// The head of the Sleep page and its illustrated moment: the night sky over the night in words. Time asleep large on
+/// a measured bar that marks the need, the gap to the need under it, and Rest as a ring beside it in the wearer's ring
+/// style. While last night is still syncing or being worked out the head says so on its first line under the sky and
+/// keeps the night it already has below, so the page never empties while it waits.
 struct ForgeSleepHead: View {
     let night: Night
     /// "Asleep last night" or "Asleep, Thu to Fri": the night the figures belong to.
@@ -68,35 +69,46 @@ struct ForgeSleepHead: View {
     let latestWakeTs: Int?
     /// Held off until the page has read its nights, so the status never flashes on open.
     let showsStatus: Bool
+    /// The need this night was scored with (`ForgeNightNeed.needMin`, the resolver behind `gap`), marked on the
+    /// duration bar. Nil draws no bar.
+    var needMin: Double? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if showsStatus {
-                SleepFreshnessNote(latestWakeTs: latestWakeTs) { words in statusLine(words) }
+        ForgeSceneHead(section: .sleep, height: 84) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                if showsStatus {
+                    SleepFreshnessNote(latestWakeTs: latestWakeTs) { words in statusLine(words) }
+                }
+                HStack(alignment: .center, spacing: NoopMetrics.space4) {
+                    NavigationLink(value: TabRoute.metric("sleep_total_min")) { durationBlock }
+                        .buttonStyle(LiquidPressStyle())
+                    NavigationLink(value: ForgeRoute.rest(rest)) { ForgeHeadRestRing(rest: rest) }
+                        .buttonStyle(LiquidPressStyle())
+                }
             }
-            HStack(alignment: .center, spacing: 16) {
-                NavigationLink(value: TabRoute.metric("sleep_total_min")) { durationBlock }
-                    .buttonStyle(LiquidPressStyle())
-                Spacer(minLength: 8)
-                NavigationLink(value: ForgeRoute.rest(rest)) { ForgeHeadRestRing(rest: rest) }
-                    .buttonStyle(LiquidPressStyle())
-            }
+            .padding(.top, NoopMetrics.space2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeCard(radius: ForgeRadius.hero, padding: NoopMetrics.space4)
     }
 
     private func statusLine(_ words: SleepFreshnessWords) -> some View {
         let working = words.status == .syncing || words.status == .calculating
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: words.symbol)
-                    .font(.system(.subheadline, weight: .semibold))
-                    .foregroundStyle(ForgeColor.accent)
-                    .symbolEffect(.pulse, options: .repeating, isActive: working)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                // Work under way is said with the glyph ramp rather than a pulsing symbol; the ramp stands still
+                // under Reduce Motion, Low Power Mode and the app's quiet-motion preference.
+                if working {
+                    ForgeWorkingGlyphs(tint: ForgeColor.restInk)
+                } else {
+                    Image(systemName: words.symbol)
+                        .font(.system(.subheadline, weight: .semibold))
+                        .foregroundStyle(ForgeColor.restInk)
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                     Text(words.title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let message = words.message {
                         Text(message).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -105,34 +117,36 @@ struct ForgeSleepHead: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
-            Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
+            Rectangle().fill(ForgeColor.separator).frame(height: NoopMetrics.hairlineWidth)
         }
     }
 
     @ViewBuilder private var durationBlock: some View {
         let asleep = night.stages.asleep
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             Text(overline).font(ForgeFont.overDate).foregroundStyle(ForgeColor.secondary)
             if asleep > 0 {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(verbatim: ForgeTodayView.hoursMinutes(asleep))
-                        .font(ForgeFont.figure(46)).foregroundStyle(ForgeColor.text)
+                HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
+                    ForgeFont.figureText(ForgeTodayView.hoursMinutes(asleep), size: 46).foregroundStyle(ForgeColor.text)
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .contentTransition(.numericText())
                     Text("h").font(.system(.title3, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 }
-                if let gap {
-                    // A chip under the duration: the night's verdict against its need, read before anything else.
-                    Text(ForgeNightNeed.sentence(gap))
-                        .font(.system(.subheadline, weight: .semibold))
-                        .foregroundStyle(ForgeColor.restInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Capsule().fill(ForgeColor.restInk.opacity(0.14)))
+                if let needMin, needMin > 0 {
+                    ForgeNightNeedBar(asleepMin: asleep, needMin: needMin)
                 }
-                if let typicalAsleepMin {
-                    Text("usually \(ForgeSleepView.durationText(typicalAsleepMin))")
-                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                    if let gap {
+                        // The night's verdict against its need, right under the bar that draws it.
+                        Text(ForgeNightNeed.sentence(gap))
+                            .font(.system(.subheadline, weight: .semibold))
+                            .foregroundStyle(ForgeColor.restInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let typicalAsleepMin {
+                        Text("usually \(ForgeSleepView.durationText(typicalAsleepMin))")
+                            .font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)
+                    }
                 }
             } else {
                 Text("No sleep was measured for this night.")
@@ -146,46 +160,80 @@ struct ForgeSleepHead: View {
     }
 }
 
-/// Rest as a small ring for the head: the score in the middle, its word under the name.
-struct ForgeHeadRestRing: View {
-    let rest: Double?
-    @State private var drawn = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// Time asleep against the need as an instrument draws it: the night filled along an hour scale, the need a mark
+/// across it, a tick at every hour underneath. Hidden from VoiceOver: the sentence under it says the same gap, from
+/// the same resolver.
+struct ForgeNightNeedBar: View {
+    let asleepMin: Double
+    let needMin: Double
 
-    private var fraction: Double { min(max((rest ?? 0) / 100, 0), 1) }
+    private static let bar: CGFloat = 6
 
     var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle().stroke(ForgeColor.rest.opacity(ForgeOpacity.wash), lineWidth: 8)
-                Circle()
-                    .trim(from: 0, to: drawn ? fraction : 0)
-                    .stroke(AngularGradient(colors: [ForgeColor.rest.opacity(0.65), ForgeColor.rest], center: .center,
-                                            startAngle: .degrees(0), endAngle: .degrees(360 * max(fraction, 0.01))),
-                            style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                if let rest {
-                    Text(verbatim: "\(Int(rest.rounded()))")
-                        .font(ForgeFont.figure(22)).foregroundStyle(ForgeColor.text)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                } else {
-                    Image(systemName: "moon.zzz").font(.system(.body)).foregroundStyle(ForgeColor.tertiary)
+        // A whole hour past the longer of the two, so the need mark never sits on the bar's end.
+        let hours = max(1, Int((max(asleepMin, needMin) / 60).rounded(.up)) + 1)
+        let top = Double(hours) * 60
+        let bar = Self.bar
+        GeometryReader { geo in
+            let w = geo.size.width
+            ZStack(alignment: .topLeading) {
+                Capsule().fill(ForgeColor.rest.opacity(ForgeOpacity.wash))
+                    .frame(width: w, height: bar)
+                    .offset(y: NoopMetrics.space1)
+                Capsule().fill(ForgeColor.rest)
+                    .frame(width: max(bar, w * CGFloat(min(asleepMin, top) / top)), height: bar)
+                    .offset(y: NoopMetrics.space1)
+                // The need: a mark standing proud of the bar on both sides.
+                Capsule().fill(ForgeColor.text)
+                    .frame(width: NoopMetrics.spaceHalf, height: bar + NoopMetrics.space2)
+                    .offset(x: w * CGFloat(min(needMin, top) / top) - NoopMetrics.spaceHalf / 2)
+                // The hour scale under the bar.
+                Canvas { context, size in
+                    var ticks = Path()
+                    for h in 0...hours {
+                        let x = min(size.width - 0.5, max(0.5, size.width * CGFloat(h) / CGFloat(hours)))
+                        ticks.move(to: CGPoint(x: x, y: 0))
+                        ticks.addLine(to: CGPoint(x: x, y: size.height))
+                    }
+                    context.stroke(ticks, with: .color(ForgeColor.secondary.opacity(0.4)),
+                                   lineWidth: NoopMetrics.hairlineWidth)
                 }
+                .frame(width: w, height: NoopMetrics.space1)
+                .offset(y: bar + NoopMetrics.space3)
             }
-            .frame(width: 68, height: 68)
-            Text(DomainTheme.rest.productName).font(.system(.caption, weight: .semibold)).foregroundStyle(ForgeColor.text)
+        }
+        .frame(height: bar + NoopMetrics.space3 + NoopMetrics.space1)
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
+/// Rest as a ring for the head, drawn in the wearer's ring style as Today draws it (`ScoreRing`): the score in the
+/// middle, the name under it, its word under the name.
+struct ForgeHeadRestRing: View {
+    let rest: Double?
+
+    private static let diameter: CGFloat = 84
+
+    var body: some View {
+        VStack(spacing: NoopMetrics.space1) {
+            OrganicScoreHeroClock(dataReady: rest != nil) { frame in
+                ScoreRing(model: OrganicScoreVisualModel.resolve(metric: .rest, value: rest, scaleMaximum: 100),
+                          tint: StrandPalette.organicRest, score: rest, decimals: 0, frame: frame,
+                          diameter: Self.diameter)
+            }
+            .frame(width: Self.diameter, height: Self.diameter)
+            Text(DomainTheme.rest.productName).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.text)
+                .lineLimit(1).minimumScaleFactor(0.8)
             Text(rest.map { ForgeToday.restWord($0) } ?? String(localized: "Not scored yet"))
                 .font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
+        .frame(minWidth: Self.diameter)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(DomainTheme.rest.productName))
         .accessibilityValue(Text(rest.map { "\(ForgeShareRing.percent($0)), \(ForgeToday.restWord($0))" }
                                  ?? String(localized: "Not scored yet")))
-        .revealWhenVisible {
-            if reduceMotion { drawn = true; return }
-            withAnimation(.spring(response: 0.9, dampingFraction: 0.9)) { drawn = true }
-        }
     }
 }
 #endif

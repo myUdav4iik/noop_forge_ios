@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// The short celebration of a newly earned badge.
@@ -20,15 +21,12 @@ struct FoodBadgeCelebration: View {
                 .multilineTextAlignment(.center)
             Text(FoodText.badgeDetail(earned.badge)).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                 .multilineTextAlignment(.center)
-            Button(action: done) {
-                Text("Nice").font(.headline).foregroundStyle(ForgeColor.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(ForgeColor.accent, in: .capsule)
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
+            // The Nutrition tab's own colour for its main button (one colour per place, review 2026-11-28).
+            Button(action: done) { Text("Nice") }
+                .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.nutritionAccent, onTint: ForgeColor.onNutritionAccent))
+                .padding(.top, NoopMetrics.space2)
         }
-        .padding(24)
+        .padding(NoopMetrics.space6)
         .presentationDetents([.medium])
         .sensoryFeedback(.success, trigger: shown)
         .onAppear(perform: appear)

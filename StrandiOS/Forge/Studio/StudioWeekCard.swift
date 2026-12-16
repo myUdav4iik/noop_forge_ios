@@ -24,8 +24,7 @@ struct StudioWeekCard: View {
                 Text(String(localized: "Time you have"))
                     .font(ForgeFont.section)
                 Spacer()
-                Text(total)
-                    .font(ForgeFont.figure(20))
+                ForgeFont.figureText(total, size: 20)
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
@@ -96,7 +95,7 @@ struct StudioWeekCard: View {
                         let picked = entry.minutes == minutes
                         // A training day's minutes in Training's orange, filled; a chosen rest day stays quiet, outlined.
                         Text(minutes == 0 ? String(localized: "Rest day") : "\(minutes)")
-                            .font(.system(.footnote, design: .rounded, weight: picked ? .bold : .regular))
+                            .font(.system(.footnote, weight: picked ? .bold : .regular))
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)

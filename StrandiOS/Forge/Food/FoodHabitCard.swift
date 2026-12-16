@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// "As usual": a meal eaten on several of the last days, offered again at its time of day. Quieter than a logged
@@ -11,26 +12,27 @@ struct FoodHabitCard: View {
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: NoopMetrics.space3) {
             if case .motif(let motif) = picture {
                 FoodThumbnail(motif: motif, size: 56)
             } else if let picture {
                 FoodMealPicture(source: picture, height: 56).frame(width: 56).clipped()
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text("As usual · \(FoodText.meal(habit.kind))").font(.footnote).foregroundStyle(ForgeColor.secondary)
-                Text(names).font(.body).foregroundStyle(ForgeColor.text).lineLimit(2)
-                Text("\(FoodText.kcal(kcal)) kcal").font(.footnote).foregroundStyle(ForgeColor.secondary)
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                Text("As usual · \(FoodText.meal(habit.kind))").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                Text(names).font(ForgeFont.body).foregroundStyle(ForgeColor.text).lineLimit(2)
+                Text("\(FoodText.kcal(kcal)) kcal").font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NoopMetrics.space2)
+            // Adding is the page's action: its ink, not the energy red the plate's ring carries.
             Button("Add", systemImage: "plus.circle.fill", action: add)
-                .labelStyle(.iconOnly).font(.title2).tint(ForgeColor.food)
+                .labelStyle(.iconOnly).font(.title2).tint(ForgeColor.nutritionInk)
                 .frame(minWidth: 44, minHeight: 44)
             Button("Not today", systemImage: "xmark", action: dismiss)
                 .labelStyle(.iconOnly).font(.footnote.weight(.semibold)).tint(ForgeColor.secondary)
                 .frame(minWidth: 44, minHeight: 44)
         }
-        .forgeCard(padding: 12)
+        .forgeCard(padding: NoopMetrics.space3)
         .opacity(0.86)
         .accessibilityElement(children: .contain)
     }

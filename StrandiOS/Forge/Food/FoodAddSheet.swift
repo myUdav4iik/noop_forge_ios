@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 import WhoopStore
 
@@ -53,6 +54,7 @@ struct FoodAddSheet: View {
                             } label: {
                                 LabeledContent("My foods", value: "\(search.mine.count)")
                                     .font(ForgeFont.cardTitle)
+                                    .monospacedDigit()
                             }
                         } footer: {
                             Text("Foods you scan or type in, and your recipes.")
@@ -61,10 +63,11 @@ struct FoodAddSheet: View {
                     if mode == .none {
                         Section {
                             Button(action: openProductData) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("Find branded products too").font(.headline).foregroundStyle(ForgeColor.text)
+                                VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                                    Text("Find branded products too").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                                     Text("Choose online search or a download for your country. Until then Forge searches the German Nutrient Database and your own foods, offline.")
-                                        .font(.footnote).foregroundStyle(ForgeColor.secondary)
+                                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                         }
@@ -132,8 +135,9 @@ struct FoodAddSheet: View {
             }
             .sheet(isPresented: $showProductData) { FoodDataSettingsView() }
         }
-        // One tint wherever the sheet is opened from: Today's stack and Health's tint their bars differently.
-        .tint(ForgeColor.accent)
+        // One tint wherever the sheet is opened from: Today's stack and Health's tint their bars differently. The
+        // Nutrition tab's own ink, as the page's other actions (one colour per place, review 2026-11-28).
+        .tint(ForgeColor.nutritionInk)
     }
 
     /// Kept meals and starred foods together, above everything else: what is eaten again and again sits first.
@@ -152,7 +156,7 @@ struct FoodAddSheet: View {
             }
             Button("Build a meal", systemImage: "plus.square.on.square", action: buildMeal)
                 .font(ForgeFont.cardTitle)
-                .foregroundStyle(ForgeColor.food)
+                .foregroundStyle(ForgeColor.nutritionInk)
         } header: {
             Text("Favourites")
         }

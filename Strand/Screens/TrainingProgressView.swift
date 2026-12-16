@@ -392,7 +392,7 @@ struct TrainingProgressDetailView: View {
                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textSecondary)
             }
             Spacer(minLength: NoopMetrics.space2)
-            Text(text.format(point.value)).font(StrandFont.number(20)).foregroundStyle(StrandPalette.textPrimary)
+            StrandFont.numberText(text.format(point.value), size: 20).foregroundStyle(StrandPalette.textPrimary)
         }
         .accessibilityElement(children: .combine)
     }

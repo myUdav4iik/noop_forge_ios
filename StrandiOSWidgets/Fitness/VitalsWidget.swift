@@ -80,7 +80,7 @@ struct VitalsWidgetView: View {
             ForEach(vitals) { vital in
                 HStack(spacing: 4) {
                     Image(systemName: vital.symbol).frame(width: 16)
-                    Text(vital.text).monospacedDigit()
+                    WidgetForge.figure(vital.text, size: 11, weight: .regular, classic: .caption2).monospacedDigit()
                     Spacer(minLength: 4)
                     mark(vital)
                 }
@@ -107,7 +107,8 @@ struct VitalsWidgetView: View {
                     Text(vital.name).font(.caption2)
                         .foregroundStyle(StrandPalette.textSecondary).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(vital.text).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
+                    WidgetForge.figure(vital.text, size: 12, weight: .semibold, classic: .caption.weight(.semibold))
+                        .monospacedDigit().lineLimit(1)
                     if let usual = vital.usual {
                         WidgetRangeBar(value: vital.value, usual: usual,
                                        tint: vital.inRange == false ? StrandPalette.statusWarning : StrandPalette.accent,

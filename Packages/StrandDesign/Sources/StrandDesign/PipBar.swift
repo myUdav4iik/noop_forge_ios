@@ -213,8 +213,7 @@ public struct PipBarRow: View {
 
             // Big white value + smaller-weight unit suffix.
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(valueText)
-                    .font(StrandFont.number(30, weight: .bold))
+                StrandFont.numberText(valueText, size: 30, weight: .bold)
                     .foregroundStyle(StrandPalette.textPrimary)
                 if let unit {
                     Text(unit)

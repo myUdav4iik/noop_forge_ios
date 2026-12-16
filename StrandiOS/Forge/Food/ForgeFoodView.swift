@@ -63,7 +63,7 @@ struct ForgeFoodView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space4) {
                 if let onProfile {
                     // No day beside the title: the day row right below already names it, and two readouts of one
                     // fact must not be able to disagree.
@@ -72,21 +72,16 @@ struct ForgeFoodView: View {
                         ForgeSearchButton()
                         // The page's own settings in the header, as on Training: Food data was reachable only from the
                         // bottom of the day or from the add sheet (photo round 2026-12-08).
-                        Button(action: openSettings) {
-                            Image(systemName: "slider.horizontal.3")
-                                .font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                                .frame(width: 36, height: 36).forgeGlassCapsule()
-                                .frame(width: 44, height: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("Food data"))
+                        Button(action: openSettings) { ForgeHeaderIcon(symbol: "slider.horizontal.3") }
+                            .buttonStyle(LiquidPressStyle())
+                            .accessibilityLabel(Text("Food data"))
                     }
-                    .padding(.horizontal, -16)
+                    .padding(.horizontal, -NoopMetrics.space4)
                     // Once the page scrolls, the status bar gets the tabs' backdrop; at rest the picture keeps the
                     // top to itself (design critique 2026-11-28: text ran under the clock here only).
                     .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < 0 } action: { underClock = $0 }
-                    // A tab hides its bar, so Food data is the row at the end of the Day view. As a second icon row
-                    // here it made three header rows before the plate (design critique 2026-11-28).
+                    // A tab hides its bar, so Food data is the slider button above, among the header's own buttons: a
+                    // second icon row here made three header rows before the plate (design critique 2026-11-28).
                 } else {
                     ForgeDetailHeader(overline: FoodDayPicker.title(model.day), title: String(localized: "Nutrition"),
                                       scrolledPast: $scrolledPast)
@@ -103,8 +98,8 @@ struct ForgeFoodView: View {
                 case .history: historySection
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.space4)
+            .padding(.bottom, NoopMetrics.space6 + NoopMetrics.space2)
             .animation(.smooth, value: model.summary?.entries.map(\.id))
             .animation(.smooth, value: model.habit)
             // Short enough to fade out before the compact plate, which must stay readable on the light canvas.
@@ -198,13 +193,13 @@ struct ForgeFoodView: View {
         }
         if !model.savedMeals.isEmpty || !model.favouriteFoods.isEmpty {
             FoodSectionHeader(title: String(localized: "Favourites"))
-                .padding(.top, 16)
+                .padding(.top, NoopMetrics.space2)
             FoodFavouritesBar(meals: model.savedMeals, foods: model.favouriteFoods,
                               logMeal: logSavedMeal, pickFood: pickFavourite,
                               editMeal: { mealEditor = .edit($0) }, removeMeal: removeSavedMeal)
         }
         FoodSectionHeader(title: String(localized: "Meals"))
-            .padding(.top, 16)
+            .padding(.top, NoopMetrics.space2)
         if let habit = model.habit {
             FoodHabitCard(habit: habit, picture: FoodGroupMotif.forMeal(habit.entries).map { .motif($0) },
                           add: logHabit, dismiss: model.dismissHabit)
@@ -212,8 +207,18 @@ struct ForgeFoodView: View {
         }
         if let summary = model.summary {
             if summary.entries.isEmpty {
-                Text("Search for a food, scan a barcode or just enter the calories.")
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+                // An empty day is the page's one moment without a photograph (the hero has faded out above and no meal
+                // has a picture yet), so it carries the harvest scene; beside the habit card's still life it stays a
+                // plain line. The add button under the page is the action, so the state names none of its own.
+                if model.habit == nil {
+                    ForgeEmptyState(section: .nutrition, title: String(localized: "What you log shows up here."),
+                                    message: String(localized: "Search for a food, scan a barcode or just enter the calories."))
+                } else {
+                    Text("Search for a food, scan a barcode or just enter the calories.")
+                        .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, NoopMetrics.space1)
+                }
             }
             ForEach(summary.meals) { meal in
                 FoodMealCard(meal: meal, picture: mealPictures ? model.picture(for: meal) : nil, onEdit: { editing = $0 }, onCopy: { copying = FoodEntryBatch(entries: $0) },
@@ -229,19 +234,10 @@ struct ForgeFoodView: View {
         }
         if model.catalogFailed {
             Text("The food list could not be prepared. Your own foods and quick entries still work.")
-                .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+                .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).padding(.horizontal, NoopMetrics.space1)
         }
-        if onProfile != nil {
-            // The bar's Food data, which a tab does not show.
-            ForgeGroup {
-                Button(action: openSettings) {
-                    ForgeRow(systemImage: "gearshape", tint: ForgeColor.secondary,
-                             title: String(localized: "Food data"), plainMark: true)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.top, 16)
-        }
+        // Food data is the header's slider button on the tab and the bar's gear when pushed; the row that stood here
+        // for the tab repeated the header's button once that arrived (photo round 2026-12-08).
     }
 
     /// What the days add up to.
@@ -262,7 +258,7 @@ struct ForgeFoodView: View {
         // allows, and its empty meals say how to start.
         if !(model.summary?.entries.isEmpty ?? true) {
             FoodSectionHeader(title: String(localized: "Nutrients"), action: openNutrients)
-                .padding(.top, 16)
+                .padding(.top, NoopMetrics.space2)
             FoodNutrientCard(day: model.dayNutrients, pinned: model.pinned, open: openNutrients)
                 .id(model.pinRevision)
         }
@@ -281,12 +277,19 @@ struct ForgeFoodView: View {
     private var hero: some View {
         let plate = FoodPlate(eaten: model.eatenKcal, goal: model.calories?.kcal,
                               totals: model.summary?.totals ?? NutrientAmounts(), macroGoals: model.macroGoals, scale: 0.64)
-        return VStack(spacing: 16) {
+        return VStack(spacing: NoopMetrics.space4) {
             // The day row above already pages the days; arrows here too made two pagers on one screen
-            // (design critique 2026-11-28). A swipe over the plate still turns the day.
-            HStack(spacing: 24) {
-                plate
-                FoodPlateLegend(macros: plate.macros)
+            // (design critique 2026-11-28). A swipe over the plate still turns the day. At accessibility sizes the
+            // legend moves under the plate, so its grams never squeeze the rings.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NoopMetrics.space6) {
+                    plate
+                    FoodPlateLegend(macros: plate.macros)
+                }
+                VStack(spacing: NoopMetrics.space4) {
+                    plate
+                    FoodPlateLegend(macros: plate.macros)
+                }
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -294,19 +297,23 @@ struct ForgeFoodView: View {
             FoodDayFigures(eaten: model.eatenKcal, calories: model.calories, burned: model.burned, isToday: model.isToday)
             if model.plan != nil, model.phase(for: model.day) != .main {
                 Label(FoodText.phase(model.phase(for: model.day)), systemImage: model.phase(for: model.day) == .dietBreak ? "pause.circle.fill" : "flag.checkered")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(ForgeColor.chargeInk)
+                    .font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.chargeInk)
+                    .multilineTextAlignment(.center)
             }
             if let plan = model.plan, plan.effectiveDayShift > 0,
                (1...6).contains(DietTargets.weekTrainingCount(model.day, plan: plan, training: model.training)) {
                 Label(model.isTrainingDay(model.day) ? String(localized: "Training day: more carbohydrate") : String(localized: "Rest day"),
                       systemImage: model.isTrainingDay(model.day) ? "dumbbell.fill" : "bed.double.fill")
-                    .font(.subheadline.weight(.semibold))
+                    .font(ForgeFont.body.weight(.semibold))
                     .foregroundStyle(model.isTrainingDay(model.day) ? ForgeColor.effortInk : ForgeColor.secondary)
+                    .multilineTextAlignment(.center)
             }
             if let bonus = model.calories?.activeBonusKcal, bonus >= DietActiveDay.shownFromKcal {
                 Label("+\(FoodText.kcal(bonus)) kcal for your active day", systemImage: "flame.fill")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(ForgeColor.effortInk)
+                    .font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.effortInk)
+                    .monospacedDigit()
                     .contentTransition(.numericText())
+                    .multilineTextAlignment(.center)
             }
             let sentence = [FoodText.sentence(model.sentence()), model.offPlanSentence() ?? ""]
                 .filter { !$0.isEmpty }.joined(separator: " ")
@@ -314,12 +321,13 @@ struct ForgeFoodView: View {
                 Text(sentence)
                     .font(ForgeFont.body).foregroundStyle(ForgeColor.text)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, NoopMetrics.space4)
                     .transition(.opacity)
             }
         }
-        .padding(.top, 8)
+        .padding(.top, NoopMetrics.space2)
     }
 
     /// Adding, fixed over the end of the Day view, so nothing has to be scrolled to first (owner, 2026-12-03).

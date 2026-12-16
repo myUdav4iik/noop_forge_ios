@@ -26,7 +26,7 @@ struct ForgeFitnessProgressCards: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             // Release C (Q74, Q30): your fitness against your own eight weeks ago, with the self tests.
             ForgeFitnessProfileCard(history: hub.resolvedHistory)
             // Release C (Q50 to Q52): what works for you, compact until opened.
@@ -88,7 +88,8 @@ struct ForgeFitnessProgressCards: View {
     private var keyValues: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForgeSectionTitle(title: "Key metrics")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: NoopMetrics.space3),
+                                GridItem(.flexible(), spacing: NoopMetrics.space3)], spacing: NoopMetrics.space3) {
                 NavigationLink(value: ForgeRoute.workouts) {
                     ForgeMetricTile(label: String(localized: "Last 30 days"), value: recentLoaded ? "\(recent.count)" : nil,
                                     unit: String(localized: "workouts"),

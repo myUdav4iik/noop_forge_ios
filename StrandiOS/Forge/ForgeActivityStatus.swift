@@ -20,7 +20,7 @@ struct ActivityStatusQuickSheet: View {
     }
 }
 
-/// The wearer's status under Today's title (owner 2026-11-28), always there so it can be found: a quiet "Active", or
+/// The wearer's status below Today's rings (owner 2026-11-28), always there so it can be found: a quiet "Active", or
 /// the status in the effort colour with how long it holds ("Sick · Until Mon 1 Dec"). A tap opens the status sheet,
 /// where it is set or ended. Replaces the line that stood at the head of Today only while a status held.
 ///
@@ -33,22 +33,23 @@ struct ForgeStatusChip: View {
 
     var body: some View {
         let active = status.state == .active
+        let label = active ? status.state.displayName : status.state.displayName + " · " + Self.holdsUntil(status)
         Button { editing = true } label: {
             HStack(spacing: 4) {
                 Image(systemName: status.state.symbolName).font(.system(size: 11, weight: .semibold))
-                Text(active ? status.state.displayName : status.state.displayName + " · " + Self.holdsUntil(status))
-                    .lineLimit(1)
+                Text(label).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
-            .font(.system(.caption, design: .rounded, weight: .semibold))
-            .foregroundStyle(active ? ForgeColor.text.opacity(0.75) : ForgeColor.onAccent)
-            .padding(.horizontal, 8)
-            .frame(minHeight: 22)
-            .background(Capsule().fill(active ? ForgeColor.fill : ForgeColor.effort))
-            .frame(minHeight: 32)
+            .font(.system(.caption, weight: .semibold))
+            .foregroundStyle(active ? ForgeColor.secondary : ForgeColor.effortInk)
+            .padding(.horizontal, NoopMetrics.space2)
+            .padding(.vertical, NoopMetrics.space1)
+            .background(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous)
+                .fill(active ? ForgeColor.fill : ForgeColor.effort.opacity(ForgeOpacity.wash)))
+            .frame(minHeight: NoopMetrics.controlHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(status.state.displayName))
+        .accessibilityLabel(Text(label))
         .accessibilityHint(Text("Change your status"))
         .sheet(isPresented: $editing) {
             ActivityStatusQuickSheet()
@@ -70,7 +71,7 @@ struct ForgeStatusChip: View {
 
 #if os(iOS)
 /// The bell in Today's header (owner 2026-11-28): the notifications page (`UpdatesInboxView`) had no way in from the new
-/// design at all. It glows while something is unread.
+/// design at all. A dot marks unread updates.
 struct ForgeBellButton: View {
     @EnvironmentObject private var updates: UpdateStore
     @EnvironmentObject private var router: NavRouter
@@ -79,7 +80,7 @@ struct ForgeBellButton: View {
     var body: some View {
         let unread = updates.unreadCount
         Button { HelpTour.mark(.bell, coachAvailable: CoachFeaturePrefs.isEnabled); open = true } label: {
-            ForgeHeaderIcon(symbol: unread > 0 ? "bell.fill" : "bell", glowing: unread > 0)
+            ForgeHeaderIcon(symbol: unread > 0 ? "bell.fill" : "bell", unread: unread > 0)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Updates"))

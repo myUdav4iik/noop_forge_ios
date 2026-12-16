@@ -1,9 +1,7 @@
 import SwiftUI
 import StrandDesign
 
-/// A Charge, Effort or Rest score ring in the style the wearer chose (Settings, Style, Rings): the living
-/// `OrganicScoreRing`, a still classic `GlowRing`, or a flat coloured `FlatScoreRing`, the last two drawn from
-/// the same visual model. Every score ring goes through here, so the one setting holds everywhere.
+/// All score views and settings previews use the same style resolver and normalized reading.
 struct ScoreRing: View {
     let model: OrganicScoreVisualModel
     let tint: Color
@@ -23,6 +21,10 @@ struct ScoreRing: View {
 
     var body: some View {
         switch style ?? ScoreRingStyle.resolve(styleRaw) {
+        case .ascii:
+            SegmentedScoreDial(fraction: model.normalizedValue ?? 0, label: score.map(format) ?? "–",
+                               tint: tint, diameter: diameter, preview: style != nil)
+                .contentShape(Circle().inset(by: max(0, (diameter - (hitDiameter ?? diameter)) / 2)))
         case .organic:
             OrganicScoreRing(model: model, tint: tint, score: score, decimals: decimals, frame: frame,
                              diameter: diameter, hitDiameter: hitDiameter, memoKey: memoKey)
@@ -75,5 +77,44 @@ struct ScoreRing: View {
 
     private func format(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(decimals)).locale(AppLanguage.activeLocale))
+    }
+}
+
+/// The reading stays exact while a dashed arc sweeps around it. A partial tick can represent a
+/// fraction of a division, including Effort on the 21-point scale. No timer or sensor is involved.
+/// The segmented dial of the ASCII look (STYLE.md, "Dials"), shared so a page's small score rings match Today's.
+struct SegmentedScoreDial: View {
+    let fraction: Double
+    let label: String
+    let tint: Color
+    let diameter: CGFloat
+    let preview: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
+    @State private var appeared = false
+
+    var body: some View {
+        let still = preview || motion.poseStill(reduceMotion)
+        let side = diameter * 0.72
+        let pitch = CGFloat.pi * side / 60
+        let marks = StrokeStyle(lineWidth: diameter * 0.064, dash: [pitch * 0.65, pitch * 0.35])
+        let progress = still || appeared ? min(1, max(0, fraction)) : 0
+        ZStack {
+            Circle().stroke(StrandPalette.textSecondary.opacity(0.24), style: marks)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(tint, style: marks)
+                .rotationEffect(.degrees(-90))
+                .animation(still ? nil : .easeOut(duration: 0.68), value: progress)
+            Text(verbatim: label)
+                .font(StrandFont.dial(diameter * 0.27))
+                .foregroundStyle(StrandPalette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.68)
+                .frame(width: diameter * 0.57)
+        }
+        .frame(width: side, height: side)
+        .frame(width: diameter, height: diameter)
+        .onAppear { appeared = true }
     }
 }

@@ -32,17 +32,21 @@ struct ForgeStageLanes: View {
         let origin = smoothed.first?.start ?? 0
         let span = max(1, (smoothed.map(\.end).max() ?? 1) - origin)
         let s = night.stages
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             ForgeSectionTitle(title: "Stages in lanes")
-            // One card, no panels inside it: the pulse on its timeline, then the four lanes ruled at its marks.
-            VStack(alignment: .leading, spacing: 16) {
+            // One card, no panels inside it: the pulse on its timeline, a hairline, then the four lanes ruled at its
+            // marks.
+            VStack(alignment: .leading, spacing: NoopMetrics.space4) {
                 pulse(smoothed: smoothed, origin: origin, span: span)
-                ForEach([SleepStage.awake, .rem, .light, .deep], id: \.self) { stage in
-                    lane(stage, minutes: minutes(stage, s), percent: s.sharePercent(stage),
-                         intervals: smoothed, origin: origin, span: span)
+                Rectangle().fill(ForgeColor.separator).frame(height: NoopMetrics.hairlineWidth)
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    ForEach([SleepStage.awake, .rem, .light, .deep], id: \.self) { stage in
+                        lane(stage, minutes: minutes(stage, s), percent: s.sharePercent(stage),
+                             intervals: smoothed, origin: origin, span: span)
+                    }
                 }
             }
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         }
         .task(id: night.session.startTs) {
             nightHR = await repo.hrBuckets(from: night.session.startTs, to: night.session.endTs, bucketSeconds: 180)
@@ -61,13 +65,16 @@ struct ForgeStageLanes: View {
     @ViewBuilder
     private func pulse(smoothed: [SleepInterval], origin: TimeInterval, span: TimeInterval) -> some View {
         let low = nightHR.filter { $0.bpm > 0 }.min { $0.bpm < $1.bpm || ($0.bpm == $1.bpm && $0.ts > $1.ts) }
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Heart rate").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                Spacer(minLength: 8)
-                if let low {
-                    Text("Lowest \(Int(low.bpm.rounded())) bpm at \(Self.clock.string(from: Date(timeIntervalSince1970: TimeInterval(low.ts))))")
-                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                    pulseTitle
+                    Spacer(minLength: NoopMetrics.space2)
+                    lowestText(low)
+                }
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                    pulseTitle
+                    lowestText(low)
                 }
             }
             NightPulseChart(buckets: nightHR.filter { $0.bpm > 0 }, low: low,
@@ -76,38 +83,55 @@ struct ForgeStageLanes: View {
         }
     }
 
+    private var pulseTitle: some View {
+        Text("Heart rate").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+    }
+
+    @ViewBuilder private func lowestText(_ low: HRBucket?) -> some View {
+        if let low {
+            Text("Lowest \(Int(low.bpm.rounded())) bpm at \(Self.clock.string(from: Date(timeIntervalSince1970: TimeInterval(low.ts))))")
+                .font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func lane(_ stage: SleepStage, minutes: Double, percent: Int, intervals: [SleepInterval],
                       origin: TimeInterval, span: TimeInterval) -> some View {
         let color = StrandPalette.sleepStageColor(stage)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                // The stage's colour key beside its name, so the lane reads by word as well as by colour.
+                Circle().fill(color)
+                    .frame(width: NoopMetrics.space2, height: NoopMetrics.space2)
+                    .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
                 Text(stage.label).font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(ForgeColor.text)
-                Text(verbatim: (Double(percent) / 100).formatted(.percent.locale(AppLanguage.activeLocale))).font(.system(.subheadline, weight: .semibold)).foregroundStyle(color)
-                Spacer(minLength: 8)
+                Text(verbatim: (Double(percent) / 100).formatted(.percent.locale(AppLanguage.activeLocale)))
+                    .font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+                Spacer(minLength: NoopMetrics.space2)
                 Text(ForgeNightNeed.durationWords(Int(minutes.rounded())))
-                    .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                    .font(ForgeFont.metadata).foregroundStyle(ForgeColor.text)
             }
             GeometryReader { geo in
                 ZStack(alignment: .topLeading) {
                     LaneTrack()
-                    // The pulse chart's time marks, carried down through every lane.
+                    // The pulse chart's time marks, carried down through every lane as hairlines.
                     ForEach(1..<3) { i in
-                        Rectangle().fill(ForgeColor.text.opacity(0.12))
-                            .frame(width: 1, height: geo.size.height)
+                        Rectangle().fill(ForgeColor.separator)
+                            .frame(width: NoopMetrics.hairlineWidth, height: geo.size.height)
                             .offset(x: geo.size.width * CGFloat(i) / 3)
                     }
                     ForEach(intervals.filter { $0.stage == stage }) { iv in
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        RoundedRectangle(cornerRadius: NoopMetrics.spaceHalf, style: .continuous)
                             .fill(color)
                             .frame(width: max(2, CGFloat((iv.end - iv.start) / span) * geo.size.width),
                                    height: geo.size.height)
                             .offset(x: CGFloat((iv.start - origin) / span) * geo.size.width)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: NoopMetrics.space1, style: .continuous))
             }
-            .frame(height: 22)
+            .frame(height: 20)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [stage.label,
@@ -137,11 +161,12 @@ struct ForgeStageLanes: View {
                     AreaMark(x: .value("Time", Date(timeIntervalSince1970: TimeInterval(b.ts))),
                              yStart: .value("Floor", lo - 4), yEnd: .value("bpm", b.bpm))
                         .interpolationMethod(.monotone)
+                        // The fill is the line's own colour scale (the beat's level), kept faint so the line leads.
                         .foregroundStyle(LinearGradient(gradient: StrandPalette.pulseGradient(lo: lo, hi: hi, level: level),
-                                                        startPoint: .bottom, endPoint: .top).opacity(0.18))
+                                                        startPoint: .bottom, endPoint: .top).opacity(ForgeOpacity.wash))
                     LineMark(x: .value("Time", Date(timeIntervalSince1970: TimeInterval(b.ts))), y: .value("bpm", b.bpm))
                         .interpolationMethod(.monotone)
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
                         .foregroundStyle(LinearGradient(gradient: StrandPalette.pulseGradient(lo: lo, hi: hi, level: level),
                                                         startPoint: .bottom, endPoint: .top))
                 }
@@ -156,12 +181,12 @@ struct ForgeStageLanes: View {
             // The night's timeline under the curve: the same four marks the lanes below are ruled at.
             .chartXAxis {
                 AxisMarks(values: ForgeStageLanes.ticks(start: start, end: end)) { value in
-                    AxisGridLine().foregroundStyle(ForgeColor.separator)
-                    AxisTick(length: 4).foregroundStyle(ForgeColor.tertiary)
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: NoopMetrics.hairlineWidth)).foregroundStyle(ForgeColor.separator)
+                    AxisTick(length: NoopMetrics.space1).foregroundStyle(ForgeColor.tertiary)
                     AxisValueLabel(anchor: Self.anchor(value.index, of: 4)) {
                         if let date = value.as(Date.self) {
                             Text(verbatim: ForgeStageLanes.clock.string(from: date))
-                                .font(.system(.caption2, weight: .medium)).monospacedDigit()
+                                .font(ForgeFont.dialLabel)
                                 .foregroundStyle(ForgeColor.secondary)
                         }
                     }
@@ -238,49 +263,65 @@ struct ForgeSleepWeekStrip: View {
         let rows = nights
         let needH = needMin / 60
         let top = max(needH, rows.compactMap(\.hours).max() ?? needH) * 1.1
-        VStack(alignment: .leading, spacing: 10) {
-        HStack(alignment: .bottom, spacing: 8) {
-            ForEach(rows, id: \.day) { row in
-                let shown = row.day == wakeDay
-                VStack(spacing: 6) {
-                    Text(verbatim: row.hours.map { Self.clockHours($0) } ?? "–")
-                        .font(.system(.footnote, design: .rounded, weight: shown ? .bold : .medium)).monospacedDigit()
-                        .foregroundStyle(shown ? ForgeColor.text : ForgeColor.tertiary)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    GeometryReader { geo in
-                        let h = geo.size.height
-                        ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ForgeColor.text.opacity(0.05))
-                            if let hours = row.hours {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(ForgeColor.rest.opacity(shown ? 1 : 0.45))
-                                    .frame(height: max(4, h * hours / top))
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+            HStack(alignment: .bottom, spacing: NoopMetrics.space2) {
+                ForEach(rows, id: \.day) { row in
+                    let shown = row.day == wakeDay
+                    VStack(spacing: NoopMetrics.space2) {
+                        Text(verbatim: row.hours.map { Self.clockHours($0) } ?? "–")
+                            .font(ForgeFont.dialLabel)
+                            .fontWeight(shown ? .semibold : .medium)
+                            .foregroundStyle(shown ? ForgeColor.text : ForgeColor.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        GeometryReader { geo in
+                            let h = geo.size.height
+                            ZStack(alignment: .bottom) {
+                                RoundedRectangle(cornerRadius: NoopMetrics.space1, style: .continuous)
+                                    .fill(ForgeColor.rest.opacity(ForgeOpacity.veil))
+                                if let hours = row.hours {
+                                    RoundedRectangle(cornerRadius: NoopMetrics.space1, style: .continuous)
+                                        .fill(ForgeColor.rest.opacity(shown ? 1 : 0.45))
+                                        .frame(height: max(NoopMetrics.space1, h * hours / top))
+                                }
+                            }
+                            // The need, as the History chart draws it: a fine dotted rule in the night's ink.
+                            .overlay(alignment: .bottom) {
+                                ForgeNeedRule()
+                                    .stroke(ForgeColor.restInk,
+                                            style: StrokeStyle(lineWidth: NoopMetrics.hairlineWidth, dash: [2, 3]))
+                                    .frame(height: NoopMetrics.hairlineWidth)
+                                    .offset(y: -h * needH / top)
                             }
                         }
-                        .overlay(alignment: .bottom) {
-                            Rectangle().fill(ForgeColor.text.opacity(0.55))
-                                .frame(height: 1.5)
-                                .offset(y: -h * needH / top)
-                        }
+                        .frame(height: 72)
+                        Text(row.date.formatted(.dateTime.weekday(.narrow).locale(AppLanguage.activeLocale)))
+                            .font(ForgeFont.dialLabel)
+                            .fontWeight(shown ? .semibold : .medium)
+                            .foregroundStyle(shown ? ForgeColor.text : ForgeColor.secondary)
                     }
-                    .frame(height: 72)
-                    Text(row.date.formatted(.dateTime.weekday(.narrow).locale(AppLanguage.activeLocale)))
-                        .font(.system(.caption, weight: shown ? .bold : .medium))
-                        .foregroundStyle(shown ? ForgeColor.text : ForgeColor.secondary)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
             }
-        }
             // What the line across the bars is, once, in words.
             Text("The line is what you need: \(Self.clockHours(needH))")
-                .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                .font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 14)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: rows.map { row in
             [row.date.formatted(.dateTime.weekday(.wide).locale(AppLanguage.activeLocale)),
              row.hours.map { ForgeNightNeed.durationWords(Int(($0 * 60).rounded())) } ?? "–"].joined(separator: " ")
         }.joined(separator: ", ")))
+    }
+}
+
+/// A level rule across its frame, stroked by the caller (the need line on the week strip).
+private struct ForgeNeedRule: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }
 #endif

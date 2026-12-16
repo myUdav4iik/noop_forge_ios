@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// One food to pick (redesign 2026-11-21): the group's picture, name and what it brings per 100 g, a star that shows
@@ -21,14 +22,14 @@ struct FoodItemRow: View {
             Button(action: pick) {
                 HStack(spacing: 12) {
                     FoodThumbnail(motif: motif)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                         Text(item.name).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text).lineLimit(2)
                         HStack(spacing: 4) {
                             if fitsPlan {
                                 Image(systemName: "leaf.fill").foregroundStyle(ForgeColor.nutrientLeaf)
                                     .accessibilityLabel(Text("Suits your plan"))
                             }
-                            Text(detail).foregroundStyle(ForgeColor.secondary).lineLimit(1)
+                            Text(detail).foregroundStyle(ForgeColor.secondary).lineLimit(1).monospacedDigit()
                         }
                         .font(ForgeFont.caption)
                     }
@@ -54,10 +55,10 @@ struct FoodItemRow: View {
                         Image(systemName: "plus").fontWeight(.bold)
                     }
                     .font(ForgeFont.caption.weight(.semibold))
-                    .foregroundStyle(ForgeColor.food)
-                    .padding(.horizontal, 12)
+                    .foregroundStyle(ForgeColor.nutritionInk)
+                    .padding(.horizontal, NoopMetrics.space3)
                     .frame(minHeight: 32)
-                    .background(ForgeColor.fill, in: .capsule)
+                    .background(ForgeColor.raised, in: .capsule)
                     .frame(minHeight: 44)
                     .contentShape(.rect)
                 }
@@ -67,7 +68,7 @@ struct FoodItemRow: View {
                 Button("Choose the amount", systemImage: "plus.circle.fill", action: pick)
                     .labelStyle(.iconOnly)
                     .font(.title2)
-                    .foregroundStyle(ForgeColor.food)
+                    .foregroundStyle(ForgeColor.nutritionInk)
                     .frame(width: 44, height: 44)
                     .buttonStyle(.plain)
             }

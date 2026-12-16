@@ -30,14 +30,14 @@ struct ForgeGoalRingRow: View {
                     Text(verbatim: title)
                         .font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(ForgeColor.text)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     ForgeStateChip(text: style.wordText, symbol: style.symbol, tint: style.foreground)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if !value.isEmpty {
-                        Text(verbatim: value)
-                            .font(ForgeFont.rounded(17, .semibold).monospacedDigit())
+                        ForgeFont.figureText(value, size: 17)
                             .foregroundStyle(ForgeColor.text)
                             .lineLimit(1)
                             .layoutPriority(1)
@@ -67,7 +67,7 @@ struct ForgeDailyGoalsHead: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Today").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
                 Text(String(localized: "\(done) of \(total) done"))
-                    .font(ForgeFont.caption.monospacedDigit()).foregroundStyle(ForgeColor.secondary)
+                    .font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)

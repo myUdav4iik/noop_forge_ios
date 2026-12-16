@@ -17,13 +17,33 @@ private struct RingGauge: View {
     /// The figure printed inside the ring when it differs from `value`, e.g. Effort on the 0 to 21 axis;
     /// the fill always stays `value / maxValue`.
     var shown: String? = nil
+    /// The dial's diameter in the redesign; the classic ring keeps its fixed 52 pt.
+    var side: CGFloat = 52
 
     private var fraction: Double {
         guard let value else { return 0 }
         return max(0, min(1, Double(value) / maxValue))
     }
 
+    /// The figure the ring prints, nil when there is no score.
+    private var figure: String? { value == nil ? nil : (shown ?? value.map(String.init)) }
+
     var body: some View {
+        Group {
+            // The redesign draws the segmented dial; the classic ring stays as it shipped.
+            if WidgetForge.isOn {
+                WidgetForgeDial(text: figure, fraction: value == nil ? nil : fraction, tint: tint, label: label, side: side)
+            } else {
+                classic
+            }
+        }
+        // One element per score, so VoiceOver reads the name and the figure once.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(figure.map { Text(verbatim: $0) } ?? Text("No data"))
+    }
+
+    private var classic: some View {
         VStack(spacing: 4) {
             ZStack {
                 Circle()
@@ -63,19 +83,22 @@ struct NOOPRingsWidgetView: View {
         switch family {
         case .systemMedium:
             HStack(spacing: 0) {
-                RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName)
+                RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName,
+                          side: 64)
                     .frame(maxWidth: .infinity)
-                RingGauge(value: snap.effort, maxValue: 100, tint: StrandPalette.effortColor, label: DomainTheme.effort.productName,
-                          shown: snap.effort == nil ? nil : snap.effortDisplay)
+                RingGauge(value: snap.effort, maxValue: 100, tint: WidgetForge.effortTint, label: DomainTheme.effort.productName,
+                          shown: snap.effort == nil ? nil : snap.effortDisplay, side: 64)
                     .frame(maxWidth: .infinity)
-                RingGauge(value: snap.rest, maxValue: 100, tint: StrandPalette.restColor, label: DomainTheme.rest.productName)
+                RingGauge(value: snap.rest, maxValue: 100, tint: WidgetForge.restTint, label: DomainTheme.rest.productName,
+                          side: 64)
                     .frame(maxWidth: .infinity)
             }
             .padding(12)
         default:
             // .systemSmall: Charge alone — the one score that matters most at a glance (matches the
-            // lock-screen accessory's headline choice in NOOPWidget).
-            RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName)
+            // lock-screen accessory's headline choice in NOOPWidget). The redesign gives the lone dial the room.
+            RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName,
+                      side: 84)
                 .padding(12)
         }
     }

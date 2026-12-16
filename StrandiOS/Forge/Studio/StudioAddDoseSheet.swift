@@ -93,7 +93,7 @@ struct StudioAddDoseSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if !studio.loaded {
-                    ProgressView().frame(maxWidth: .infinity)
+                    ForgeWorkingGlyphs(tint: ForgeColor.trainingAccent).frame(maxWidth: .infinity)
                 } else if let added {
                     Text(sentence).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
                         .fixedSize(horizontal: false, vertical: true)

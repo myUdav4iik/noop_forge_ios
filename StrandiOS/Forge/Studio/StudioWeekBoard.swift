@@ -44,7 +44,7 @@ struct StudioWeekBoard: View {
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(StudioDateText.weekday(day))
-                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .font(.system(.headline, weight: .bold))
                     .foregroundStyle(day == today ? ForgeColor.trainingAccent
                                      : sessions.isEmpty ? ForgeColor.tertiary : ForgeColor.text)
                 if day == today {

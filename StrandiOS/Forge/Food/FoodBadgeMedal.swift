@@ -1,8 +1,9 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
-/// One badge as a round medal: coloured when earned, a quiet outline while still to come.
+/// One badge as a round medal: coloured when earned, a quiet outline while still to come. A flat fill, no gradient.
 struct FoodBadgeMedal: View {
     let badge: FoodBadges.Badge
     let earned: Bool
@@ -13,7 +14,7 @@ struct FoodBadgeMedal: View {
             .font(.system(size: size * 0.45, weight: .semibold))
             .foregroundStyle(earned ? ForgeColor.onAccent : ForgeColor.tertiary)
             .frame(width: size, height: size)
-            .background(Circle().fill(earned ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(ForgeColor.fill)))
+            .background(Circle().fill(earned ? tint : ForgeColor.fill))
             .overlay(Circle().strokeBorder(ForgeColor.card, lineWidth: earned ? 2 : 0))
             .accessibilityHidden(true)
     }

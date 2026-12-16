@@ -85,7 +85,8 @@ struct NOOPFoodWidgetView: View {
     private var rectangular: some View {
         VStack(alignment: .leading, spacing: 2) {
             Label("Nutrition", systemImage: "fork.knife").font(.caption2.weight(.semibold))
-            Text(verbatim: headline).font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit()
+            WidgetForge.figure(headline, size: 20, weight: .semibold,
+                               classic: .system(size: 20, weight: .bold, design: .rounded)).monospacedDigit()
             Text(caption).font(.system(size: 9)).foregroundStyle(StrandPalette.textSecondary)
         }
     }
@@ -95,7 +96,8 @@ struct NOOPFoodWidgetView: View {
             Label("Nutrition", systemImage: "fork.knife")
                 .font(.caption.weight(.semibold)).foregroundStyle(FoodWidgetInk.food)
             Spacer(minLength: 0)
-            Text(verbatim: headline).font(.system(size: 32, weight: .bold, design: .rounded)).monospacedDigit()
+            WidgetForge.figure(headline, size: 32, classic: .system(size: 32, weight: .bold, design: .rounded))
+                .monospacedDigit()
                 .minimumScaleFactor(0.6)
             Text(caption).font(.caption).foregroundStyle(StrandPalette.textSecondary)
             if let food { bars(food) }
@@ -109,7 +111,8 @@ struct NOOPFoodWidgetView: View {
                 Label("Nutrition", systemImage: "fork.knife")
                     .font(.caption.weight(.semibold)).foregroundStyle(FoodWidgetInk.food)
                 Spacer(minLength: 0)
-                Text(verbatim: headline).font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
+                WidgetForge.figure(headline, size: 34, classic: .system(size: 34, weight: .bold, design: .rounded))
+                    .monospacedDigit()
                 Text(caption).font(.caption).foregroundStyle(StrandPalette.textSecondary)
             }
             if let food {
@@ -138,7 +141,8 @@ struct NOOPFoodWidgetView: View {
             HStack {
                 Text(name).font(.caption2).foregroundStyle(StrandPalette.textSecondary)
                 Spacer(minLength: 4)
-                Text(verbatim: Self.grams(value, of: goal)).font(.caption2.weight(.semibold)).monospacedDigit()
+                WidgetForge.figure(Self.grams(value, of: goal), size: 11, weight: .semibold,
+                                   classic: .caption2.weight(.semibold)).monospacedDigit()
             }
             bar(value, goal, tint).frame(height: 6)
         }

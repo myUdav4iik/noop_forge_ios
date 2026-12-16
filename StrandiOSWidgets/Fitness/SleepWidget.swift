@@ -20,7 +20,7 @@ struct SleepWidgetView: View {
     let entry: FitnessEntry
 
     private var fullColor: Bool { renderingMode == .fullColor }
-    private let tint = StrandPalette.restColor
+    private var tint: Color { WidgetForge.restTint }
 
     var body: some View {
         Group {

@@ -65,15 +65,16 @@ struct ForgeCoachWhySheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space6) {
                     section("Why now", text: trigger)
                     if !readList.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                             Text("What the coach read").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                            FlowRows(spacing: 6) {
+                                .accessibilityAddTraits(.isHeader)
+                            FlowRows(spacing: NoopMetrics.space2) {
                                 ForEach(readList, id: \.self) { item in
                                     Text(item)
-                                        .font(.system(.footnote, weight: .medium))
+                                        .font(ForgeFont.metadata)
                                         .foregroundStyle(ForgeColor.text)
                                         .padding(.horizontal, 10).padding(.vertical, 4)
                                         .background(Capsule().fill(ForgeColor.fill))
@@ -93,20 +94,18 @@ struct ForgeCoachWhySheet: View {
                                 }
                             }
                             .font(.system(.callout, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                         .tint(ForgeColor.accent)
-                        .forgeCard(radius: ForgeRadius.card, padding: 16)
+                        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
                     }
+                    // The way on, in the coach's own colour as the redesign's secondary action.
                     Button(action: onCoachSettings) {
                         Label("Coach settings, memory and usage", systemImage: "slider.horizontal.3")
-                            .font(.system(.callout, weight: .semibold))
-                            .foregroundStyle(ForgeColor.accent)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Capsule().fill(ForgeColor.fill))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeSection.coach.accent))
                 }
-                .padding(20)
+                .padding(NoopMetrics.screenHPadding)
             }
             .background(ForgeColor.canvas.ignoresSafeArea())
             .navigationTitle(Text("Why am I seeing this?"))
@@ -120,8 +119,9 @@ struct ForgeCoachWhySheet: View {
     }
 
     private func section(_ title: LocalizedStringKey, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             Text(title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                .accessibilityAddTraits(.isHeader)
             Text(text).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

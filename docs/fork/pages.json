@@ -1,20 +1,19 @@
 {
   "_about": [
-    "The page registry: every page either app can open from a cold start, with a stable id. Read by",
+    "The page registry: every page the iOS app can open from a cold start, with a stable id. Read by",
     "Tools/screens (capture, scan) and the NOOPiOSUITests target; Tools/test_screen_registry.py holds it to the",
-    "start-route tables in StrandiOS/App/RootTabView.swift, StrandiOS/App/StrandiOSApp.swift (DemoScreens) and",
-    "android/.../forge/ForgeDemoStart.kt, so a route without an entry, or an entry without a route, fails.",
+    "start-route tables in StrandiOS/App/RootTabView.swift and StrandiOS/App/StrandiOSApp.swift (DemoScreens), so a",
+    "route without an entry, or an entry without a route, fails.",
     "",
-    "A launch item is tab:<name> (iOS --demo-tab, Android extra demo_tab), route:<name> (--demo-route / demo_route)",
-    "or screen:<name> (iOS --demo-screen, a harness view). Per page: id (a route name, tab:<name> or screen:<name>),",
-    "title (English, for people), group (the docs/fork/android/screen-map.json group or null), tier (core: every",
-    "language on every push; extended: on request), scrolls (expected; the capture records what it saw), and per",
-    "platform: status opens|missing|n/a, launch, aliases (other items that open the same page), args (iOS flags",
-    "on top of defaults.ios.args), extras (Android extras), reason (why missing or n/a).",
+    "A launch item is tab:<name> (--demo-tab), route:<name> (--demo-route) or screen:<name> (--demo-screen, a harness",
+    "view). Per page: id (a route name, tab:<name> or screen:<name>), title (English, for people), group (a label for",
+    "the area of the app, or null), tier (core: every language on every push; extended: on request), scrolls",
+    "(expected; the capture records what it saw), and under ios: status opens|missing|n/a, launch, aliases (other",
+    "items that open the same page), args (flags on top of defaults.ios.args), reason (why missing or n/a).",
     "families: items a table accepts by prefix over an enum or catalog; any member may be used as a launch.",
     "not_pages: items that resolve in a table but open no page in the current design. status opens is static",
     "(the tables resolve the item), not proof that a run showed the page: the capture manifest records that.",
-    "Python: cd Tools && python3 -m screens.registry --check | --suggest | --list --platform android --tier core"
+    "Python: cd Tools && python3 -m screens.registry --check | --suggest | --list --tier core"
   ],
   "version": 1,
   "defaults": {
@@ -22,10 +21,6 @@
       "args": [
         "--demo-data"
       ]
-    },
-    "android": {
-      "package": "io.github.dx23876.noop.demo.debug",
-      "activity": "com.noop.ui.MainActivity"
     }
   },
   "families": [
@@ -37,16 +32,14 @@
   "not_pages": {
     "ios": {
       "tab:more": "the new design has no More tab (tag 4); the More index is route:allfeatures"
-    },
-    "android": {}
+    }
   },
   "unrouted": [
-    {"ios": "ForgeYouRoute.badges (GoalBadgesView)", "android": "-", "note": "badges page behind You; needs a push of ForgeYouRoute, not a table entry"},
-    {"ios": "ForgeSettingsRoute.appleWatch (ForgeWatchSettingsView)", "android": "n/a", "note": "listed only with a paired watch"},
-    {"ios": "TabRoute.sleepAdd, workoutDetail, periodGoal, metricSourced, effort", "android": "-", "note": "need a stored record or a readout; reached by taps"},
-    {"ios": "ForgeRoute.workout(startTs:sport:)", "android": "ForgeTrainingSessionDetailPage", "note": "needs a stored workout"},
-    {"ios": "-", "android": "ForgeSettingsSub: StepsCalibration, StrapConnection, FusedRecord, Charge, SelfHostedPush, HowNoopWorks, HowScores, ModelComparison, TestCentreModes, TestCentreCollector, TestCentreProtocol, TestCentreDiagnostics, TestCentreExport, TestCentreExperimental, ClassicTestCentre, HealthWellness, Advanced, WhatsNew, Acknowledgements, HrZones, ProjectRoadmap, ProjectProblems, ProjectWishes, RawDonation, AllSettings, WristAlerts, NapDetection, Rhythm", "note": "Android Settings screens one level down without a start route; each is one settingsSubs entry once iOS has a route of the same name"},
-    {"ios": "sheets: start workout, add workout, weigh-in, activity status, live session cover, What's New", "android": "same", "note": "opened by actions; the harness screens cover some on iOS"}
+    {"ios": "ForgeYouRoute.badges (GoalBadgesView)", "note": "badges page behind You; needs a push of ForgeYouRoute, not a table entry"},
+    {"ios": "ForgeSettingsRoute.appleWatch (ForgeWatchSettingsView)", "note": "listed only with a paired watch"},
+    {"ios": "TabRoute.sleepAdd, workoutDetail, periodGoal, metricSourced, effort", "note": "need a stored record or a readout; reached by taps"},
+    {"ios": "ForgeRoute.workout(startTs:sport:)", "note": "needs a stored workout"},
+    {"ios": "sheets: start workout, add workout, weigh-in, activity status, live session cover, What's New", "note": "opened by actions; the harness screens cover some on iOS"}
   ],
   "pages": [
     {
@@ -55,8 +48,7 @@
       "group": "today",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "tab:today", "aliases": ["screen:forgetoday"]},
-      "android": {"status": "opens", "launch": "tab:today"}
+      "ios": {"status": "opens", "launch": "tab:today", "aliases": ["screen:forgetoday"]}
     },
     {
       "id": "tab:health",
@@ -64,8 +56,7 @@
       "group": "health",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "tab:health", "aliases": ["tab:trends"]},
-      "android": {"status": "opens", "launch": "tab:health", "aliases": ["tab:trends"]}
+      "ios": {"status": "opens", "launch": "tab:health", "aliases": ["tab:trends"]}
     },
     {
       "id": "tab:training",
@@ -73,8 +64,7 @@
       "group": "training",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "tab:training"},
-      "android": {"status": "opens", "launch": "tab:training"}
+      "ios": {"status": "opens", "launch": "tab:training"}
     },
     {
       "id": "tab:sleep",
@@ -82,8 +72,7 @@
       "group": "sleep",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "tab:sleep", "aliases": ["screen:forgesleep"]},
-      "android": {"status": "opens", "launch": "tab:sleep"}
+      "ios": {"status": "opens", "launch": "tab:sleep", "aliases": ["screen:forgesleep"]}
     },
     {
       "id": "tab:nutrition",
@@ -91,8 +80,7 @@
       "group": "food",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "tab:nutrition"},
-      "android": {"status": "opens", "launch": "tab:nutrition"}
+      "ios": {"status": "opens", "launch": "tab:nutrition"}
     },
     {
       "id": "tab:coach",
@@ -100,8 +88,7 @@
       "group": "coach",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "tab:coach"},
-      "android": {"status": "opens", "launch": "tab:coach"}
+      "ios": {"status": "opens", "launch": "tab:coach"}
     },
     {
       "id": "you",
@@ -109,8 +96,7 @@
       "group": "you",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:you", "aliases": ["route:settings"]},
-      "android": {"status": "opens", "launch": "route:you"}
+      "ios": {"status": "opens", "launch": "route:you", "aliases": ["route:settings"]}
     },
     {
       "id": "settings-hub",
@@ -118,8 +104,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:settings-hub", "aliases": ["screen:forgesettings"]},
-      "android": {"status": "opens", "launch": "route:settings-hub", "aliases": ["route:settings"]}
+      "ios": {"status": "opens", "launch": "route:settings-hub", "aliases": ["screen:forgesettings"]}
     },
     {
       "id": "allfeatures",
@@ -127,8 +112,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:allfeatures"},
-      "android": {"status": "opens", "launch": "tab:more"}
+      "ios": {"status": "opens", "launch": "route:allfeatures"}
     },
     {
       "id": "settings-strap",
@@ -136,8 +120,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:settings-strap", "aliases": ["screen:forgestrap"]},
-      "android": {"status": "opens", "launch": "route:settings-strap"}
+      "ios": {"status": "opens", "launch": "route:settings-strap", "aliases": ["screen:forgestrap"]}
     },
     {
       "id": "settings-devices",
@@ -145,8 +128,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:settings-devices", "aliases": ["screen:forgesources"]},
-      "android": {"status": "opens", "launch": "route:settings-devices"}
+      "ios": {"status": "opens", "launch": "route:settings-devices", "aliases": ["screen:forgesources"]}
     },
     {
       "id": "settings-scores",
@@ -154,8 +136,7 @@
       "group": "scores",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:settings-scores"},
-      "android": {"status": "opens", "launch": "route:settings-scores"}
+      "ios": {"status": "opens", "launch": "route:settings-scores"}
     },
     {
       "id": "page-roadmap",
@@ -163,8 +144,7 @@
       "group": "project-pages",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-roadmap"},
-      "android": {"status": "opens", "launch": "route:page-roadmap"}
+      "ios": {"status": "opens", "launch": "route:page-roadmap"}
     },
     {
       "id": "page-profile",
@@ -172,8 +152,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-profile"},
-      "android": {"status": "opens", "launch": "route:page-profile"}
+      "ios": {"status": "opens", "launch": "route:page-profile"}
     },
     {
       "id": "page-goals",
@@ -181,8 +160,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-goals"},
-      "android": {"status": "opens", "launch": "route:page-goals"}
+      "ios": {"status": "opens", "launch": "route:page-goals"}
     },
     {
       "id": "page-strap",
@@ -190,8 +168,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-strap"},
-      "android": {"status": "opens", "launch": "route:page-strap"}
+      "ios": {"status": "opens", "launch": "route:page-strap"}
     },
     {
       "id": "page-batteryrecording",
@@ -199,8 +176,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-batteryrecording"},
-      "android": {"status": "opens", "launch": "route:page-batteryrecording"}
+      "ios": {"status": "opens", "launch": "route:page-batteryrecording"}
     },
     {
       "id": "page-strapactions",
@@ -208,8 +184,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-strapactions"},
-      "android": {"status": "opens", "launch": "route:page-strapactions"}
+      "ios": {"status": "opens", "launch": "route:page-strapactions"}
     },
     {
       "id": "page-training",
@@ -217,8 +192,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-training"},
-      "android": {"status": "opens", "launch": "route:page-training"}
+      "ios": {"status": "opens", "launch": "route:page-training"}
     },
     {
       "id": "page-todaytrends",
@@ -226,8 +200,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-todaytrends"},
-      "android": {"status": "opens", "launch": "route:page-todaytrends"}
+      "ios": {"status": "opens", "launch": "route:page-todaytrends"}
     },
     {
       "id": "page-notifications",
@@ -235,8 +208,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-notifications"},
-      "android": {"status": "opens", "launch": "route:page-notifications"}
+      "ios": {"status": "opens", "launch": "route:page-notifications"}
     },
     {
       "id": "page-coach",
@@ -244,8 +216,7 @@
       "group": "coach",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-coach"},
-      "android": {"status": "opens", "launch": "route:page-coach"}
+      "ios": {"status": "opens", "launch": "route:page-coach"}
     },
     {
       "id": "page-siri",
@@ -253,8 +224,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-siri"},
-      "android": {"status": "n/a", "reason": "Siri and Shortcuts are Apple-only; the Android hub leaves the row out (HUB_GROUPS)"}
+      "ios": {"status": "opens", "launch": "route:page-siri"}
     },
     {
       "id": "page-languageunits",
@@ -262,8 +232,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-languageunits"},
-      "android": {"status": "opens", "launch": "route:page-languageunits"}
+      "ios": {"status": "opens", "launch": "route:page-languageunits"}
     },
     {
       "id": "page-appearance",
@@ -271,8 +240,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-appearance"},
-      "android": {"status": "opens", "launch": "route:page-appearance"}
+      "ios": {"status": "opens", "launch": "route:page-appearance"}
     },
     {
       "id": "page-calculations",
@@ -280,8 +248,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-calculations"},
-      "android": {"status": "opens", "launch": "route:page-calculations"}
+      "ios": {"status": "opens", "launch": "route:page-calculations"}
     },
     {
       "id": "page-databackup",
@@ -289,8 +256,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-databackup"},
-      "android": {"status": "opens", "launch": "route:page-databackup"}
+      "ios": {"status": "opens", "launch": "route:page-databackup"}
     },
     {
       "id": "page-help",
@@ -298,8 +264,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-help"},
-      "android": {"status": "opens", "launch": "route:page-help"}
+      "ios": {"status": "opens", "launch": "route:page-help"}
     },
     {
       "id": "page-lab",
@@ -307,8 +272,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-lab"},
-      "android": {"status": "opens", "launch": "route:page-lab"}
+      "ios": {"status": "opens", "launch": "route:page-lab"}
     },
     {
       "id": "page-about",
@@ -316,8 +280,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:page-about"},
-      "android": {"status": "opens", "launch": "route:page-about"}
+      "ios": {"status": "opens", "launch": "route:page-about"}
     },
     {
       "id": "sub-backupsync",
@@ -325,8 +288,7 @@
       "group": "settings",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-backupsync", "aliases": ["route:backup", "route:more-backupsync"]},
-      "android": {"status": "opens", "launch": "route:sub-backupsync", "aliases": ["route:backup", "route:backupsync"]}
+      "ios": {"status": "opens", "launch": "route:sub-backupsync", "aliases": ["route:backup", "route:more-backupsync"]}
     },
     {
       "id": "sub-storage",
@@ -334,8 +296,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-storage"},
-      "android": {"status": "opens", "launch": "route:sub-storage"}
+      "ios": {"status": "opens", "launch": "route:sub-storage"}
     },
     {
       "id": "sub-applehealth",
@@ -343,8 +304,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-applehealth", "aliases": ["route:applehealth", "route:more-applehealth"]},
-      "android": {"status": "opens", "launch": "route:sub-applehealth", "aliases": ["route:applehealth"]}
+      "ios": {"status": "opens", "launch": "route:sub-applehealth", "aliases": ["route:applehealth", "route:more-applehealth"]}
     },
     {
       "id": "sub-datasources",
@@ -352,8 +312,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-datasources", "aliases": ["route:datasources", "route:more-datasources", "route:tab-datasources"]},
-      "android": {"status": "opens", "launch": "route:sub-datasources", "aliases": ["route:datasources"]}
+      "ios": {"status": "opens", "launch": "route:sub-datasources", "aliases": ["route:datasources", "route:more-datasources", "route:tab-datasources"]}
     },
     {
       "id": "sub-testcentre",
@@ -361,8 +320,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-testcentre", "aliases": ["route:testcentre", "route:more-testcentre"]},
-      "android": {"status": "opens", "launch": "route:sub-testcentre", "aliases": ["route:testcentre"]}
+      "ios": {"status": "opens", "launch": "route:sub-testcentre", "aliases": ["route:testcentre", "route:more-testcentre"]}
     },
     {
       "id": "sub-limitations",
@@ -370,8 +328,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-limitations", "aliases": ["route:limits", "route:more-nooplimitations"]},
-      "android": {"status": "opens", "launch": "route:sub-limitations", "aliases": ["route:limits", "route:nooplimitations"]}
+      "ios": {"status": "opens", "launch": "route:sub-limitations", "aliases": ["route:limits", "route:more-nooplimitations"]}
     },
     {
       "id": "sub-heartratesharing",
@@ -379,8 +336,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-heartratesharing"},
-      "android": {"status": "opens", "launch": "route:sub-heartratesharing"}
+      "ios": {"status": "opens", "launch": "route:sub-heartratesharing"}
     },
     {
       "id": "sub-equipment",
@@ -388,8 +344,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-equipment"},
-      "android": {"status": "opens", "launch": "route:sub-equipment"}
+      "ios": {"status": "opens", "launch": "route:sub-equipment"}
     },
     {
       "id": "sub-exercisemedia",
@@ -397,8 +352,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-exercisemedia"},
-      "android": {"status": "opens", "launch": "route:sub-exercisemedia"}
+      "ios": {"status": "opens", "launch": "route:sub-exercisemedia"}
     },
     {
       "id": "sub-bodymeasurements",
@@ -406,8 +360,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-bodymeasurements"},
-      "android": {"status": "missing", "reason": "no ForgeSettingsSub for body measurements; check whether Android's Profile or Body page carries them"}
+      "ios": {"status": "opens", "launch": "route:sub-bodymeasurements"}
     },
     {
       "id": "sub-applewatch",
@@ -415,8 +368,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-applewatch"},
-      "android": {"status": "n/a", "reason": "Apple Watch only"}
+      "ios": {"status": "opens", "launch": "route:sub-applewatch"}
     },
     {
       "id": "sub-shortcuts",
@@ -424,8 +376,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:sub-shortcuts", "aliases": ["route:shortcutsexport", "route:more-shortcutsexport"]},
-      "android": {"status": "n/a", "reason": "the Shortcuts drop file is an iPhone sideload path"}
+      "ios": {"status": "opens", "launch": "route:sub-shortcuts", "aliases": ["route:shortcutsexport", "route:more-shortcutsexport"]}
     },
     {
       "id": "devices",
@@ -433,8 +384,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:devices", "aliases": ["route:more-devices", "screen:devices"]},
-      "android": {"status": "opens", "launch": "route:devices"}
+      "ios": {"status": "opens", "launch": "route:devices", "aliases": ["route:more-devices", "screen:devices"]}
     },
     {
       "id": "howitworks",
@@ -442,8 +392,7 @@
       "group": "help",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:howitworks"},
-      "android": {"status": "opens", "launch": "route:howitworks"}
+      "ios": {"status": "opens", "launch": "route:howitworks"}
     },
     {
       "id": "classic-settings",
@@ -451,8 +400,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:more-settings", "aliases": ["route:more-profile", "route:more-settingssearch", "screen:settings", "screen:trainingsettings"]},
-      "android": {"status": "missing", "reason": "ForgeSettingsSub.AllSettings has no start route"}
+      "ios": {"status": "opens", "launch": "route:more-settings", "aliases": ["route:more-profile", "route:more-settingssearch", "screen:settings", "screen:trainingsettings"]}
     },
     {
       "id": "siri",
@@ -460,8 +408,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:siri", "aliases": ["route:more-sirishortcuts"]},
-      "android": {"status": "n/a", "reason": "Siri is Apple-only"}
+      "ios": {"status": "opens", "launch": "route:siri", "aliases": ["route:more-sirishortcuts"]}
     },
     {
       "id": "powersaving",
@@ -469,8 +416,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:powersaving", "aliases": ["route:more-powersaving"]},
-      "android": {"status": "missing", "reason": "no separate page found; Android shows power saving on Battery & Recording (page-batteryrecording)"}
+      "ios": {"status": "opens", "launch": "route:powersaving", "aliases": ["route:more-powersaving"]}
     },
     {
       "id": "automations",
@@ -478,8 +424,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:automations", "aliases": ["route:more-automations"]},
-      "android": {"status": "missing", "reason": "no start route; nap detection is ForgeSettingsSub.NapDetection"}
+      "ios": {"status": "opens", "launch": "route:automations", "aliases": ["route:more-automations"]}
     },
     {
       "id": "miband",
@@ -487,8 +432,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:miband", "aliases": ["route:more-miband"]},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "route:miband", "aliases": ["route:more-miband"]}
     },
     {
       "id": "charge",
@@ -496,8 +440,7 @@
       "group": "scores",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:charge"},
-      "android": {"status": "missing", "reason": "no start route; ForgeScorePages opens it from Today's ring"}
+      "ios": {"status": "opens", "launch": "route:charge"}
     },
     {
       "id": "forge-effort",
@@ -505,8 +448,7 @@
       "group": "scores",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:forge-effort"},
-      "android": {"status": "missing", "reason": "no start route; ForgeScorePages opens it from Today's ring"}
+      "ios": {"status": "opens", "launch": "route:forge-effort"}
     },
     {
       "id": "forge-rest",
@@ -514,8 +456,7 @@
       "group": "scores",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:forge-rest"},
-      "android": {"status": "missing", "reason": "no start route; ForgeScorePages opens it from Today's ring"}
+      "ios": {"status": "opens", "launch": "route:forge-rest"}
     },
     {
       "id": "intelligence",
@@ -523,8 +464,7 @@
       "group": "scores",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:intelligence", "aliases": ["route:more-intelligence"]},
-      "android": {"status": "opens", "launch": "route:intelligence"}
+      "ios": {"status": "opens", "launch": "route:intelligence", "aliases": ["route:more-intelligence"]}
     },
     {
       "id": "fullday",
@@ -532,8 +472,7 @@
       "group": "today",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:fullday", "aliases": ["route:tab-fulldaychart"]},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "route:fullday", "aliases": ["route:tab-fulldaychart"]}
     },
     {
       "id": "tab-battery",
@@ -541,8 +480,7 @@
       "group": "you",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:tab-battery"},
-      "android": {"status": "opens", "launch": "route:battery"}
+      "ios": {"status": "opens", "launch": "route:tab-battery"}
     },
     {
       "id": "search",
@@ -550,8 +488,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:search"},
-      "android": {"status": "missing", "reason": "no start route; Android searches in the More index (allfeatures)"}
+      "ios": {"status": "opens", "launch": "route:search"}
     },
     {
       "id": "log",
@@ -559,8 +496,7 @@
       "group": "log-sheet",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:log"},
-      "android": {"status": "missing", "reason": "no start route for the Log sheet"}
+      "ios": {"status": "opens", "launch": "route:log"}
     },
     {
       "id": "weekly",
@@ -568,8 +504,7 @@
       "group": "weekly-report",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:weekly"},
-      "android": {"status": "opens", "launch": "route:weekly"}
+      "ios": {"status": "opens", "launch": "route:weekly"}
     },
     {
       "id": "momentum",
@@ -577,8 +512,7 @@
       "group": "momentum",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:momentum", "aliases": ["route:more-momentum"]},
-      "android": {"status": "opens", "launch": "route:momentum"}
+      "ios": {"status": "opens", "launch": "route:momentum", "aliases": ["route:more-momentum"]}
     },
     {
       "id": "insights",
@@ -586,8 +520,7 @@
       "group": null,
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:insights", "aliases": ["route:more-insightshub"]},
-      "android": {"status": "opens", "launch": "route:insights", "aliases": ["route:insightshub"]}
+      "ios": {"status": "opens", "launch": "route:insights", "aliases": ["route:more-insightshub"]}
     },
     {
       "id": "journal",
@@ -595,8 +528,7 @@
       "group": "journal",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:journal", "aliases": ["route:more-insights", "screen:insights"]},
-      "android": {"status": "opens", "launch": "route:journal"}
+      "ios": {"status": "opens", "launch": "route:journal", "aliases": ["route:more-insights", "screen:insights"]}
     },
     {
       "id": "journal-morning",
@@ -604,8 +536,7 @@
       "group": "journal",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:journal-morning"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "route:journal-morning"}
     },
     {
       "id": "goals",
@@ -613,8 +544,7 @@
       "group": "goals",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:goals", "aliases": ["route:tab-goals"]},
-      "android": {"status": "opens", "launch": "route:goals", "aliases": ["route:journey", "route:goaljourney"]}
+      "ios": {"status": "opens", "launch": "route:goals", "aliases": ["route:tab-goals"]}
     },
     {
       "id": "journey",
@@ -622,8 +552,7 @@
       "group": "goals",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:journey", "aliases": ["route:more-goaljourney"]},
-      "android": {"status": "missing", "reason": "journey and goaljourney open the Goals page on Android; no separate journey page"}
+      "ios": {"status": "opens", "launch": "route:journey", "aliases": ["route:more-goaljourney"]}
     },
     {
       "id": "explore",
@@ -631,8 +560,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:explore", "aliases": ["route:more-explore", "route:tab-metricexplorer", "screen:explore"]},
-      "android": {"status": "opens", "launch": "route:explore"}
+      "ios": {"status": "opens", "launch": "route:explore", "aliases": ["route:more-explore", "route:tab-metricexplorer", "screen:explore"]}
     },
     {
       "id": "compare",
@@ -640,8 +568,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:compare", "aliases": ["route:more-compare", "screen:compare"]},
-      "android": {"status": "opens", "launch": "route:compare"}
+      "ios": {"status": "opens", "launch": "route:compare", "aliases": ["route:more-compare", "screen:compare"]}
     },
     {
       "id": "fused",
@@ -649,8 +576,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:fused", "aliases": ["route:more-fusedrecord"]},
-      "android": {"status": "opens", "launch": "route:fused", "aliases": ["route:fusedrecord"]}
+      "ios": {"status": "opens", "launch": "route:fused", "aliases": ["route:more-fusedrecord"]}
     },
     {
       "id": "metric-hrv",
@@ -658,8 +584,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:metric-hrv"},
-      "android": {"status": "missing", "reason": "no start route for one metric's detail"}
+      "ios": {"status": "opens", "launch": "route:metric-hrv"}
     },
     {
       "id": "metric-recovery",
@@ -667,8 +592,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:metric-recovery"},
-      "android": {"status": "missing", "reason": "no start route for one metric's detail"}
+      "ios": {"status": "opens", "launch": "route:metric-recovery"}
     },
     {
       "id": "metric-steps",
@@ -676,8 +600,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:metric-steps"},
-      "android": {"status": "missing", "reason": "no start route for one metric's detail"}
+      "ios": {"status": "opens", "launch": "route:metric-steps"}
     },
     {
       "id": "health",
@@ -685,8 +608,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:tab-health", "aliases": ["route:more-health", "screen:health"]},
-      "android": {"status": "opens", "launch": "route:health"}
+      "ios": {"status": "opens", "launch": "route:tab-health", "aliases": ["route:more-health", "screen:health"]}
     },
     {
       "id": "focus-fitness",
@@ -694,8 +616,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-fitness"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:focus-fitness"}
     },
     {
       "id": "focus-sleep",
@@ -703,8 +624,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-sleep"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:focus-sleep"}
     },
     {
       "id": "focus-vitals",
@@ -712,8 +632,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-vitals"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:focus-vitals"}
     },
     {
       "id": "focus-body",
@@ -721,8 +640,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-body"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:focus-body"}
     },
     {
       "id": "focus-mind",
@@ -730,8 +648,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-mind"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:focus-mind"}
     },
     {
       "id": "focus-more",
@@ -739,8 +656,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:focus-more"},
-      "android": {"status": "missing", "reason": "no start route for the Health tab's focus pages"}
+      "ios": {"status": "opens", "launch": "route:focus-more"}
     },
     {
       "id": "stress",
@@ -748,8 +664,7 @@
       "group": null,
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:stress", "aliases": ["route:tab-stress", "route:more-stress", "screen:stress"]},
-      "android": {"status": "opens", "launch": "route:stress"}
+      "ios": {"status": "opens", "launch": "route:stress", "aliases": ["route:tab-stress", "route:more-stress", "screen:stress"]}
     },
     {
       "id": "ecg",
@@ -757,8 +672,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:ecg", "aliases": ["route:more-ecg"]},
-      "android": {"status": "opens", "launch": "route:ecg"}
+      "ios": {"status": "opens", "launch": "route:ecg", "aliases": ["route:more-ecg"]}
     },
     {
       "id": "labbook",
@@ -766,8 +680,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:labbook", "aliases": ["route:more-labbook"], "args": ["--demo-lab"]},
-      "android": {"status": "opens", "launch": "route:labbook"}
+      "ios": {"status": "opens", "launch": "route:labbook", "aliases": ["route:more-labbook"], "args": ["--demo-lab"]}
     },
     {
       "id": "rhythm",
@@ -775,8 +688,7 @@
       "group": "rhythm",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:rhythm", "aliases": ["route:more-rhythm"]},
-      "android": {"status": "opens", "launch": "route:rhythm"}
+      "ios": {"status": "opens", "launch": "route:rhythm", "aliases": ["route:more-rhythm"]}
     },
     {
       "id": "rhythmage",
@@ -784,8 +696,7 @@
       "group": "rhythm",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:rhythmage", "aliases": ["route:more-rhythmage"]},
-      "android": {"status": "opens", "launch": "route:rhythmage"}
+      "ios": {"status": "opens", "launch": "route:rhythmage", "aliases": ["route:more-rhythmage"]}
     },
     {
       "id": "ageless",
@@ -793,8 +704,7 @@
       "group": "ageless",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:ageless", "aliases": ["route:more-ageless"]},
-      "android": {"status": "opens", "launch": "route:ageless"}
+      "ios": {"status": "opens", "launch": "route:ageless", "aliases": ["route:more-ageless"]}
     },
     {
       "id": "forgeageless",
@@ -802,8 +712,7 @@
       "group": "ageless",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:forgeageless"},
-      "android": {"status": "opens", "launch": "route:forgeageless"}
+      "ios": {"status": "opens", "launch": "route:forgeageless"}
     },
     {
       "id": "forgecycle",
@@ -811,8 +720,7 @@
       "group": "cycle",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:forgecycle", "args": ["--demo-cycle"]},
-      "android": {"status": "opens", "launch": "route:forgecycle"}
+      "ios": {"status": "opens", "launch": "route:forgecycle", "args": ["--demo-cycle"]}
     },
     {
       "id": "trends",
@@ -820,8 +728,7 @@
       "group": "trends",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:trends", "aliases": ["route:tab-trends"]},
-      "android": {"status": "opens", "launch": "route:trends"}
+      "ios": {"status": "opens", "launch": "route:trends", "aliases": ["route:tab-trends"]}
     },
     {
       "id": "weight",
@@ -829,8 +736,7 @@
       "group": "weight",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:weight", "aliases": ["route:tab-weight"]},
-      "android": {"status": "opens", "launch": "route:weight"}
+      "ios": {"status": "opens", "launch": "route:weight", "aliases": ["route:tab-weight"]}
     },
     {
       "id": "body",
@@ -838,8 +744,7 @@
       "group": "body",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:body", "aliases": ["route:more-body", "screen:body"]},
-      "android": {"status": "opens", "launch": "route:body"}
+      "ios": {"status": "opens", "launch": "route:body", "aliases": ["route:more-body", "screen:body"]}
     },
     {
       "id": "food",
@@ -847,8 +752,7 @@
       "group": "food",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:food", "aliases": ["route:forgefood"]},
-      "android": {"status": "opens", "launch": "route:food", "aliases": ["route:forgefood"]}
+      "ios": {"status": "opens", "launch": "route:food", "aliases": ["route:forgefood"]}
     },
     {
       "id": "forgefoodadd",
@@ -856,8 +760,7 @@
       "group": "food",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:forgefoodadd"},
-      "android": {"status": "missing", "reason": "no start route for the add sheet"}
+      "ios": {"status": "opens", "launch": "route:forgefoodadd"}
     },
     {
       "id": "energy",
@@ -865,8 +768,7 @@
       "group": "energy",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:energy", "aliases": ["route:tab-energy"]},
-      "android": {"status": "opens", "launch": "route:energy", "aliases": ["route:energyplan"]}
+      "ios": {"status": "opens", "launch": "route:energy", "aliases": ["route:tab-energy"]}
     },
     {
       "id": "energyplan",
@@ -874,8 +776,7 @@
       "group": "energy",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:energyplan", "aliases": ["route:more-energyplan", "screen:energyplan"], "args": ["--demo-skip-energy-onboarding"]},
-      "android": {"status": "missing", "reason": "energyplan opens the one Energy page on Android"}
+      "ios": {"status": "opens", "launch": "route:energyplan", "aliases": ["route:more-energyplan", "screen:energyplan"], "args": ["--demo-skip-energy-onboarding"]}
     },
     {
       "id": "hydration",
@@ -883,8 +784,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:hydration", "aliases": ["route:tab-hydration"]},
-      "android": {"status": "opens", "launch": "route:hydration"}
+      "ios": {"status": "opens", "launch": "route:hydration", "aliases": ["route:tab-hydration"]}
     },
     {
       "id": "plan",
@@ -892,8 +792,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:plan", "aliases": ["route:more-training"]},
-      "android": {"status": "opens", "launch": "route:plan", "aliases": ["route:training"]}
+      "ios": {"status": "opens", "launch": "route:plan", "aliases": ["route:more-training"]}
     },
     {
       "id": "workouts",
@@ -901,8 +800,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:workouts", "aliases": ["route:tab-workouts", "route:more-workouts", "screen:workouts"]},
-      "android": {"status": "opens", "launch": "route:workouts"}
+      "ios": {"status": "opens", "launch": "route:workouts", "aliases": ["route:tab-workouts", "route:more-workouts", "screen:workouts"]}
     },
     {
       "id": "forgeworkouts",
@@ -910,8 +808,7 @@
       "group": "training",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:forgeworkouts"},
-      "android": {"status": "opens", "launch": "route:forgeworkouts"}
+      "ios": {"status": "opens", "launch": "route:forgeworkouts"}
     },
     {
       "id": "strength",
@@ -919,8 +816,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:strength", "aliases": ["route:tab-strength", "route:more-strength", "screen:strength"]},
-      "android": {"status": "opens", "launch": "route:strength"}
+      "ios": {"status": "opens", "launch": "route:strength", "aliases": ["route:tab-strength", "route:more-strength", "screen:strength"]}
     },
     {
       "id": "forgestrength",
@@ -928,8 +824,7 @@
       "group": "training",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:forgestrength"},
-      "android": {"status": "opens", "launch": "route:forgestrength"}
+      "ios": {"status": "opens", "launch": "route:forgestrength"}
     },
     {
       "id": "muscles",
@@ -937,8 +832,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:muscles"},
-      "android": {"status": "missing", "reason": "no start route; the body map sits on Strength"}
+      "ios": {"status": "opens", "launch": "route:muscles"}
     },
     {
       "id": "cardio",
@@ -946,8 +840,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:cardio", "aliases": ["route:tab-cardio", "route:more-cardio", "screen:cardio"]},
-      "android": {"status": "opens", "launch": "route:cardio"}
+      "ios": {"status": "opens", "launch": "route:cardio", "aliases": ["route:tab-cardio", "route:more-cardio", "screen:cardio"]}
     },
     {
       "id": "trainingload",
@@ -955,8 +848,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:trainingload", "aliases": ["route:tab-trainingload", "route:more-trainingload", "screen:trainingload"]},
-      "android": {"status": "opens", "launch": "route:trainingload"}
+      "ios": {"status": "opens", "launch": "route:trainingload", "aliases": ["route:tab-trainingload", "route:more-trainingload", "screen:trainingload"]}
     },
     {
       "id": "fitnessprogress",
@@ -964,8 +856,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:fitnessprogress"},
-      "android": {"status": "missing", "reason": "no Android page yet (Training › Fitness & progress, design round 2026-12-02)"}
+      "ios": {"status": "opens", "launch": "route:fitnessprogress"}
     },
     {
       "id": "weekplan",
@@ -973,8 +864,7 @@
       "group": "training",
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:weekplan"},
-      "android": {"status": "opens", "launch": "route:weekplan"}
+      "ios": {"status": "opens", "launch": "route:weekplan"}
     },
     {
       "id": "live",
@@ -982,8 +872,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:live", "aliases": ["route:more-live", "screen:live"], "args": ["--demo-live"]},
-      "android": {"status": "opens", "launch": "route:live"}
+      "ios": {"status": "opens", "launch": "route:live", "aliases": ["route:more-live", "screen:live"], "args": ["--demo-live"]}
     },
     {
       "id": "breathe",
@@ -991,8 +880,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:breathe", "aliases": ["route:more-breathe"]},
-      "android": {"status": "opens", "launch": "route:breathe"}
+      "ios": {"status": "opens", "launch": "route:breathe", "aliases": ["route:more-breathe"]}
     },
     {
       "id": "alarms",
@@ -1000,8 +888,7 @@
       "group": null,
       "tier": "core",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:alarms", "aliases": ["route:more-alarms"]},
-      "android": {"status": "opens", "launch": "route:alarms"}
+      "ios": {"status": "opens", "launch": "route:alarms", "aliases": ["route:more-alarms"]}
     },
     {
       "id": "category-analysis",
@@ -1009,8 +896,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:category-analysis", "aliases": ["screen:moreanalysis"]},
-      "android": {"status": "missing", "reason": "no start route for a More category page"}
+      "ios": {"status": "opens", "launch": "route:category-analysis", "aliases": ["screen:moreanalysis"]}
     },
     {
       "id": "category-healthbody",
@@ -1018,8 +904,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:category-healthbody", "aliases": ["screen:morehealth"]},
-      "android": {"status": "missing", "reason": "no start route for a More category page"}
+      "ios": {"status": "opens", "launch": "route:category-healthbody", "aliases": ["screen:morehealth"]}
     },
     {
       "id": "category-tools",
@@ -1027,8 +912,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:category-tools", "aliases": ["screen:moretools"]},
-      "android": {"status": "missing", "reason": "no start route for a More category page"}
+      "ios": {"status": "opens", "launch": "route:category-tools", "aliases": ["screen:moretools"]}
     },
     {
       "id": "more-coach",
@@ -1036,8 +920,7 @@
       "group": "coach",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:more-coach", "aliases": ["route:tab-coach"]},
-      "android": {"status": "missing", "reason": "Android opens the coach as a sheet (tab:coach)"}
+      "ios": {"status": "opens", "launch": "route:more-coach", "aliases": ["route:tab-coach"]}
     },
     {
       "id": "more-coachsettings",
@@ -1045,8 +928,7 @@
       "group": "coach",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:more-coachsettings"},
-      "android": {"status": "missing", "reason": "Android hosts them on Settings › AI Coach (page-coach)"}
+      "ios": {"status": "opens", "launch": "route:more-coachsettings"}
     },
     {
       "id": "tab-coupled",
@@ -1054,8 +936,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:tab-coupled"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "route:tab-coupled"}
     },
     {
       "id": "tab-sleep",
@@ -1063,8 +944,7 @@
       "group": "sleep",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:tab-sleep", "aliases": ["screen:sleep"]},
-      "android": {"status": "n/a", "reason": "classic iOS screen; Android has only the Forge page"}
+      "ios": {"status": "opens", "launch": "route:tab-sleep", "aliases": ["screen:sleep"]}
     },
     {
       "id": "screen:today",
@@ -1072,8 +952,7 @@
       "group": "today",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:today"},
-      "android": {"status": "missing", "reason": "no start route for a dashboard style"}
+      "ios": {"status": "opens", "launch": "screen:today"}
     },
     {
       "id": "screen:liquidtoday",
@@ -1081,8 +960,7 @@
       "group": "today",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:liquidtoday"},
-      "android": {"status": "n/a", "reason": "iOS dashboard style"}
+      "ios": {"status": "opens", "launch": "screen:liquidtoday"}
     },
     {
       "id": "screen:trendsdashboard",
@@ -1090,8 +968,7 @@
       "group": "today",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:trendsdashboard"},
-      "android": {"status": "n/a", "reason": "iOS dashboard style"}
+      "ios": {"status": "opens", "launch": "screen:trendsdashboard"}
     },
     {
       "id": "screen:overviewdashboard",
@@ -1099,8 +976,7 @@
       "group": "today",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:overviewdashboard"},
-      "android": {"status": "n/a", "reason": "iOS dashboard style"}
+      "ios": {"status": "opens", "launch": "screen:overviewdashboard"}
     },
     {
       "id": "screen:trends",
@@ -1108,8 +984,7 @@
       "group": "trends",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:trends"},
-      "android": {"status": "n/a", "reason": "classic iOS screen; Android has only the Forge page"}
+      "ios": {"status": "opens", "launch": "screen:trends"}
     },
     {
       "id": "screen:startworkout",
@@ -1117,8 +992,7 @@
       "group": "live-workout",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:startworkout"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "screen:startworkout"}
     },
     {
       "id": "screen:addworkout",
@@ -1126,8 +1000,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:addworkout"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "screen:addworkout"}
     },
     {
       "id": "screen:onboarding",
@@ -1135,8 +1008,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:onboarding"},
-      "android": {"status": "missing", "reason": "no start route; a fresh install shows it"}
+      "ios": {"status": "opens", "launch": "screen:onboarding"}
     },
     {
       "id": "screen:longtermsetup",
@@ -1144,8 +1016,7 @@
       "group": "goals",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:longtermsetup"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "screen:longtermsetup"}
     },
     {
       "id": "screen:weighin",
@@ -1153,8 +1024,7 @@
       "group": "weight",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:weighin"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "screen:weighin"}
     },
     {
       "id": "screen:library",
@@ -1162,8 +1032,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:library"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "screen:library"}
     },
     {
       "id": "screen:traininghistory",
@@ -1171,8 +1040,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:traininghistory"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "screen:traininghistory"}
     },
     {
       "id": "screen:project",
@@ -1180,8 +1048,7 @@
       "group": "project-pages",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:project"},
-      "android": {"status": "missing", "reason": "ForgeSettingsSub.ProjectRoadmap has no start route"}
+      "ios": {"status": "opens", "launch": "screen:project"}
     },
     {
       "id": "screen:addwizard",
@@ -1189,8 +1056,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:addwizard"},
-      "android": {"status": "missing", "reason": "no Android start route yet (ForgeDemoStart)"}
+      "ios": {"status": "opens", "launch": "screen:addwizard"}
     },
     {
       "id": "screen:strengthdetails",
@@ -1198,8 +1064,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:strengthdetails"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:strengthdetails"}
     },
     {
       "id": "screen:strengthsession",
@@ -1207,8 +1072,7 @@
       "group": "training",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:strengthsession"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:strengthsession"}
     },
     {
       "id": "screen:bodysite",
@@ -1216,8 +1080,7 @@
       "group": "body",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:bodysite"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:bodysite"}
     },
     {
       "id": "screen:chargebreakdown",
@@ -1225,8 +1088,7 @@
       "group": "scores",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:chargebreakdown"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:chargebreakdown"}
     },
     {
       "id": "screen:explainers",
@@ -1234,8 +1096,7 @@
       "group": "scores",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:explainers"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:explainers"}
     },
     {
       "id": "screen:devicescatalog",
@@ -1243,8 +1104,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:devicescatalog"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:devicescatalog"}
     },
     {
       "id": "screen:fitnessage",
@@ -1252,8 +1112,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:fitnessage"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:fitnessage"}
     },
     {
       "id": "screen:vitality",
@@ -1261,8 +1120,7 @@
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:vitality"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:vitality"}
     },
     {
       "id": "screen:ouraonboarding",
@@ -1270,8 +1128,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:ouraonboarding"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:ouraonboarding"}
     },
     {
       "id": "screen:ouradevice",
@@ -1279,8 +1136,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:ouradevice"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:ouradevice"}
     },
     {
       "id": "screen:bondrefused",
@@ -1288,8 +1144,7 @@
       "group": "settings",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:bondrefused"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:bondrefused"}
     },
     {
       "id": "screen:cardkinds",
@@ -1297,8 +1152,7 @@
       "group": null,
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "screen:cardkinds"},
-      "android": {"status": "n/a", "reason": "iOS screenshot-harness view (--demo-screen), not a page of its own; Android shows this inside another page"}
+      "ios": {"status": "opens", "launch": "screen:cardkinds"}
     }
   ]
 }

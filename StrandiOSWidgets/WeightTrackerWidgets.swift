@@ -33,14 +33,19 @@ enum WeightWidgetTint: String, AppEnum {
 }
 
 /// A soft wash of the widget's colour, light enough for dark text in light mode and dark enough for light text in
-/// dark mode.
+/// dark mode. The redesign lays it flat, at the gradient's middle strength, since it has no gradients for decoration.
 private struct WeightWidgetBackground: View {
     let tint: Color
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        LinearGradient(colors: [tint.opacity(scheme == .dark ? 0.34 : 0.26), tint.opacity(scheme == .dark ? 0.14 : 0.08)],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-            .background(StrandPalette.surfaceBase)
+        if WidgetForge.isOn {
+            tint.opacity(scheme == .dark ? 0.24 : 0.17)
+                .background(StrandPalette.surfaceBase)
+        } else {
+            LinearGradient(colors: [tint.opacity(scheme == .dark ? 0.34 : 0.26), tint.opacity(scheme == .dark ? 0.14 : 0.08)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .background(StrandPalette.surfaceBase)
+        }
     }
 }
 
@@ -151,14 +156,15 @@ struct WeightTrendWidgetView: View {
                 if family == .accessoryRectangular {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Weight trend").font(.caption2.weight(.semibold))
-                        Text("\(s.trend) \(s.unit)").font(.headline)
+                        Text("\(s.trend) \(s.unit)").font(WidgetForge.figureFont(17, weight: .semibold, classic: .headline))
                         if let rate = s.rateLine { Text(rate).font(.caption2) }
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         WeightWidgetPill(text: String(localized: "Trend"), tint: entry.tint, fullColor: mode == .fullColor)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(s.trend).font(.system(size: 34, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
+                            WidgetForge.figure(s.trend, size: 34, classic: .system(size: 34, weight: .bold, design: .rounded))
+                                .minimumScaleFactor(0.6)
                             Text(s.unit).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         }
                         .lineLimit(1)
@@ -208,7 +214,8 @@ struct WeightMonthWidgetView: View {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(f.label).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
                                 Spacer(minLength: 4)
-                                Text(f.value).font(.subheadline.weight(.bold)).monospacedDigit().lineLimit(1)
+                                WidgetForge.figure(f.value, size: 15, weight: .semibold, classic: .subheadline.weight(.bold))
+                                    .monospacedDigit().lineLimit(1)
                             }
                         }
                         Spacer(minLength: 0)
@@ -267,7 +274,8 @@ struct WeightFiguresWidgetView: View {
     private func figure(_ f: WeightWidgetSnapshot.Figure) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(f.label).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
-            Text(f.value).font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit().lineLimit(1)
+            WidgetForge.figure(f.value, size: 20, classic: .system(.title3, design: .rounded).weight(.bold))
+                .monospacedDigit().lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -346,7 +354,9 @@ struct WeightEventWidgetView: View {
                     WeightWidgetPill(text: e.name, tint: entry.tint, fullColor: mode == .fullColor)
                     Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(e.expected ?? "—").font(.system(size: 32, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
+                        WidgetForge.figure(e.expected ?? WidgetForge.dash(), size: 32,
+                                           classic: .system(size: 32, weight: .bold, design: .rounded))
+                            .minimumScaleFactor(0.6)
                         Text(s.unit).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     }
                     .lineLimit(1)

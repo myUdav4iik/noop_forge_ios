@@ -120,6 +120,13 @@ enum PuffinExperiment {
 
     static var stressPersonalBaselineEnabled: Bool { UserDefaults.standard.bool(forKey: stressPersonalBaselineKey) }
 
+    /// Opt-in "Day reserve" (`DayReserve`): the morning's Charge as a level that runs down with stressed and active
+    /// hours through the day, as a Today card. Default OFF: its rates are chosen, not fitted, and nothing measures
+    /// "energy left" to fit them to. Computed when drawn, never stored, never fed to a score.
+    static let dayReserveKey = "noopDayReserve"
+
+    static var dayReserveEnabled: Bool { UserDefaults.standard.bool(forKey: dayReserveKey) }
+
     /// Opt-in training-based VO₂max (`ExerciseVO2max`): the ACSM running/walking equations on a session's
     /// average speed, extrapolated to maximum through %HRR = %VO₂R, shown beside NOOP's weekly estimate on
     /// Training Load together with its comparison against Apple Watch. Default OFF, and never performance

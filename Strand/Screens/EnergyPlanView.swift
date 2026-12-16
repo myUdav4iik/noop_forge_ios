@@ -215,8 +215,7 @@ struct EnergyPlanView: View {
                 }
             }
             Spacer()
-            Text(value.map { "\(Int($0.rounded())) kcal" } ?? "—")
-                .font(StrandFont.number(20))
+            StrandFont.numberText(value.map { "\(Int($0.rounded())) kcal" } ?? "—", size: 20)
                 .foregroundStyle(value == nil ? StrandPalette.textTertiary : StrandPalette.textPrimary)
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .semibold))
@@ -382,9 +381,8 @@ struct EnergyPlanView: View {
                              tint: StrandPalette.metricCyan, info: .quality)
                 metricLabel("Average burn", icon: "waveform.path.ecg",
                             tint: StrandPalette.metricCyan)
-                Text(model.burn.measuredMeanKcal.map { kcalPerDay($0) }
-                     ?? String(localized: "Not enough measured days"))
-                    .font(StrandFont.number(26)).foregroundStyle(StrandPalette.textPrimary)
+                StrandFont.numberText(model.burn.measuredMeanKcal.map { kcalPerDay($0) }
+                     ?? String(localized: "Not enough measured days"), size: 26).foregroundStyle(StrandPalette.textPrimary)
                 Text(qualityNote).font(StrandFont.caption)
                     .foregroundStyle(StrandPalette.textSecondary)
                 if !model.burn.composition.isEmpty { compositionRows }

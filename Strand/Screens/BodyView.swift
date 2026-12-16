@@ -217,9 +217,8 @@ struct BodyView: View {
                     .foregroundStyle(tint)
                     .accessibilityHidden(true)
             }
-            Text(reading.map { "\(($0.value * scale).formatted(.number.precision(.fractionLength(1)))) \(unit)" }
-                 ?? "—")
-                .font(StrandFont.number(26))
+            StrandFont.numberText(reading.map { "\(($0.value * scale).formatted(.number.precision(.fractionLength(1)))) \(unit)" }
+                 ?? "—", size: 26)
                 .foregroundStyle(StrandPalette.textPrimary)
                 .minimumScaleFactor(0.6).lineLimit(1)
             Text(label)
@@ -251,8 +250,7 @@ struct BodyView: View {
                 }
                 if let navyEquation, let estimate = model.navyEstimate(equation: navyEquation) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(estimate.formatted(.number.precision(.fractionLength(1))))
-                            .font(StrandFont.number(30))
+                        StrandFont.numberText(estimate.formatted(.number.precision(.fractionLength(1))), size: 30)
                             .foregroundStyle(StrandPalette.textPrimary)
                         Text("% estimated").font(StrandFont.subhead)
                             .foregroundStyle(StrandPalette.textSecondary)
@@ -373,8 +371,7 @@ struct BodyView: View {
     }
 
     private func movementCount(_ sites: Int, grew: Bool, lead: Bool) -> some View {
-        Text(grew ? String(localized: "\(sites) grew") : String(localized: "\(sites) decreased"))
-            .font(StrandFont.number(lead ? 30 : 20))
+        StrandFont.numberText(grew ? String(localized: "\(sites) grew") : String(localized: "\(sites) decreased"), size: lead ? 30 : 20)
             .foregroundStyle(lead ? StrandPalette.textPrimary : StrandPalette.textSecondary)
     }
 

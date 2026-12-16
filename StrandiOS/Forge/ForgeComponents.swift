@@ -101,9 +101,10 @@ struct ForgeRow: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
+                // Wraps rather than cuts: long translated names ("Herzfrequenzvariabilität") must stay whole.
                 Text(title).font(.system(.callout, weight: compact ? .regular : .semibold))
                     .foregroundStyle(ForgeColor.text)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
                     Text(subtitle).font(.system(compact ? .caption : .footnote)).foregroundStyle(ForgeColor.secondary)
                         .lineLimit(2)
@@ -112,7 +113,7 @@ struct ForgeRow: View {
             Spacer(minLength: 8)
             if let value {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(value).font(ForgeFont.figure(19)).foregroundStyle(ForgeColor.text)
+                    ForgeFont.figureText(value, size: 19).foregroundStyle(ForgeColor.text)
                     if let unit { Text(unit).font(.system(.caption2)).foregroundStyle(ForgeColor.secondary) }
                 }
             }
@@ -181,8 +182,9 @@ struct ForgeMetricTile: View {
             Text(label).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value ?? "–").font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
+                ForgeFont.figureText(value ?? "–", size: 28).foregroundStyle(ForgeColor.text)
                     .lineLimit(1).minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
                 if value != nil {
                     Text(unit).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 }
@@ -206,8 +208,9 @@ struct ForgeMetricTile: View {
                 .accessibilityHidden(true)
             } else if value != nil, let trend, trend.count > 1 {
                 // No curve under a missing value: "No data" over a drawn line says two things at once.
-                Sparkline(values: trend, gradient: Gradient(colors: [tint.opacity(0.55), tint]),
-                          lineWidth: 1.8, showsArea: true)
+                // A flat line in the data colour, as the instrument tiles draw it: no area fill (STYLE.md).
+                Sparkline(values: trend, gradient: Gradient(colors: [tint, tint]),
+                          lineWidth: 1.5, showsArea: false)
                     .frame(height: 30)
                     .accessibilityHidden(true)
             } else {

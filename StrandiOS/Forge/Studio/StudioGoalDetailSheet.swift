@@ -190,7 +190,7 @@ struct StudioGoalDetailSheet: View {
         Button(action: action) {
             Text(StudioWeekdayText.short(day))
                 .font(.system(.footnote, weight: on ? .semibold : .regular))
-                .frame(maxWidth: .infinity, minHeight: 36)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(on ? ForgeColor.onTrainingAccent : ForgeColor.text)
                 .background(Capsule().fill(on ? ForgeColor.trainingAccent : ForgeColor.fill))
         }

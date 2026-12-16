@@ -171,12 +171,12 @@ struct StudioGuidedSessionView: View {
         if let step = player.step {
             VStack(spacing: 10) {
                 Text(StudioGuidedText.title(step))
-                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .font(.system(.title2, weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16).padding(.vertical, 6)
                     .background(StudioTileBackground(tint: tint, radius: 18))
                 Text(StudioGuidedText.big(player))
-                    .font(.system(size: 88, weight: .bold, design: .rounded))
+                    .font(.system(size: 88, weight: .bold, design: .monospaced))
                     .monospacedDigit()
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
@@ -189,7 +189,7 @@ struct StudioGuidedSessionView: View {
                     .background { ring(progress(player)).id(player.current) }
                 if let line = StudioGuidedText.aim(step) {
                     Text(line)
-                        .font(.system(.title3, design: .rounded, weight: .semibold))
+                        .font(.system(.title3, design: .monospaced, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                 }
@@ -231,9 +231,10 @@ struct StudioGuidedSessionView: View {
         HStack(spacing: 10) {
             Image(systemName: "heart.fill").foregroundStyle(ForgeColor.food)
             Text(bpm.map { "\($0)" } ?? "–")
-                .font(.system(.title2, design: .rounded, weight: .semibold))
+                .font(.system(.title2, design: .monospaced, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(.white)
+                .contentTransition(.numericText())
             if let band {
                 Gauge(value: Double(min(max(bpm ?? band.lowerBound, band.lowerBound - 20), band.upperBound + 20)),
                       in: Double(band.lowerBound - 20)...Double(band.upperBound + 20)) { EmptyView() }
@@ -254,7 +255,7 @@ struct StudioGuidedSessionView: View {
             }
             // Pause and resume are the session's own action, so they take Training's orange; skipping a step is
             // the exception and stays a quiet white outline on the dark stage.
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.noopProminent)
             .buttonBorderShape(.capsule)
             .tint(ForgeColor.trainingAccent)
             .foregroundStyle(ForgeColor.onTrainingAccent)
@@ -266,7 +267,7 @@ struct StudioGuidedSessionView: View {
             .buttonBorderShape(.capsule)
             .tint(.white)
         }
-        .font(.system(.headline, design: .rounded, weight: .bold))
+        .font(.system(.headline, weight: .bold))
         .disabled(player.isFinished)
         .opacity(player.isFinished ? 0 : 1)
     }

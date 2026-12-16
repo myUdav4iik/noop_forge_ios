@@ -99,11 +99,8 @@ struct ForgeCycleView: View {
                 Task { await appModel.refreshV5Signals(); await load() }
             } label: {
                 Text("Turn on cycle tracking")
-                    .font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.onAccent)
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Capsule().fill(ForgeColor.accent))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ForgePrimaryButtonStyle())
             footer
         }
         .forgeCard(radius: ForgeRadius.card, padding: 16)
@@ -135,8 +132,8 @@ struct ForgeCycleView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Image(systemName: "info.circle").font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 44)
-                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ForgeColor.cycleFertile.opacity(ForgeOpacity.wash)))
+                    .padding(.horizontal, NoopMetrics.space4).padding(.vertical, NoopMetrics.space2).frame(minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous).fill(ForgeColor.cycleFertile.opacity(ForgeOpacity.wash)))
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(Text("How the fertile days are estimated"))
@@ -289,12 +286,10 @@ struct ForgeCycleView: View {
             }
             Chart {
                 ForEach(snap.temps, id: \.day) { t in
-                    AreaMark(x: .value("Day", t.day), yStart: .value("Base", snap.tempFloor), yEnd: .value("°C", t.value))
-                        .foregroundStyle(ForgeColor.rest.opacity(0.14))
-                        .interpolationMethod(.monotone)
+                    // The trace alone in its data colour, no fill under it (an instrument page's chart).
                     LineMark(x: .value("Day", t.day), y: .value("°C", t.value))
                         .foregroundStyle(ForgeColor.rest)
-                        .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                        .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
                         .interpolationMethod(.monotone)
                 }
                 if let shift = snap.shiftDay {
@@ -307,15 +302,21 @@ struct ForgeCycleView: View {
             .chartXScale(domain: 1...max(snap.wheelDays, snap.temps.last?.day ?? 1))
             .chartYAxis {
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
-                    AxisGridLine().foregroundStyle(ForgeColor.separator)
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(ForgeColor.separator)
                     AxisValueLabel {
-                        if let d = v.as(Double.self) { Text(d.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false)))) }
+                        if let d = v.as(Double.self) {
+                            Text(d.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false))))
+                                .font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.tertiary)
+                        }
                     }
                 }
             }
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { v in
-                    AxisValueLabel { if let d = v.as(Int.self) { Text("Day \(d)") } }
+                    AxisTick(length: NoopMetrics.space1, stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(ForgeColor.separator)
+                    AxisValueLabel {
+                        if let d = v.as(Int.self) { Text("Day \(d)").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.tertiary) }
+                    }
                 }
             }
             .frame(height: 120)
@@ -404,7 +405,7 @@ struct ForgeCycleDial: View {
                     .accessibilityHidden(true)
                 VStack(spacing: 2) {
                     Text("Cycle day").font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-                    Text(centreNumber).font(ForgeFont.rounded(54, .bold)).foregroundStyle(ForgeColor.text)
+                    ForgeFont.figureText(centreNumber, size: 54).contentTransition(.numericText()).foregroundStyle(ForgeColor.text)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     if let phase = snap.phase {
                         Text(phase.title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(phase.color)

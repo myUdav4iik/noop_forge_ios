@@ -21,51 +21,56 @@ enum ForgeSettingsRoute: Hashable {
 /// Settings pages grouped as in the prototype. Every row opens a page that already exists
 /// (`MoreDestination.settingsPage`), so this is a new index, not new settings.
 struct ForgeSettingsView<DeviceRow: View>: View {
-    /// False when pushed from the "You" page: the back button leads there, so no close button beside it.
-    var closes = true
+    /// The gear sheet provides its own section switcher, search and close. A pushed index uses the native back button.
+    var embedded = false
     @ViewBuilder var deviceRow: () -> DeviceRow
 
     @EnvironmentObject private var profile: ProfileStore
     @EnvironmentObject private var watch: WatchSessionBridge
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.forgeTab) private var tab
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachEnabled = false
     @AppStorage(AppLanguage.storageKey) private var languageRaw = AppLanguage.system.rawValue
 
     var body: some View {
+        if embedded {
+            index
+        } else {
+            index.settingsHeader("Settings")
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { ForgeSearchButton() } }
+        }
+    }
+
+    private var index: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                // What this page is, in one line, so the index reads as a map rather than a list of names.
-                Text("Set up your strap, your plan, how NOOP looks and what happens to your data.")
-                    .font(.system(.subheadline))
-                    .foregroundStyle(ForgeColor.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 6)
+            // The spacing and margins of every Settings page (`ScreenScaffold`: 16 at the sides, the section gap
+            // between cards), so the index and the pages it opens line up.
+            VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
                 SettingsList {
                     NavigationLink(value: MoreDestination.settingsPage(.profile)) {
                         HStack(spacing: SettingsListMetrics.gap) {
-                            ProfileAvatarView(imageData: profile.avatarImageData, size: SettingsListMetrics.tile,
+                            ProfileAvatarView(imageData: profile.avatarImageData, size: Self.headMark,
                                               fallbackTint: ForgeColor.accent)
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                                 Text(profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                     ? String(localized: "Your profile") : profile.name).font(.system(.body)).foregroundStyle(ForgeColor.text)
+                                     ? String(localized: "Your profile") : profile.name)
+                                    .font(.system(.headline)).foregroundStyle(ForgeColor.text)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Text(SettingsPage.profile.subtitle)
                                     .font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
-                                    .lineLimit(2)
+                                    .lineLimit(3)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Spacer(minLength: 8)
-                            Image(systemName: "chevron.right")
+                            Spacer(minLength: NoopMetrics.space2)
+                            Image(systemName: "chevron.forward")
                                 .font(.system(.footnote, weight: .semibold))
                                 .foregroundStyle(ForgeColor.tertiary)
+                                .accessibilityHidden(true)
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, NoopMetrics.space1)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                }
-                SettingsList {
                     NavigationLink(value: ForgeSettingsRoute.strap) {
-                        ForgeStrapRow()
+                        ForgeStrapRow(mark: Self.headMark)
                     }
                     .buttonStyle(.plain)
                 }
@@ -111,49 +116,16 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                     pageRow(.about)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
+            .padding(.horizontal, NoopMetrics.screenHPadding)
+            .padding(.top, NoopMetrics.space2)
+            .padding(.bottom, NoopMetrics.space6)
         }
-        .background(alignment: .top) {
-            // The page takes its area's wash at the top, as the tabs do, so Settings belongs to the app.
-            ZStack(alignment: .top) {
-                ForgeColor.canvas
-                LinearGradient(colors: [ForgeColor.wash(tab), ForgeColor.wash(tab).opacity(0)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 320)
-            }
-            .ignoresSafeArea()
-        }
-        .safeAreaInset(edge: .bottom) { searchBar }
-        .settingsHeader("Settings", close: closes ? { dismiss() } : nil)
+        // The plain canvas the tabs and every Settings page stand on: the colour belongs to the rows' tiles, not
+        // to a wash behind the index (STYLE.md, no decorative gradients).
+        .background(ForgeColor.canvas.ignoresSafeArea())
     }
 
-    /// The one search, floating over the foot of the index where a thumb reaches it.
-    private var searchBar: some View {
-        NavigationLink(value: ForgeRoute.search) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                Text("Search").lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .font(.system(.body))
-            .foregroundStyle(ForgeColor.secondary)
-            .padding(.horizontal, 20)
-            .frame(minHeight: 54)
-            .modifier(SearchGlass())
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 20)
-        .padding(.top, NoopMetrics.space5)
-        .padding(.bottom, 4)
-        // The rows fade out under the capsule, so no name shows through it.
-        .background(LinearGradient(stops: [.init(color: ForgeColor.canvas.opacity(0), location: 0),
-                                           .init(color: ForgeColor.canvas.opacity(0.94), location: 0.6)],
-                                   startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false))
-    }
+    private static var headMark: CGFloat { NoopMetrics.space10 }
 
     @AppStorage(NoopVisualStyle.ForgeColorProfile.storageKey) private var profileRaw = NoopVisualStyle.ForgeColorProfile.colorful.rawValue
 
@@ -173,29 +145,20 @@ struct ForgeSettingsView<DeviceRow: View>: View {
         return language == .system ? nil : language.autonym
     }
 
-    /// A page's row: its name and, in grey under it, what the page holds (`SettingsPage.subtitle`, the same
-    /// line the Settings search shows, so the two never describe a page differently).
+    /// Keep a description where the page name alone leaves the destination ambiguous.
     private func pageRow(_ page: SettingsPage, title: LocalizedStringKey? = nil, value: String? = nil) -> some View {
-        NavigationLink(value: MoreDestination.settingsPage(page)) {
+        let showsSummary = [.todayTrends, .calculations, .dataBackup, .lab].contains(page)
+        return NavigationLink(value: MoreDestination.settingsPage(page)) {
             ForgeHubRowLabel(icon: SettingsIcon(page.icon, tint: page.forgeTint),
                              title: title.map { Text($0) } ?? Text(page.title),
-                             subtitle: Text(page.subtitle), value: value)
+                             subtitle: showsSummary ? Text(page.subtitle) : nil, value: value)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
+        .accessibilityHint(showsSummary ? Text("") : Text(page.subtitle))
     }
 
     private func group<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         SettingsListGroup(title: title) { content() }
-    }
-}
-
-private struct SearchGlass: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: .capsule)
-        } else {
-            content.background(Capsule().fill(.ultraThinMaterial))
-        }
     }
 }
 
@@ -204,31 +167,36 @@ private struct SearchGlass: ViewModifier {
 struct ForgeHubRowLabel: View {
     let icon: SettingsIcon
     let title: Text
-    let subtitle: Text
+    let subtitle: Text?
     var value: String? = nil
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 8) {
+        // At the accessibility sizes the value moves under the subtitle, so a long translated name keeps the
+        // row's width and the value is never cut.
+        let stacked = dynamicTypeSize >= .xxLarge || (value?.count ?? 0) > 12
+        HStack(spacing: NoopMetrics.space2) {
             HStack(spacing: SettingsListMetrics.gap) {
                 SettingsTile(icon: icon)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                     title
                         .font(.system(.body))
                         .foregroundStyle(ForgeColor.text)
                         .multilineTextAlignment(.leading)
-                    subtitle
-                        .font(.system(.subheadline))
-                        .foregroundStyle(ForgeColor.secondary)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
+                    if let subtitle {
+                        subtitle.font(ForgeFont.caption)
+                            .foregroundStyle(ForgeColor.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                    if stacked, let value { valueText(value) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
-            if let value {
-                Text(value).font(.system(.body)).foregroundStyle(ForgeColor.secondary).lineLimit(1)
+            Spacer(minLength: NoopMetrics.space2)
+            if !stacked, let value {
+                valueText(value).fixedSize(horizontal: true, vertical: false)
             }
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.system(.footnote, weight: .semibold))
                 .foregroundStyle(ForgeColor.tertiary)
                 .accessibilityHidden(true)
@@ -236,12 +204,21 @@ struct ForgeHubRowLabel: View {
         .frame(maxWidth: .infinity, minHeight: SettingsListMetrics.rowHeight - 16)
         .contentShape(Rectangle())
     }
+
+    /// The page's current choice, quiet and at the row's end as iOS Settings writes it.
+    private func valueText(_ value: String) -> some View {
+        Text(verbatim: value).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
 }
 
 /// The strap's row at the head of the index with its state under the name. Its own view, so the strap's
 /// ticks redraw only this row. The state is the one strap battery status (`StrapBatteryStatusReader`)
 /// the battery page and the strap settings show, so this row cannot claim a level they do not.
 private struct ForgeStrapRow: View {
+    /// The ring's diameter, the profile photo's above it.
+    var mark: CGFloat = 44
+
     var body: some View {
         StrapBatteryStatusReader { status, _ in
             row(status)
@@ -250,7 +227,7 @@ private struct ForgeStrapRow: View {
 
     private func row(_ status: StrapBatteryStatus) -> some View {
         let fraction = status.strapIsActive ? status.percent.map { CGFloat($0 / 100) } : nil
-        return HStack(spacing: 14) {
+        return HStack(spacing: SettingsListMetrics.gap) {
             ZStack {
                 Circle().stroke(ForgeColor.fill, lineWidth: 5)
                 if let fraction {
@@ -262,19 +239,21 @@ private struct ForgeStrapRow: View {
                         .rotationEffect(.degrees(-90))
                 }
             }
-            .frame(width: 44, height: 44)
+            .padding(2.5)
+            .frame(width: mark, height: mark)
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                 Text("Strap").font(.system(.headline)).foregroundStyle(ForgeColor.text)
                 Text(StrapBatteryCopy.summary(status)).font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
+            Spacer(minLength: NoopMetrics.space2)
+            Image(systemName: "chevron.forward")
                 .font(.system(.footnote, weight: .semibold))
                 .foregroundStyle(ForgeColor.tertiary)
                 .accessibilityHidden(true)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, NoopMetrics.space1)
         .contentShape(Rectangle())
     }
 }

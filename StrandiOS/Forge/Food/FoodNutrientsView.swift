@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// Every nutrient of the last seven logged days against its reference, grouped, with what it came from.
@@ -17,7 +18,7 @@ struct FoodNutrientsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: NoopMetrics.space4) {
                 ForgeDetailHeader(overline: nil, title: String(localized: "Nutrients"), scrolledPast: $scrolledPast)
                 Picker("Span", selection: $span) {
                     Text("This day").tag(Span.day)
@@ -27,7 +28,8 @@ struct FoodNutrientsView: View {
                 ForEach(FoodNutrientReport.groups, id: \.name) { group in
                     VStack(alignment: .leading, spacing: 0) {
                         Text(FoodText.group(group.name)).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                            .padding(.bottom, 4)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.bottom, NoopMetrics.space1)
                         ForEach(rows(group.nutrients), id: \.nutrient) { row in
                             Divider()
                             FoodNutrientRow(row: row, pinned: model.pinned.contains(row.nutrient))
@@ -42,9 +44,9 @@ struct FoodNutrientsView: View {
                     .forgeCard()
                 }
             }
-            .padding(.horizontal, 16).padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.space4).padding(.bottom, NoopMetrics.space6 + NoopMetrics.space2)
         }
-        .background(ForgeBackground(tab: .today))
+        .background(ForgeBackground(tab: .nutrition))
         .forgeDetailBar(title: String(localized: "Nutrients"), showsTitle: scrolledPast)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

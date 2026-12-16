@@ -32,14 +32,14 @@ struct ForgeBedtimeRegularityCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             Text("Steady bedtime").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                 .accessibilityAddTraits(.isHeader)
             if let loaded {
                 if let summary = loaded.summary {
                     content(summary, week: loaded.week)
                 } else {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space1) {
                         Text("Your usual bedtime shows once enough nights are recorded.")
                             .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -53,7 +53,7 @@ struct ForgeBedtimeRegularityCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         .task(id: repo.refreshSeq) { load(now: Date()) }
     }
 
@@ -101,15 +101,15 @@ struct ForgeBedtimeRegularityCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Bedtime over the last seven nights"))
             .accessibilityValue(Text("\(steadyThisWeek) of \(recorded.count) nights within half an hour of your usual"))
-        Rectangle().fill(ForgeColor.separator).frame(height: 0.5)
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        Rectangle().fill(ForgeColor.separator).frame(height: NoopMetrics.hairlineWidth)
+        HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space3) {
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                 Text("Longest steady stretch").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
                 Text("In the last 30 nights. Steady means within half an hour of your usual.")
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NoopMetrics.space2)
             Text("\(s.longestSteadyStretch) nights")
                 .font(ForgeFont.figure(20)).foregroundStyle(ForgeColor.text)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -124,23 +124,24 @@ struct ForgeBedtimeWeekBars: View {
     let week: [ForgeBedtimeRegularityCard.Slot]
     @State private var grown = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
 
     var body: some View {
         let band = Double(BedtimeRegularity.steadyBandMin)
         // Scaled to the week's widest night, never tighter than an hour either side, so the band keeps its size
         // on a steady week and a very late night does not flatten the rest.
         let reach = max(week.compactMap { $0.night.map { Double(abs($0.offsetMin)) } }.max() ?? 0, 60)
-        VStack(spacing: 6) {
+        VStack(spacing: NoopMetrics.space2) {
             GeometryReader { geo in
                 let half = geo.size.height / 2
                 let slot = geo.size.width / CGFloat(max(week.count, 1))
                 let barWidth = min(18, slot * 0.5)
                 ZStack(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    RoundedRectangle(cornerRadius: NoopMetrics.space1, style: .continuous)
                         .fill(ForgeColor.rest.opacity(ForgeOpacity.wash))
                         .frame(height: max(2, half * band / reach) * 2)
                         .position(x: geo.size.width / 2, y: half)
-                    Rectangle().fill(ForgeColor.separator).frame(height: 1)
+                    Rectangle().fill(ForgeColor.separator).frame(height: NoopMetrics.hairlineWidth)
                         .position(x: geo.size.width / 2, y: half)
                     ForEach(Array(week.enumerated()), id: \.element.id) { i, slotDay in
                         let x = slot * CGFloat(i) + slot / 2
@@ -161,7 +162,7 @@ struct ForgeBedtimeWeekBars: View {
             HStack(spacing: 0) {
                 ForEach(week) { slotDay in
                     Text(slotDay.date.formatted(.dateTime.weekday(.narrow).locale(AppLanguage.activeLocale)))
-                        .font(.system(.caption2, weight: .medium))
+                        .font(ForgeFont.dialLabel)
                         .foregroundStyle(ForgeColor.secondary)
                         .frame(maxWidth: .infinity)
                 }
@@ -174,7 +175,7 @@ struct ForgeBedtimeWeekBars: View {
             .font(.system(.caption2)).foregroundStyle(ForgeColor.tertiary)
         }
         .revealWhenVisible {
-            if reduceMotion { grown = true; return }
+            if motion.poseStill(reduceMotion) { grown = true; return }
             withAnimation(.spring(response: 0.7, dampingFraction: 0.88)) { grown = true }
         }
     }

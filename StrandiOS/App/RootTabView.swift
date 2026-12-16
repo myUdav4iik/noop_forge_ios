@@ -51,6 +51,7 @@ struct RootTabView: View {
     private var forgeDesign: Bool { forgePreviewStored || ForgeDesignPrefs.launchOverride }
     /// The redesign has no More tab: the profile button opens the same index, with its own stack, as a sheet.
     @State private var showAllFeatures = false
+    @State private var showsYou = false
     /// A question from an "Ask the coach" entry waiting for the inline data-sharing answer.
     @State private var pendingAsk: String?
     /// The scene-local receiver for actions chosen from NOOP's Home Screen icon menu.
@@ -58,6 +59,7 @@ struct RootTabView: View {
 
     /// Which quick-action screen the centre FAB is presenting (nil = sheet closed).
     @State private var quickAction: QuickAction?
+    @State private var pendingLogChoice: ForgeLogChoice?
     /// Presents the Devices manager (pair / switch bands) when a screen asks the shell to open it.
     @State private var showDevices = false
     /// Yesterday's journal over Today on the first opening of the morning (`JournalMorning`).
@@ -164,7 +166,9 @@ struct RootTabView: View {
             switch args[i + 1].lowercased() {
             // "settings" is the You page here and the Settings hub on Android; "you" and "settings-hub" name
             // each page the same way on both (docs/fork/pages.json).
-            case "settings", "you": _showAllFeatures = State(initialValue: true)
+            case "settings", "you":
+                _showsYou = State(initialValue: true)
+                _showAllFeatures = State(initialValue: true)
             case "settings-hub":
                 var paths = Array(repeating: NavigationPath(), count: Self.tabPathCount)
                 paths[4].append(ForgeYouRoute.settings)
@@ -423,6 +427,11 @@ struct RootTabView: View {
         // the easing is applied where `quickAction` is set (see `presentQuickAction`), keeping the
         // animation scoped to the sheet rather than the whole shell.
         .sheet(item: $quickAction, onDismiss: {
+            if let choice = pendingLogChoice {
+                pendingLogChoice = nil
+                handleForgeLog(choice)
+                return
+            }
             guard customizeTodayAfterDismissal else { return }
             customizeTodayAfterDismissal = false
             tabPaths[0] = NavigationPath()
@@ -465,14 +474,15 @@ struct RootTabView: View {
                 router.requestedDestination = .coach
             }, onClose: { poppedLetter = nil })
         }
-        // The redesign's "You" page (journal, goals, records, tools, then Settings), opened from the profile
-        // button; its stack is the old More stack, so every deep link into Settings still lands.
+        // Settings and personal tools share the More path so deep links land in their original stack.
         .sheet(isPresented: $showAllFeatures) {
             NavigationStack(path: $tabPaths[4]) {
-                ForgeYouView()
+                ForgePreferencesRoot(showsYou: $showsYou) {
+                    ForgeSettingsView(embedded: true) { MoreDeviceRow(model: model) }
+                }
                     .navigationDestination(for: ForgeYouRoute.self) { route in
                         switch route {
-                        case .settings: ForgeSettingsView(closes: false) { MoreDeviceRow(model: model) }
+                        case .settings: ForgeSettingsView() { MoreDeviceRow(model: model) }
                         case .badges: GoalBadgesView()
                         }
                     }
@@ -760,7 +770,7 @@ struct RootTabView: View {
                 case .breathe: BreathingView()
                 // .journal opens through the quick-action Journal sheet (handled above); this keeps the
                 // switch exhaustive and falls back to the journal's Insights host if it ever reaches here.
-                case .journal: if NoopVisualStyle.skin == .forge { ForgeJournalView() } else { InsightsView() }
+                case .journal: if forgeDesign { ForgeJournalView() } else { InsightsView() }
                 // .dataSources is pushed onto the More tab's own stack (handled above); this keeps the
                 // switch exhaustive and falls back to the screen itself if it ever reaches the host.
                 case .dataSources: DataSourcesView()
@@ -856,11 +866,16 @@ struct RootTabView: View {
             // sheet and re-issues the present.
             StartWorkoutSheet(session: session)
         case .journal:
-            if NoopVisualStyle.skin == .forge { quickScreen(ForgeJournalView()) } else { quickScreen(InsightsView()) }
+            if forgeDesign { quickScreen(ForgeJournalView()) } else { quickScreen(InsightsView()) }
         case .breathe:
             quickScreen(BreathingView())
         case .forgeLog:
-            ForgeLogSheet(onPick: { choice in handleForgeLog(choice) }, acceptsPhotos: coach.acceptsPhotos)
+            ForgeLogSheet(onPick: { choice in
+                // Present the next sheet only after the actual dismissal, including under Reduce Motion.
+                guard pendingLogChoice == nil else { return }
+                pendingLogChoice = choice
+                quickAction = nil
+            }, acceptsPhotos: coach.acceptsPhotos, workoutActive: model.activeWorkout != nil)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         case .addWorkout:
@@ -957,11 +972,18 @@ struct RootTabView: View {
         )
     }
 
+    /// Only a fresh tap on the gear resets this path. Routed presentations can already have a destination.
+    private func openPreferences() {
+        tabPaths[4] = NavigationPath()
+        showsYou = false
+        showAllFeatures = true
+    }
+
     private var forgeTodayRoot: some View {
         ForgeTodayView(
             coach: coach,
             model: model,
-            onProfile: { showAllFeatures = true },
+            onProfile: openPreferences,
             onLog: { withAnimation(Self.sheetEase) { quickAction = .forgeLog } },
             onWorkout: {
                 if model.activeWorkout != nil { session.present() }
@@ -976,22 +998,22 @@ struct RootTabView: View {
     }
 
     private var forgeTrainingRoot: some View {
-        ForgeTrainingView(onProfile: { showAllFeatures = true }, onStartWorkout: {
+        ForgeTrainingView(onProfile: openPreferences, onStartWorkout: {
             if model.activeWorkout != nil { session.present() }
             else { withAnimation(Self.sheetEase) { quickAction = .workout } }
         }, onAsk: askCoach)
     }
 
     private var forgeSleepRoot: some View {
-        ForgeSleepView(onProfile: { showAllFeatures = true })
+        ForgeSleepView(onProfile: openPreferences)
     }
 
     private var forgeNutritionRoot: some View {
-        ForgeFoodView(onAsk: askCoach, onProfile: { showAllFeatures = true })
+        ForgeFoodView(onAsk: askCoach, onProfile: openPreferences)
     }
 
     private var forgeHealthRoot: some View {
-        ForgeHealthView(onProfile: { showAllFeatures = true }, onAsk: askCoach)
+        ForgeHealthView(onProfile: openPreferences, onAsk: askCoach)
     }
 
     /// Whether Today can be seen: its tab is open and none of this shell's sheets lies over it. A sheet leaves
@@ -1087,37 +1109,34 @@ struct RootTabView: View {
 
     /// The Log sheet's choices, each mapped to a screen that already exists.
     private func handleForgeLog(_ choice: ForgeLogChoice) {
-        quickAction = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-            switch choice {
-            case .coachWrite, .coachSpeak:
-                presentCoach()
-            case .coachPhoto(let png):
-                guard coachFeatureEnabled else { return }
-                presentCoach()
-                Task {
-                    await coach.sendPhoto(png, question: String(localized: "Here is a photo I want to log, such as a meal or a workout screen. Say what you see and what I could log from it. Mark any estimate as an estimate and do not log anything yourself."))
-                }
-            // "Add workout" is for one that already happened; "Start workout" starts a live one, or returns to it.
-            case .workout: withAnimation(Self.sheetEase) { quickAction = .addWorkout }
-            case .startWorkout:
-                if model.activeWorkout != nil { session.present() }
-                else { withAnimation(Self.sheetEase) { quickAction = .workout } }
-            case .status: withAnimation(Self.sheetEase) { quickAction = .activityStatus }
-            case .journal: withAnimation(Self.sheetEase) { quickAction = .journal }
-            case .breathe: withAnimation(Self.sheetEase) { quickAction = .breathe }
-            case .liveHeartRate: withAnimation(Self.sheetEase) { quickAction = .live }
-            case .weight: pushOnToday(TabRoute.weight)
-            case .drink: pushOnToday(TabRoute.hydration)
-            // Straight to adding, as the Health card's button; the page itself is one tap back.
-            case .energy: pushOnToday(ForgeRoute.foodAdd)
-            case .sleep:
-                // The full Sleep screen with the add sheet open. It used to open the tab and stop there,
-                // so "Add entry, Sleep" promised something that did not exist (reported 2026-11-20).
-                withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) { selectedTab = 3 }
-                tabPaths[3] = NavigationPath([TabRoute.sleepAdd])
-            case .labMarkers: routedPillar = .labBook
+        switch choice {
+        case .coachWrite, .coachSpeak:
+            presentCoach()
+        case .coachPhoto(let png):
+            guard coachFeatureEnabled else { return }
+            presentCoach()
+            Task {
+                await coach.sendPhoto(png, question: String(localized: "Here is a photo I want to log, such as a meal or a workout screen. Say what you see and what I could log from it. Mark any estimate as an estimate and do not log anything yourself."))
             }
+        // "Add workout" is for one that already happened; "Start workout" starts a live one, or returns to it.
+        case .workout: withAnimation(Self.sheetEase) { quickAction = .addWorkout }
+        case .startWorkout:
+            if model.activeWorkout != nil { session.present() }
+            else { withAnimation(Self.sheetEase) { quickAction = .workout } }
+        case .status: withAnimation(Self.sheetEase) { quickAction = .activityStatus }
+        case .journal: withAnimation(Self.sheetEase) { quickAction = .journal }
+        case .breathe: withAnimation(Self.sheetEase) { quickAction = .breathe }
+        case .liveHeartRate: withAnimation(Self.sheetEase) { quickAction = .live }
+        case .weight: pushOnToday(TabRoute.weight)
+        case .drink: pushOnToday(TabRoute.hydration)
+        // Straight to adding, as the Health card's button; the page itself is one tap back.
+        case .energy: pushOnToday(ForgeRoute.foodAdd)
+        case .sleep:
+            // The full Sleep screen with the add sheet open. It used to open the tab and stop there,
+            // so "Add entry, Sleep" promised something that did not exist (reported 2026-11-20).
+            withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)) { selectedTab = 3 }
+            tabPaths[3] = NavigationPath([TabRoute.sleepAdd])
+        case .labMarkers: routedPillar = .labBook
         }
     }
 

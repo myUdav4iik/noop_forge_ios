@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 import WhoopStore
 
@@ -15,7 +16,7 @@ struct FoodFavouritesBar: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 8) {
+            HStack(spacing: NoopMetrics.space2) {
                 ForEach(meals) { meal in
                     tile(motif: FoodSavedMealRow.motif(meal), title: meal.name,
                          detail: "\(FoodText.kcal(FoodLog.kcal(of: meal))) kcal") { logMeal(meal) }
@@ -34,25 +35,26 @@ struct FoodFavouritesBar: View {
         }
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.viewAligned)
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-        .padding(.horizontal, -16)
+        .contentMargins(.horizontal, NoopMetrics.space4, for: .scrollContent)
+        .padding(.horizontal, -NoopMetrics.space4)
     }
 
     private func tile(motif: FoodGroupMotif?, title: String, detail: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: NoopMetrics.space3) {
                 FoodThumbnail(motif: motif, size: 40)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                     Text(title).font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.text).lineLimit(1)
-                    Text(detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
+                    Text(detail).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary).lineLimit(1)
                 }
-                Image(systemName: "plus").font(ForgeFont.caption.weight(.bold)).foregroundStyle(ForgeColor.food)
+                // Logging is the page's action, so the plus wears the page's ink rather than the energy red.
+                Image(systemName: "plus").font(ForgeFont.caption.weight(.bold)).foregroundStyle(ForgeColor.nutritionInk)
             }
-            .padding(.leading, 8)
-            .padding(.trailing, 12)
-            .padding(.vertical, 8)
+            .padding(.leading, NoopMetrics.space2)
+            .padding(.trailing, NoopMetrics.space3)
+            .padding(.vertical, NoopMetrics.space2)
             .frame(maxWidth: 240, alignment: .leading)
-            .background(ForgeCardSurface(radius: ForgeRadius.card))
+            .forgeCard(padding: 0)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

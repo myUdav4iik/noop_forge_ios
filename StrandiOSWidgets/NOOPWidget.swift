@@ -66,17 +66,22 @@ struct NOOPWidgetView: View {
     /// read green here and red on the watch complication beside it. No score = no colour to sample, so
     /// the empty state keeps its own tint rather than sampling a fabricated 0.
     private var chargeColor: Color {
-        snap.recovery.map { StrandPalette.chargeRingColor(Double($0)) } ?? StrandPalette.textTertiary
+        snap.recovery.map { StrandPalette.chargeRingColor(Double($0)) } ?? emptyColor
     }
 
     /// Fixed domain accent — same as `TodayView.effortRing` (`StrandPalette.effortColor`), not the
-    /// value-sampled `effortTint` ramp the old footer bolt used.
+    /// value-sampled `effortTint` ramp the old footer bolt used. The redesign takes its Today dial colour.
     private var effortColor: Color {
-        snap.effort != nil ? StrandPalette.effortColor : StrandPalette.textTertiary
+        snap.effort != nil ? WidgetForge.effortTint : emptyColor
     }
 
     private var restColor: Color {
-        snap.rest != nil ? StrandPalette.restColor : StrandPalette.textTertiary
+        snap.rest != nil ? WidgetForge.restTint : emptyColor
+    }
+
+    /// No score: the redesign's missing grey, the classic tertiary text.
+    private var emptyColor: Color {
+        WidgetForge.isOn ? StrandPalette.organicMissing : StrandPalette.textTertiary
     }
 
     /// Effort centre/accessory text: pre-formatted #313 display when present, else whole-number 0–100.
@@ -149,7 +154,8 @@ struct NOOPWidgetView: View {
                                  ? AnyShapeStyle(StrandPalette.textTertiary)
                                  : AnyShapeStyle(HierarchicalShapeStyle.secondary))
             Text(text ?? "–")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(WidgetForge.figureFont(15, weight: .semibold,
+                                             classic: .system(size: 15, weight: .semibold, design: .rounded)))
                 .foregroundStyle(scoreStyle(hasValue: text != nil, tint: tint))
                 .minimumScaleFactor(0.7)
         }
@@ -309,7 +315,8 @@ struct NOOPWidgetView: View {
             vital(symbol: "battery.50", text: snap.batteryPct.map { "\($0)%" },
                   name: "Strap battery", spoken: snap.batteryPct.map { "\($0) percent" })
         }
-        .font(.caption2)
+        // Readings: the redesign sets them in the monospaced face at the caption's size.
+        .font(WidgetForge.isOn ? StrandFont.mono(11) : .caption2)
         .foregroundStyle(StrandPalette.textSecondary)
         .labelStyle(.titleAndIcon)
     }
@@ -345,8 +352,8 @@ struct NOOPWidgetView: View {
                           name: String? = nil, spoken: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text(value ?? "–")
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                WidgetForge.figure(value ?? "–", size: 20,
+                                   classic: .system(size: 20, weight: .semibold, design: .rounded))
                     .foregroundStyle(value == nil ? StrandPalette.textTertiary : tint)
                 if let unit, value != nil {
                     Text(unit).font(.caption2).foregroundStyle(StrandPalette.textTertiary)
@@ -363,7 +370,8 @@ struct NOOPWidgetView: View {
 
 // MARK: - WidgetScoreRing
 
-/// A static, widget-safe score ring: full-circle track + solid arc + centre number + caption.
+/// A static, widget-safe score ring: full-circle track + solid arc + centre number + caption. In the redesign it
+/// draws the segmented `WidgetForgeDial` in the same frame, with the same accessibility element.
 /// Deliberately avoids `GlowRing`'s draw-in `@State` animation — WidgetKit timelines don't reliably
 /// fire `onAppear`, so an animated ring can freeze empty (0 fill) until the next timeline rebuild.
 private struct WidgetScoreRing: View {
@@ -384,6 +392,22 @@ private struct WidgetScoreRing: View {
     }
 
     var body: some View {
+        Group {
+            // The redesign draws the segmented dial in the same frame; the classic ring stays as it shipped.
+            if WidgetForge.isOn {
+                WidgetForgeDial(text: text, fraction: fraction, tint: color, label: label, side: diameter)
+            } else {
+                classic
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(text.map { "\($0) out of \(accessibilityOutOf)" } ?? "unavailable"))
+    }
+
+    /// The shipped ring: round-capped arc on a faint full track, the figure in the rounded face.
+    private var classic: some View {
         VStack(spacing: 4) {
             ZStack {
                 Circle()
@@ -411,10 +435,76 @@ private struct WidgetScoreRing: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label))
-        .accessibilityValue(Text(text.map { "\($0) out of \(accessibilityOutOf)" } ?? "unavailable"))
+    }
+}
+
+// MARK: - The redesign's widget look
+
+/// The redesign's widget look (NOOP Forge), on while the phone's "New design" switch is: the app mirrors the switch
+/// into the App Group and `NOOPWidgetBundle.init` sets `NoopVisualStyle.skin` from it. Every widget keeps its classic
+/// drawing when it is off; these helpers answer the classic value unchanged in that case.
+enum WidgetForge {
+    static var isOn: Bool { NoopVisualStyle.skin == .forge }
+
+    /// The Effort and Rest dial colours of the redesign's Today (STYLE.md), or the chart style's domain colours.
+    static var effortTint: Color { isOn ? StrandPalette.organicEffort : StrandPalette.effortColor }
+    static var restTint: Color { isOn ? StrandPalette.organicRest : StrandPalette.restColor }
+
+    /// What a missing reading prints. The redesign writes "–" everywhere; the classic widgets keep their own mark.
+    static func dash(classic: String = "—") -> String { isOn ? "–" : classic }
+
+    /// A reading's face: monospaced in the redesign (`StrandFont.number`), the caller's classic font otherwise.
+    static func figureFont(_ size: CGFloat, weight: Font.Weight? = nil, classic: Font) -> Font {
+        isOn ? StrandFont.number(size, weight: weight) : classic
+    }
+
+    /// A reading as text: in the redesign digits monospaced and separators proportional (`StrandFont.numberText`), so
+    /// "10 300" and "81,3" do not gap; otherwise the value verbatim in the classic font, as it always was drawn.
+    static func figure(_ value: String, size: CGFloat, weight: Font.Weight? = nil, classic: Font) -> Text {
+        isOn ? StrandFont.numberText(value, size: size, weight: weight) : Text(verbatim: value).font(classic)
+    }
+}
+
+/// The redesign's segmented dial for the widgets (STYLE.md, "Dials"), the ring `ForgeTodayWidget` draws, measured by its
+/// circle so it fills the frame the classic ring took: 60 equal intervals, 65 % ink and 35 % gap, filled clockwise from
+/// twelve, the arc coloured and the figure neutral and monospaced. No glow, no shadow. A missing score shows an empty
+/// track and "–"; a measured zero shows "0". Drawing only: the caller owns the accessibility element.
+struct WidgetForgeDial: View {
+    /// The centre figure already formatted; nil when there is no score.
+    let text: String?
+    /// The sweep 0…1; nil draws the empty track only.
+    let fraction: Double?
+    let tint: Color
+    let label: String
+    /// The circle's diameter.
+    let side: CGFloat
+
+    var body: some View {
+        // STYLE.md sizes the stroke (0.064) and the figure (0.27) against a frame whose circle is 0.72 of it.
+        let pitch = CGFloat.pi * side / 60
+        let marks = StrokeStyle(lineWidth: side * 0.089, dash: [pitch * 0.65, pitch * 0.35])
+        VStack(spacing: 4) {
+            ZStack {
+                Circle().stroke(StrandPalette.textSecondary.opacity(0.24), style: marks)
+                if let fraction {
+                    Circle()
+                        .trim(from: 0, to: CGFloat(min(1, max(0, fraction))))
+                        .stroke(tint, style: marks)
+                        .rotationEffect(.degrees(-90))
+                }
+                StrandFont.numberText(text ?? "–", size: side * 0.375)
+                    .foregroundStyle(text == nil ? StrandPalette.textSecondary : StrandPalette.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(width: side * 0.79)
+            }
+            .frame(width: side, height: side)
+            Text(label)
+                .font(StrandFont.mono(side < 60 ? 9 : 11, weight: .medium))
+                .foregroundStyle(StrandPalette.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
     }
 }
 

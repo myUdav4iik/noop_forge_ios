@@ -123,7 +123,7 @@ struct ForgeAgeLessView: View {
                             Text(HealthspanSection.componentName(c.component))
                                 .font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text)
                             Spacer()
-                            Text(HealthspanSection.signedYears(c.years)).font(ForgeFont.figure(15))
+                            ForgeFont.figureText(HealthspanSection.signedYears(c.years), size: 15)
                                 .foregroundStyle(c.years <= 0 ? ForgeColor.chargeInk : ForgeColor.effortInk)
                             Image(systemName: "chevron.right").font(.system(.caption, weight: .semibold))
                                 .foregroundStyle(ForgeColor.tertiary)
@@ -150,7 +150,7 @@ struct ForgeAgeLessView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("A different question").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(vo2.formatted(.number.precision(.fractionLength(0)))).font(ForgeFont.rounded(34, .bold))
+                ForgeFont.figureText(vo2.formatted(.number.precision(.fractionLength(0))), size: 34)
                     .foregroundStyle(ForgeColor.text)
                 Text("fitness (VO₂max)").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }
@@ -325,7 +325,7 @@ struct ForgeAgeLessSummary: View {
                     let age = week.result.healthspanAge, actual = week.result.chronologicalAge
                     let projected = week.pace.map { HealthspanEngine.projectedAge(currentAge: age, pace: $0) }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(HealthspanSection.years(age)).font(ForgeFont.rounded(34, .bold))
+                        ForgeFont.figureText(HealthspanSection.years(age), size: 34)
                             .foregroundStyle(age <= actual ? ForgeColor.chargeInk : ForgeColor.effortInk)
                         Text("AgeLess age · actual \(HealthspanSection.years(actual))").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                     }
@@ -370,7 +370,7 @@ struct ForgeAgeLessLevers: View {
                     }
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(HealthspanSection.signedNumber(lever.years)).font(ForgeFont.figure(22)).foregroundStyle(ForgeColor.chargeInk)
+                        ForgeFont.figureText(HealthspanSection.signedNumber(lever.years), size: 22).foregroundStyle(ForgeColor.chargeInk)
                         Text("years").font(ForgeFont.caption).foregroundStyle(ForgeColor.tertiary)
                     }
                 }

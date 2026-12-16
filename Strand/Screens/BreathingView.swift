@@ -1453,8 +1453,7 @@ private struct CalmModeView: View {
                         Text("target")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
-                        Text(controller.calmTargetBpm.map { String(format: "%.0f", $0) } ?? "—")
-                            .font(StrandFont.number(22))
+                        StrandFont.numberText(controller.calmTargetBpm.map { String(format: "%.0f", $0) } ?? "—", size: 22)
                             .foregroundStyle(StrandPalette.restBright)
                     }
                     Spacer()

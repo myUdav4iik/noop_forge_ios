@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 
 /// The day's food note on the Food page (owner, 2026-11-21): the day's note large, the week's and month's beside
@@ -45,7 +46,7 @@ struct FoodNoteCard: View {
                             Text(note.map { FoodText.noteWord($0.score) } ?? "–")
                                 .font(ForgeFont.cardTitle).foregroundStyle(FoodQualityRing.tint(note?.score))
                         }
-                        HStack(spacing: 16) {
+                        HStack(spacing: NoopMetrics.space4) {
                             small(String(localized: "Last 7 days"), week)
                             small(String(localized: "Month"), month)
                         }
@@ -78,7 +79,7 @@ struct FoodNoteCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -90,8 +91,7 @@ struct FoodNoteCard: View {
     private func small(_ title: String, _ note: FoodQuality.Note?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-            Text(note.map { FoodText.note($0.score) } ?? "–")
-                .font(ForgeFont.rounded(20, .semibold)).foregroundStyle(FoodQualityRing.tint(note?.score)).monospacedDigit()
+            ForgeFont.figureText(note.map { FoodText.note($0.score) } ?? "–", size: 20).foregroundStyle(FoodQualityRing.tint(note?.score))
         }
         .accessibilityElement(children: .combine)
     }

@@ -180,13 +180,20 @@ struct AddDeviceWizard: View {
     var body: some View {
         VStack(spacing: 0) {
             if NoopVisualStyle.skin == .forge {
+                #if os(iOS)
+                wizardControls
+                #else
                 forgeHeader
+                #endif
             } else {
                 header
                 Divider().overlay(StrandPalette.hairline)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: NoopMetrics.gap) {
+                    #if os(iOS)
+                    if usesForgeDevices { wizardHeading }
+                    #endif
                     if type == .oura {
                         // The Oura type runs its OWN step machine (gate -> prep -> pick -> confirm ->
                         // adopting/failed), NOT the generic prep/pick/confirm. Parity with the Android flow.
@@ -200,10 +207,13 @@ struct AddDeviceWizard: View {
                         }
                     }
                 }
-                .padding(20)
+                .padding(usesForgeDevices ? NoopMetrics.screenHPadding : NoopMetrics.space5)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             #if os(iOS)
+            // Start the next page at its instructions, even after scrolling to the last device.
+            // The wizard owns the scans, drafts and consent outside this scroll view.
+            .id(usesForgeDevices ? page : nil)
             // #697/#horizontal-swipe parity, see ScreenScaffold.
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             #endif
@@ -286,6 +296,68 @@ struct AddDeviceWizard: View {
         .padding(20)
     }
 
+    #if os(iOS)
+    private enum WizardPage: Hashable {
+        case device(Step)
+        case ring(OuraStep, advanced: Bool)
+    }
+
+    private var page: WizardPage {
+        type == .oura ? .ring(ouraStep, advanced: ouraAdvancedKeyMode) : .device(step)
+    }
+
+    /// Keep navigation reachable while the larger question and guidance scroll with the step.
+    private var wizardControls: some View {
+        HStack(spacing: NoopMetrics.space2) {
+            if showBack {
+                Button(action: goBack) {
+                    Image(systemName: "chevron.backward")
+                        .frame(minWidth: NoopButtonMetrics.minHitTarget, minHeight: NoopButtonMetrics.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Back")
+            }
+            if type != .oura {
+                Text("Step \(forgeStepIndex + 1) of 4")
+                    .font(ForgeFont.metadata)
+                    .foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Button { stopAllScans(); onClose() } label: {
+                Image(systemName: "xmark")
+                    .frame(minWidth: NoopButtonMetrics.minHitTarget, minHeight: NoopButtonMetrics.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Close")
+        }
+        .font(ForgeFont.headerSymbol)
+        .foregroundStyle(ForgeColor.accent)
+        .padding(.horizontal, NoopMetrics.space2)
+        .padding(.top, NoopMetrics.space2)
+    }
+
+    private var wizardHeading: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+            if type != .oura {
+                HStack(spacing: NoopMetrics.space1) {
+                    ForEach(0..<4, id: \.self) { index in
+                        Capsule().fill(index <= forgeStepIndex ? ForgeColor.accent : ForgeColor.fill)
+                            .frame(height: NoopMetrics.space1)
+                    }
+                }
+                .accessibilityHidden(true)
+                .padding(.bottom, NoopMetrics.space2)
+            }
+            Text(headerTitle).font(ForgeFont.headerTitle).foregroundStyle(ForgeColor.text)
+                .accessibilityAddTraits(.isHeader)
+            if let sub = headerSubtitle {
+                Text(sub).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    #else
     /// The new design's head: Close or Back, where the wearer is, the question in large type.
     private var forgeHeader: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space3) {
@@ -327,6 +399,7 @@ struct AddDeviceWizard: View {
         .padding(.horizontal, 20)
         .padding(.top, NoopMetrics.space2)
     }
+    #endif
 
     private var forgeStepIndex: Int {
         switch step {
@@ -436,6 +509,44 @@ struct AddDeviceWizard: View {
                 step = .prep
             }
         } label: {
+            #if os(iOS)
+            if usesForgeDevices {
+                deviceTypeLabel(t, icon: icon, title: title, subtitle: subtitle)
+            } else {
+                standardTypeLabel(t, icon: icon, title: title, subtitle: subtitle)
+            }
+            #else
+            standardTypeLabel(t, icon: icon, title: title, subtitle: subtitle)
+            #endif
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title). \(subtitle)")
+    }
+
+    #if os(iOS)
+    private func deviceTypeLabel(_ t: DeviceType, icon: String, title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+            HStack(spacing: NoopMetrics.space2) {
+                Image(systemName: icon)
+                    .foregroundStyle(forgeTint(t))
+                    .accessibilityHidden(true)
+                Text(title).foregroundStyle(ForgeColor.text)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(ForgeFont.caption)
+                    .foregroundStyle(ForgeColor.secondary)
+                    .accessibilityHidden(true)
+            }
+            .font(ForgeFont.cardTitle)
+            Text(subtitle).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .forgeCard()
+        .contentShape(Rectangle())
+    }
+    #endif
+
+    private func standardTypeLabel(_ t: DeviceType, icon: String, title: String, subtitle: String) -> some View {
             HStack(spacing: 14) {
                 if NoopVisualStyle.skin == .forge {
                     Image(systemName: icon)
@@ -466,9 +577,6 @@ struct AddDeviceWizard: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frostedCardSurface(cornerRadius: 14)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(title). \(subtitle)")
     }
 
     private func forgeTint(_ t: DeviceType) -> Color {
@@ -486,14 +594,16 @@ struct AddDeviceWizard: View {
     @ViewBuilder private var prepStep: some View {
         if let type, type != .oura {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 14) {
-                    Image(systemName: typeIcon(type))
-                        .font(.system(size: 30))
-                        .foregroundStyle(StrandPalette.accent)
-                        .accessibilityHidden(true)
-                    Text(typeTitle(type)).font(StrandFont.title2)
-                        .foregroundStyle(StrandPalette.textPrimary)
-                    Spacer()
+                if !usesForgeDevices {
+                    HStack(spacing: 14) {
+                        Image(systemName: typeIcon(type))
+                            .font(.system(size: 30))
+                            .foregroundStyle(StrandPalette.accent)
+                            .accessibilityHidden(true)
+                        Text(typeTitle(type)).font(StrandFont.title2)
+                            .foregroundStyle(StrandPalette.textPrimary)
+                        Spacer()
+                    }
                 }
 
                 if type == .whoop5mg {
@@ -1758,8 +1868,36 @@ private struct OuraPickList: View {
 private struct ScanStatusBar: View {
     let searching: Bool
     let onRescan: () -> Void
+
     var body: some View {
-        HStack(spacing: 8) {
+        #if os(iOS)
+        if usesForgeDevices {
+            DeviceLine {
+                HStack(spacing: NoopMetrics.space2) {
+                    if searching { ProgressView().accessibilityHidden(true) }
+                    Text(searching ? "Searching…" : "Idle")
+                        .font(ForgeFont.body)
+                        .foregroundStyle(ForgeColor.secondary)
+                }
+            } trailing: {
+                Button(action: onRescan) {
+                    Label("Rescan", systemImage: "arrow.clockwise")
+                        .font(ForgeFont.body.weight(.semibold))
+                        .frame(minHeight: NoopMetrics.controlHeight)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(ForgeColor.accent)
+            }
+        } else {
+            standardBar
+        }
+        #else
+        standardBar
+        #endif
+    }
+
+    private var standardBar: some View {
+        HStack(spacing: NoopMetrics.space2) {
             StatePill(searching ? "Searching…" : "Idle",
                       tone: searching ? .accent : .neutral,
                       pulsing: searching)
@@ -1779,10 +1917,13 @@ private struct SearchingCard: View {
     var whoopHint: Bool = false
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ProgressView().appleInspiredTint("deviceSetup")
-            Text("Searching…")
-                .font(StrandFont.body)
-                .foregroundStyle(StrandPalette.textPrimary)
+            // On iPhone the status bar owns the scan state, including idle scans with no results.
+            if !usesForgeDevices {
+                ProgressView().appleInspiredTint("deviceSetup")
+                Text("Searching…")
+                    .font(StrandFont.body)
+                    .foregroundStyle(StrandPalette.textPrimary)
+            }
             Text("Make sure it's awake and not connected elsewhere.")
                 .font(StrandFont.subhead)
                 .foregroundStyle(StrandPalette.textSecondary)

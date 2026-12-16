@@ -46,21 +46,17 @@ struct StudioOfferCard: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: NoopMetrics.space2) {
                 Button(action: onTake) {
                     Text(String(localized: "Take it"))
                         .font(.system(.callout, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(ForgeColor.trainingAccent)
-                .modifier(StudioProminentText())
+                .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.trainingAccent, onTint: ForgeColor.onTrainingAccent))
                 Button(action: onKeep) {
                     Text(String(localized: "Keep my plan"))
                         .font(.system(.callout))
-                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.trainingAccent))
             }
         }
         .forgeCard()

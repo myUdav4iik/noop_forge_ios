@@ -289,7 +289,7 @@ struct ForgeEnergyView: View {
 
     private func figure(_ color: Color, _ title: String, _ value: Double?) -> some View {
         VStack(spacing: 4) {
-            Text(value.map(kcal) ?? "–").font(ForgeFont.figure(22)).foregroundStyle(ForgeColor.text)
+            ForgeFont.figureText(value.map(kcal) ?? "–", size: 22).foregroundStyle(ForgeColor.text)
                 .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
                 .contentTransition(.numericText())
             HStack(spacing: 4) {
@@ -352,7 +352,7 @@ struct ForgeEnergyView: View {
                     Text(title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
                     if let info { info.frame(width: 28, height: 20) }
                     Spacer(minLength: 8)
-                    Text(value.map(kcal) ?? "–").font(ForgeFont.figure(17)).foregroundStyle(ForgeColor.text)
+                    ForgeFont.figureText(value.map(kcal) ?? "–", size: 17).foregroundStyle(ForgeColor.text)
                         .monospacedDigit()
                     Text(verbatim: "kcal").font(.system(.caption2, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                 }
@@ -697,8 +697,7 @@ struct ForgeEnergyRing: View {
                     .padding(.horizontal, line + 6)
             } else {
                 VStack(spacing: 0) {
-                    Text(verbatim: totalText)
-                        .font(ForgeFont.rounded(compact ? 21 : 36, .bold)).foregroundStyle(ForgeColor.text)
+                    ForgeFont.figureText(totalText, size: compact ? 21 : 36).foregroundStyle(ForgeColor.text)
                         .lineLimit(1).minimumScaleFactor(0.6).monospacedDigit()
                         .contentTransition(.numericText())
                     Text(verbatim: "kcal").font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
@@ -765,7 +764,7 @@ struct ForgeScaleCard: View {
                             .font(.body).foregroundStyle(ForgeColor.text).fixedSize(horizontal: false, vertical: true)
                     }
                     HStack {
-                        Button("Adjust") { act(.accept) }.buttonStyle(.borderedProminent).tint(ForgeColor.accent)
+                        Button("Adjust") { act(.accept) }.buttonStyle(.noopProminent).tint(ForgeColor.accent)
                         Button("Not now") { act(.decline) }.buttonStyle(.bordered)
                     }
                 case "active":

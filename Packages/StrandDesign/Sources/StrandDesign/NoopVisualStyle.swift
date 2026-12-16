@@ -88,11 +88,11 @@ public enum NoopVisualStyle {
         var hex: ForgeProfileHex {
             func pair(_ light: String, _ dark: String) -> ChromeHex.Pair { .init(light: light, dark: dark) }
             switch self {
-            // Apple's neutral greys and pure white cards: the accent and the data carry the colour.
+            // Cool paper and graphite keep the score colours separate from the page.
             case .colorful:
-                return .init(canvas: pair("#F2F2F7", "#000000"), surface: pair("#FFFFFF", "#1C1C1E"),
-                             surfaceTop: pair("#FFFFFF", "#1F1F21"), surfaceBottom: pair("#FBFBFD", "#19191B"),
-                             inset: pair("#E9E9EE", "#2C2C2E"), border: pair("#AEAEB2", "#636366"),
+                return .init(canvas: pair("#F1F3F6", "#0D0E12"), surface: pair("#FFFFFF", "#1C1E25"),
+                             surfaceTop: pair("#FFFFFF", "#1F2129"), surfaceBottom: pair("#FCFCFD", "#191B22"),
+                             inset: pair("#E6EAF0", "#282B34"), border: pair("#AEAEB2", "#636366"),
                              borderHighlight: pair("#FFFFFF", "#48484A"), divider: pair("#AEAEB2", "#636366"))
             case .stone:
                 return .init(canvas: ForgeHex.canvas, surface: ForgeHex.surface, surfaceTop: ForgeHex.surfaceTop,
@@ -158,6 +158,12 @@ public enum NoopVisualStyle {
     public static let surfaceTop = token(ChromeHex.surfaceTop, forge: ForgeHex.surfaceTop, profile: \.surfaceTop)
     public static let surfaceBottom = token(ChromeHex.surfaceBottom, forge: ForgeHex.surfaceBottom, profile: \.surfaceBottom)
     public static let inset = token(ChromeHex.inset, forge: ForgeHex.inset, profile: \.inset)
+
+    /// The same outline for a metric tile, a grouped list or a dashboard card. A fully transparent
+    /// surface also loses its outline. Increased Contrast restores the full border colour.
+    public static func cardEdge(opacity: Double, contrast: ColorSchemeContrast) -> Color {
+        border.opacity(opacity * (contrast == .increased ? 1 : 0.32))
+    }
 
     public static let border = token(ChromeHex.border, forge: ForgeHex.border, profile: \.border)
     public static let borderHighlight = token(ChromeHex.borderHighlight, forge: ForgeHex.borderHighlight, profile: \.borderHighlight)

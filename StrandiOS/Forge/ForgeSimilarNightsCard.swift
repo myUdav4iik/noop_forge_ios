@@ -13,13 +13,10 @@ struct ForgeSimilarNightsCard: View {
     var body: some View {
         Group {
             if let words {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "moon.stars").foregroundStyle(ForgeColor.restInk)
-                            .accessibilityHidden(true)
-                        Text(words.title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
-                            .accessibilityAddTraits(.isHeader)
-                    }
+                VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                    Text(words.title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     Text(words.summary).font(ForgeFont.body).foregroundStyle(ForgeColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                     if let evening = words.evening {
@@ -30,7 +27,7 @@ struct ForgeSimilarNightsCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .forgeCard(radius: ForgeRadius.card, padding: 16)
+                .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
             }
         }
         .task(id: "\(day)-\(repo.refreshSeq)") { words = await repo.similarNights(day: day) }

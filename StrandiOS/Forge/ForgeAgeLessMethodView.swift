@@ -15,7 +15,8 @@ struct ForgeAgeLessMethodView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("It is a model, and you should know what it is made of.")
-                    .font(ForgeFont.rounded(24, .semibold)).foregroundStyle(ForgeColor.text)
+                    .font(.system(.title2, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
                 ForgeGroup {
                     ForEach(Array(all.enumerated()), id: \.offset) { _, c in
                         let has = week.inputs.value(c) != nil

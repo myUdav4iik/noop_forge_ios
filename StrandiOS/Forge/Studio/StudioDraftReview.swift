@@ -83,7 +83,7 @@ struct StudioDraftReview: View {
                 } label: {
                     Label(String(localized: "Ask the coach to apply them"), systemImage: "sparkles")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.trainingAccent))
             }
         }
     }
@@ -108,17 +108,15 @@ struct StudioDraftReview: View {
             Button(role: .destructive) {
                 Task { working = true; await studio.discard(plan, repo: repo); dismiss() }
             } label: {
-                Text(String(localized: "Discard")).frame(maxWidth: .infinity).padding(.vertical, 12)
+                Text(String(localized: "Discard"))
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.destructive))
             Button {
                 Task { working = true; await studio.activate(checked.plan, repo: repo); dismiss() }
             } label: {
-                Text(String(localized: "Start plan")).frame(maxWidth: .infinity).padding(.vertical, 12)
+                Text(String(localized: "Start plan"))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(ForgeColor.trainingAccent)
-            .modifier(StudioProminentText())
+            .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.trainingAccent, onTint: ForgeColor.onTrainingAccent))
         }
         .disabled(working)
         .padding(.horizontal, 16).padding(.vertical, 10)

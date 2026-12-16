@@ -2,6 +2,7 @@
 import SwiftUI
 import PhotosUI
 import StrandCore
+import StrandDesign
 
 /// Describing or photographing a meal for the coach (decision 2026-11-08). The coach names foods and amounts, the
 /// database gives the nutrients, and the wearer checks every line before it goes into the cart.
@@ -30,12 +31,19 @@ struct FoodDescribeSheet: View {
                             Label(photoData == nil ? "Add a photo" : "Photo added", systemImage: "camera")
                         }
                     }
-                    Button(action: identify) {
-                        if working { ProgressView() } else { Text("Find the foods") }
-                    }
-                    .disabled(working || (text.trimmingCharacters(in: .whitespaces).isEmpty && photoData == nil))
                 } footer: {
                     Text("Your words and the photo go to your coach's provider. Forge takes the nutrients from its own database. Amounts from a photo are estimates.")
+                }
+                // The sheet's one main action, standing free under what it sends, in the tab's own colour as the add
+                // sheet's button; while the coach reads, the glyph ramp says it is working.
+                Section {
+                    Button(action: identify) {
+                        if working { ForgeWorkingGlyphs(tint: ForgeColor.onNutritionAccent) } else { Text("Find the foods") }
+                    }
+                    .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.nutritionAccent, onTint: ForgeColor.onNutritionAccent))
+                    .disabled(working || (text.trimmingCharacters(in: .whitespaces).isEmpty && photoData == nil))
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
                 if failed {
                     Section { Text("The coach did not answer. Try again or add the foods yourself.").foregroundStyle(ForgeColor.secondary) }
@@ -44,10 +52,13 @@ struct FoodDescribeSheet: View {
                     Section("Check before adding") {
                         ForEach($lines) { $line in
                             LabeledContent(line.item.name) {
-                                HStack(spacing: 4) {
+                                HStack(spacing: NoopMetrics.space1) {
                                     TextField("g", value: $line.grams, format: .number.precision(.fractionLength(0)))
                                         .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(minWidth: 56)
+                                        .monospacedDigit()
                                     Text("g · \(FoodText.kcal(line.totals[.energyKcal])) kcal").foregroundStyle(ForgeColor.secondary)
+                                        .monospacedDigit()
+                                        .contentTransition(.numericText())
                                 }
                             }
                         }
@@ -68,6 +79,8 @@ struct FoodDescribeSheet: View {
             }
             .task(id: photo) { photoData = try? await photo?.loadTransferable(type: Data.self) }
         }
+        // The Nutrition tab's own ink for Add, Cancel and the photo picker (one colour per place, review 2026-11-28).
+        .tint(ForgeSection.nutrition.accent)
     }
 
     private func cancel() { dismiss() }

@@ -1049,8 +1049,7 @@ private struct FitnessAgeSection: View {
                     if let vo2 = vo2max {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text("VO₂max").strandOverline()
-                            Text(String(format: "%.0f", vo2))
-                                .font(StrandFont.number(30))
+                            StrandFont.numberText(String(format: "%.0f", vo2), size: 30)
                                 .foregroundStyle(StrandPalette.metricCyan)
                             Text("ml/kg/min")
                                 .font(StrandFont.footnote)

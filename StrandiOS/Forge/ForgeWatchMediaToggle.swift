@@ -11,23 +11,26 @@ struct ForgeWatchMediaToggle: View {
     @ObservedObject private var media = ExerciseMediaStore.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             Toggle(isOn: Binding(get: { enabled }, set: { on in
                 enabled = on
                 NotificationCenter.default.post(name: WatchMediaPrefs.changedNotification, object: nil)
             })) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                     Text("Exercise animations on Apple Watch")
-                        .font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                        .font(.system(.body)).foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text("Copies small animations of the exercises in your routines to your watch, up to 40 MB. They go from your iPhone to your watch only.")
-                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .tint(ForgeColor.accent)
+            // The Settings pages' switch colour (`SettingsToggleRow`).
+            .toggleStyle(.switch)
+            .tint(StrandPalette.chargeColor)
             if enabled && !media.isAvailable {
                 Text("Download the exercise media on the Exercise media page first. Your watch gets the animations after that.")
-                    .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    .font(.system(.footnote)).foregroundStyle(ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

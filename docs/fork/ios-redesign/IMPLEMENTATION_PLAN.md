@@ -1,0 +1,187 @@
+# NOOP Forge · iPhone performance, sleep and ASCII Horizon
+
+Planned 2026-12-16. Implementation has not started. Check a box only after verifying the result.
+Record evidence and remaining gaps in [STATE.md](../STATE.md). Track individual screens in the
+[inventory](INVENTORY.md).
+
+Analysis migration required: no. This checkpoint documents the plan. Phase 5 has a separate decision
+if the investigation leads to a scoring change.
+
+Use [STYLE.md](../../../STYLE.md) and the [original redesign plan](PLAN.md) for visual details.
+The December 16 brief replaces two earlier header choices. Lead with the date and show only a sliders
+icon for customization. Follow the [fork rules](../AGENT_RULES.md) for Apple platforms and verification.
+
+## 0. Local checkpoints before every change
+
+- [ ] Inspect staged, unstaged and untracked work on the current branch. Preserve existing work and
+      identify unrelated changes before staging anything. Capture baseline screenshots and measurements.
+- [ ] **Before every UI or backend change, create a local checkpoint commit** and record its hash and
+      scope. Repeat within a phase when starting another change. Keep UI and backend work separate.
+- [ ] After each change, run focused checks, inspect the diff and commit the verified result locally.
+      Keep unrelated work out of feature commits. No push, release or tag is part of this plan.
+
+## 1–2. Reproduce and fix scrolling problems first
+
+- [ ] Profile Today, Sleep, Deep Timeline and a long dashboard on an iPhone. Repeat while syncing,
+      receiving live heart rate, opening the editor and returning from a detail screen.
+- [ ] Record the device, OS, data volume, refresh rate, frame stalls and main-thread work in Instruments.
+      Distinguish dropped frames from a gesture intercepting the drag.
+- [ ] Inspect `ForgeTodayView` for repeated refreshes, pinned-bar updates, automatic scrolling and
+      high-priority long presses. Check chart drags, tile menus and editing gestures separately.
+- [ ] Fix measured causes. Limit live updates to affected views, move expensive reads and calculations
+      off the main thread, reuse chart geometry and artwork, and defer offscreen work where useful.
+- [ ] Repeat the same trace after each fix and after adding artwork. A vertical swipe starting on a
+      dial, chart or tile should scroll without opening the editor. Sync must preserve scroll position.
+
+Proposed targets are smooth 60 fps, up to 120 fps on ProMotion when available, immediate tab feedback
+and under 200 ms to show cached details. Report measured results and remaining hitches.
+
+## 3–4. Investigate the sleep mismatch and explain the score
+
+A score above 80 was reported for a night that felt closer to 30. Start with the December 15,
+2026 report and confirm the local wake date. The actual night has not been inspected.
+
+- [ ] Trace the displayed value through `DashboardRestScore`. Identify the source, wake date, last
+      completed sync and whether the score was imported, calculated locally or carried from an earlier night.
+- [ ] Compare the detected start and end, time awake, gaps between sleep fragments, naps, missing
+      measurements and corrections with the overnight timeline. Check whether quiet wakefulness was
+      counted as sleep. Keep the investigation on device.
+- [ ] For local scores, reproduce the breakdown from the stored inputs used by `AnalyticsEngine.Rest`.
+      Current weights are duration versus need 50%, efficiency 20%, deep and REM contribution 20%,
+      and consistency 10%. Do not apply this breakdown to an imported percentage.
+- [ ] Show the night, source and data coverage beside the score. Label older readings and pending sync.
+      Explain any confidence warning using observed gaps. Avoid an invented confidence percentage.
+- [ ] Surface the existing *How did you sleep?* choices (Poorly, Okay, Rested) beside the measured
+      result. Preserve the journal response separately. Offer **Review night** and **Correct sleep times**.
+- [ ] Verify the same night and source across Today, Sleep, Trends, widgets and Watch. Cover partial
+      sync, imported nights, missing stages, fragmented sleep, manual corrections and day rollover.
+
+## 5. Change analysis only if the evidence supports it
+
+- [ ] Classify the mismatch as a display issue, source selection, sleep detection, score calculation
+      or a difference between the estimate and the wearer's experience. Record unresolved causes.
+- [ ] Reproduce any defect with regression tests. Evaluate proposed formula changes across multiple
+      varied nights. Keep personalized estimates experimental until validated.
+- [ ] Record the migration decision. Presentation-only work requires no migration. If stored results
+      can become stale, follow the current analysis recipe and rebuild rules, preserve raw inputs and
+      wearer corrections, and verify downstream Recovery. Recheck release status before any version bump.
+
+## 6. Shared ASCII components
+
+- [ ] Audit existing `ScoreRing`, `ForgeKit`, `ForgeAscii` and StrandDesign components before adding any.
+      Reuse semantic tokens, system monospaced figures, native symbols and localized units.
+- [ ] Standardize circular scores in ASCII mode with the 60 intervals, partial final tick and clockwise
+      sweep from STYLE.md. Preserve the existing score scale, formatter and other saved ring styles.
+- [ ] Provide shared segmented bars, histograms, heatmaps, sparklines and metric tiles where needed.
+      Distinguish loading, missing, zero and populated values visually and through VoiceOver.
+
+## 7. Rebuild the home screen
+
+Proposed reading order, with illustrative data and abbreviated controls for the sketch only.
+
+```text
+Wed, Dec 16  ⌄                   Alerts   +   Settings
+
+             .  :+###*:.      .    .
+       .:++**###%%%%%%###*++:.   .
+          .  .  :-===-: .  .
+
+       72                41                82
+    Recovery           Strain            Sleep
+
+● Connected · 84%                          Sliders icon
+
+Deep Timeline                                       ›
+  ─────╮    ╭──╮      ╭╮   ╭──────╮
+       ╰────╯  ╰──────╯╰───╯      ╰────
+  00       04       08       12       16       20
+
+HRV                Resting HR             Steps
+48 ms              56 bpm                 7,482
+▂▃▂▅▆▄▇            ▆▅▄▃▅▂▃                ▂▃▅▆▇██
+
+Your day
+14:32   Walking                              24 min
+12:15   Lunch                              620 kcal
+```
+
+- [ ] Remove the redundant Today heading. Keep date navigation, unread indicator, Add and Settings.
+- [ ] Use an icon-only sliders button with a 44 × 44 pt hit target and a **Customize Today** VoiceOver
+      label. Preserve long press, Cancel, Add a widget, Done and accessible alternatives to dragging.
+- [ ] Keep one shallow illustration, three equal dials, compact connection and battery status, then
+      the Deep Timeline entry. Preserve saved layouts, visibility choices and the pinned score bar.
+- [ ] Show calibration progress once near its dial. Put the explanation behind a tap. Resolve repeated
+      advice from the same data and clock so it never appears twice in the day card and feed.
+- [ ] Use aligned statistics, short trends and a chronological event feed. Check the narrowest layout,
+      large text, empty data and the final row above the tab bar.
+
+## 8. Give Deep Timeline a one-tap entry
+
+- [ ] Reuse `ForgeDayHeartWidget` and `TabRoute.fullDayChart` for a full-width preview below the dials.
+      Avoid duplicating an existing tile. Keep a direct entry when the event feed is hidden.
+- [ ] Use **Deep Timeline** consistently in Home, Health and search. Keep **Your day** for the event
+      feed. Preserve the selected date and return to the same scroll position.
+- [ ] Audit `FullDayChartView` and fill gaps in zoom, reset, day navigation, time ranges, metric layers,
+      synchronized inspection and sleep, workout, meal and journal annotations. Show missing intervals.
+- [ ] Test one-handed scrolling, deliberate chart inspection and an accessible alternative to gestures.
+
+## 9–10. Backgrounds and chart consistency
+
+- [ ] Start with original ASCII clouds and a blue-white halftone texture inspired by the
+      [dot pattern](https://pl.pinterest.com/pin/533113674656469072/) and
+      [clouds](https://pl.pinterest.com/pin/1073123417614163313/). Compare against the actual images
+      during design review. Only the public preview descriptions were available during planning.
+- [ ] Offer Horizon, Clouds, Halftone and Minimal first. Explore Solar, Night Sky, intensity, density,
+      time-of-day variants and optional on-device photo conversion later. Preserve existing themes and photos.
+- [ ] Fade artwork into the canvas above the readings. Exclude decoration from hit testing and VoiceOver.
+      Keep detail forms quiet. Check contrast in both themes.
+- [ ] Audit every circular graphic across Recovery, Sleep, Strain, Health, Training, Nutrition, goals,
+      Day Reserve and widgets. Use the same dial conventions wherever the value represents progress.
+- [ ] Keep precise continuous heart-rate traces. Align ticks, units, labels and cursor behavior. Use
+      segmented bars for load and progress, stage bands for sleep and compact histograms for weekly data.
+
+## 11. Make the existing inactivity buzz easier to use
+
+Current iPhone path is **Settings → Alerts and reminders**. Both **Enable wrist alerts** and
+**Enable inactivity reminder** must be on. The detector infers stillness from motion during history
+sync, so the buzz can lag by one or more syncs.
+
+- [ ] Surface **Move reminder** in settings search and offer a Home shortcut. Reuse `InactivityPrefs`,
+      `SedentaryDetector` and the existing vibration path. Keep it opt-in.
+- [ ] Group the threshold (15–120 minutes, default 45), repeat interval, strength, active hours and
+      quiet hours. Show the last check and the reason a buzz is blocked when known.
+- [ ] Verify worn status, cooldown, sleep and workout suppression, stale motion, reconnect and quiet
+      hours across midnight. Add missing safeguards and test a user-triggered vibration and one-hour snooze.
+- [ ] Verify timing, delivery and duplicate prevention on a real strap. Record model, sync timing and
+      observed results. Consider optional movement-break history after verification.
+
+## 12. Add restrained motion
+
+- [ ] Follow [Apple motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion)
+      and STYLE.md. Use a single artwork entrance, score sweep and subtle press feedback. Keep digits
+      readable immediately. Try a native transition from the preview into Deep Timeline.
+- [ ] Keep cloud drift brief and let it settle. Avoid looping decoration, replay on scrolling and
+      moving controls. Stop offscreen work. Respect Reduce Motion, Low Power Mode and quiet motion.
+- [ ] Recheck scrolling before considering extra day transitions or a brief goal celebration.
+
+## 13. Optional follow-ups
+
+These are suggestions for later prioritization. Assess analysis impact separately for each.
+
+- [ ] Personal energy check-ins compared with experimental Day Reserve.
+- [ ] Yearly heatmap for sleep, recovery, strain, stress, HRV and training.
+- [ ] Score explanations and data coverage across all metrics.
+- [ ] Morning, Work, Training, Evening and Minimal dashboard profiles.
+- [ ] Sleep discrepancy history pairing journal ratings with that night's score and source.
+
+## 14. Final verification
+
+- [ ] Run focused package and app tests, source hygiene and localization checks. Build NOOPiOS and,
+      for shared changes, Strand on macOS. Verify affected widgets and Watch surfaces.
+- [ ] Capture before-and-after iPhone screenshots for every changed screen with matching data. Check
+      light and dark themes, narrow widths, large text, long translations, VoiceOver, Reduce Motion,
+      Increase Contrast and Reduce Transparency.
+- [ ] Test full scroll range, editor cancel and save, deep links, offline use, sync, missing records,
+      saved appearances and layout persistence. Repeat the performance traces from phases 1–2.
+- [ ] Record test results, hardware coverage, unresolved sleep findings and local checkpoint hashes
+      in the project state. Leave unverified work unchecked.

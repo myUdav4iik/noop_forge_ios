@@ -1957,8 +1957,7 @@ struct WorkoutsView: View {
     }
 
     private func cell(_ text: String, width: CGFloat, color: Color? = nil) -> some View {
-        Text(text)
-            .font(StrandFont.number(13, weight: .regular))
+        StrandFont.numberText(text, size: 13, weight: .regular)
             .foregroundStyle(color ?? (text == "–" ? StrandPalette.textTertiary : StrandPalette.textPrimary))
             .frame(width: width, alignment: .trailing)
     }

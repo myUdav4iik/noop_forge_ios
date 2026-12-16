@@ -41,7 +41,7 @@ struct StudioPictureTile: View {
                         .accessibilityHidden(true)
                 }
                 Text(title)
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .font(.system(.subheadline, weight: .semibold))
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -86,7 +86,7 @@ struct StudioStartSheet: View {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(String(localized: "New plan"))
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .font(ForgeFont.headerTitle)
                             .foregroundStyle(ForgeColor.text)
                             .accessibilityAddTraits(.isHeader)
                         Text(String(localized: "One plan for all your training, fitted to your goals and your week."))
@@ -102,7 +102,7 @@ struct StudioStartSheet: View {
                             HStack(alignment: .bottom, spacing: 12) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(String(localized: "Quick start"))
-                                        .font(.system(.title, design: .rounded, weight: .bold))
+                                        .font(.system(.title, weight: .bold))
                                     Text(String(localized: "Your goals, your time, done. Everything stays adjustable."))
                                         .font(.system(.subheadline, weight: .medium))
                                         .foregroundStyle(ForgeColor.onDarkPhotoSecondary)
@@ -252,7 +252,7 @@ struct StudioSystemsList: View {
                     .clipShape(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(StudioSystemText.name(system))
-                        .font(.system(.body, design: .rounded, weight: .semibold))
+                        .font(.system(.body, weight: .semibold))
                         .foregroundStyle(ForgeColor.text)
                     Text(StudioSystemText.suits(system))
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
@@ -263,7 +263,7 @@ struct StudioSystemsList: View {
                         Circle().fill(StudioSystemText.tint(system.area).color).frame(width: 8, height: 8)
                             .accessibilityHidden(true)
                         Text(StudioStartLogic.summary(system))
-                            .font(.system(.caption, design: .rounded))
+                            .font(.system(.caption, design: .monospaced))
                             .monospacedDigit()
                             .foregroundStyle(ForgeColor.text)
                     }
@@ -319,11 +319,8 @@ struct StudioSystemDetail: View {
             Button { pick(.system(system)) } label: {
                 Text(String(localized: "Fit it to my week"))
                     .font(.system(.body, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(ForgeColor.trainingAccent)
-            .modifier(StudioProminentText())
+            .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.trainingAccent, onTint: ForgeColor.onTrainingAccent))
             .padding(16)
             .background(.bar)
         }
@@ -342,7 +339,7 @@ struct StudioSystemDetail: View {
     private func figure(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value)
-                .font(.system(.title2, design: .rounded, weight: .bold))
+                .font(.system(.title2, design: .monospaced, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(ForgeColor.text)
             Text(label).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
@@ -360,7 +357,7 @@ struct StudioSystemDetail: View {
                 let minutes = column.minutes
                 VStack(spacing: 4) {
                     Text(minutes > 0 ? "\(minutes)" : "")
-                        .font(.system(.caption2, design: .rounded))
+                        .font(.system(.caption2, design: .monospaced))
                         .monospacedDigit()
                         .foregroundStyle(ForgeColor.secondary)
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -415,7 +412,7 @@ struct StudioImportView: View {
                     HStack {
                         Text(String(localized: "The plan as text")).font(ForgeFont.section).foregroundStyle(ForgeColor.text)
                         Spacer()
-                        if reading { ProgressView() }
+                        if reading { ForgeWorkingGlyphs(tint: ForgeColor.trainingAccent) }
                     }
                     TextEditor(text: $text)
                         .focused($editing)
@@ -445,11 +442,8 @@ struct StudioImportView: View {
             Button { pick(.importText(text)) } label: {
                 Text(String(localized: "Give it to the coach"))
                     .font(.system(.body, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(ForgeColor.trainingAccent)
-            .modifier(StudioProminentText())
+            .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeColor.trainingAccent, onTint: ForgeColor.onTrainingAccent))
             .disabled(!StudioStartLogic.canImport(text, reading: reading))
             .padding(16)
             .background(.bar)

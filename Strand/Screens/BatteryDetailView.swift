@@ -268,6 +268,11 @@ struct BatteryDetailView: View {
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var router: NavRouter
 
+    #if os(iOS)
+    /// Settings already occupies a sheet. Keep device management on its navigation stack there.
+    var inSettings = false
+    #endif
+
     /// Set when the wearer taps "Search again", so the page can say it is looking.
     @State private var searchingSince: Date?
 
@@ -277,7 +282,18 @@ struct BatteryDetailView: View {
             StrapBatteryStatusReader(searchingSince: searchingSince, tick: 5) { status, _ in
                 VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
                     statusCard(status)
+                    #if os(iOS)
+                    if NoopVisualStyle.skin == .forge {
+                        VStack(spacing: NoopMetrics.space2) {
+                            actions(status)
+                            manageDevices(active: status.strapIsActive)
+                        }
+                    } else {
+                        actions(status)
+                    }
+                    #else
                     actions(status)
+                    #endif
                     if NoopVisualStyle.skin == .forge, status.strapIsActive, live.batterySamples.count > 1 {
                         BatteryHistoryCard(samples: live.batterySamples, tint: tint(status))
                     }
@@ -286,9 +302,11 @@ struct BatteryDetailView: View {
                             detailRow("Voltage", value: String(format: "%.2f V", Double(mv) / 1000))
                         }
                     }
-                    NoopButton("Manage devices", systemImage: "badge.plus.radiowaves.right", kind: .secondary) {
-                        router.openDevices()
-                    }
+                    #if os(iOS)
+                    if NoopVisualStyle.skin != .forge { manageDevicesButton }
+                    #else
+                    manageDevicesButton
+                    #endif
                 }
             }
         }
@@ -313,31 +331,7 @@ struct BatteryDetailView: View {
                     message(title: "Your strap is not the active device",
                             detail: "Another device is in use right now, so there is no strap level to show here.")
                 } else if let pct = status.percent {
-                    GlowRing(fraction: pct / 100, value: pct,
-                             format: { StrapBatteryCopy.percentText($0) }, color: tint(status),
-                             diameter: 148, lineWidth: 12)
-                        .overlay(alignment: .top) {
-                            if status.charging {
-                                Image(systemName: "bolt.fill")
-                                    .font(StrandFont.subhead.weight(.bold))
-                                    .foregroundStyle(tint(status))
-                                    .modifier(ChargingBoltPulse())
-                                    .padding(.top, 26)
-                            }
-                        }
-                        .accessibilityHidden(true)
-                    VStack(spacing: NoopMetrics.space1) {
-                        Text(headline(status))
-                            .font(StrandFont.headline)
-                            .foregroundStyle(StrandPalette.textPrimary)
-                            .multilineTextAlignment(.center)
-                        if let detail = runtimeText(status) {
-                            Text(detail)
-                                .font(StrandFont.subhead)
-                                .foregroundStyle(StrandPalette.textSecondary)
-                                .multilineTextAlignment(.center)
-                        }
-                    }
+                    chargeReading(status, pct: pct)
                 } else {
                     message(title: "No battery reading yet",
                             detail: status.link == .connected
@@ -351,6 +345,54 @@ struct BatteryDetailView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(accessibilitySummary(status)))
+    }
+
+    @ViewBuilder private func chargeReading(_ status: StrapBatteryStatus, pct: Double) -> some View {
+        let ring = GlowRing(fraction: pct / 100, value: pct,
+                            format: { StrapBatteryCopy.percentText($0) }, color: tint(status),
+                            diameter: 148, lineWidth: NoopMetrics.space3)
+            .overlay(alignment: .top) {
+                if status.charging {
+                    Image(systemName: "bolt.fill")
+                        .font(StrandFont.subhead.weight(.bold))
+                        .foregroundStyle(tint(status))
+                        .modifier(ChargingBoltPulse())
+                        .padding(.top, 26)
+                }
+            }
+            .accessibilityHidden(true)
+        let words = VStack(spacing: NoopMetrics.space1) {
+            Text(headline(status))
+                .font(StrandFont.headline)
+                .foregroundStyle(StrandPalette.textPrimary)
+            if let detail = runtimeText(status) {
+                Text(detail)
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+
+        #if os(iOS)
+        if NoopVisualStyle.skin == .forge {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: NoopMetrics.space6) {
+                    ring
+                    words.fixedSize()
+                }
+                VStack(spacing: NoopMetrics.space4) {
+                    ring
+                    words.fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            ring
+            words
+        }
+        #else
+        ring
+        words
+        #endif
     }
 
     private func message(title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
@@ -372,15 +414,48 @@ struct BatteryDetailView: View {
     }
 
     /// The link and, when the strap has said so on this link, whether it is on the wrist.
-    private func linkChips(_ status: StrapBatteryStatus) -> some View {
-        HStack(spacing: NoopMetrics.space2) {
-            StatePill(LocalizedStringKey(StrapBatteryCopy.linkText(status.link)),
-                      tone: linkTone(status.link), pulsing: status.link == .searching)
-            if let onWrist = status.onWrist {
-                StatePill(onWrist ? "On wrist" : "Off wrist", tone: .neutral, showsDot: false)
-            }
+    @ViewBuilder private func linkChips(_ status: StrapBatteryStatus) -> some View {
+        #if os(iOS)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NoopMetrics.space2) { linkLabels(status) }.fixedSize()
+            VStack(spacing: NoopMetrics.space2) { linkLabels(status) }
+        }
+        #else
+        HStack(spacing: NoopMetrics.space2) { linkLabels(status) }
+        #endif
+    }
+
+    @ViewBuilder private func linkLabels(_ status: StrapBatteryStatus) -> some View {
+        StatePill(LocalizedStringKey(StrapBatteryCopy.linkText(status.link)),
+                  tone: linkTone(status.link), pulsing: status.link == .searching)
+        if let onWrist = status.onWrist {
+            StatePill(onWrist ? "On wrist" : "Off wrist", tone: .neutral, showsDot: false)
         }
     }
+
+    private var manageDevicesButton: some View {
+        NoopButton("Manage devices", systemImage: "badge.plus.radiowaves.right", kind: .secondary) {
+            router.openDevices()
+        }
+    }
+
+    #if os(iOS)
+    @ViewBuilder private func manageDevices(active: Bool) -> some View {
+        let label = Label("Manage devices", systemImage: "badge.plus.radiowaves.right")
+        let control = Group {
+            if inSettings {
+                NavigationLink { DevicesView() } label: { label }
+            } else {
+                Button { router.openDevices() } label: { label }
+            }
+        }
+        if active {
+            control.buttonStyle(ForgeSecondaryButtonStyle())
+        } else {
+            control.buttonStyle(ForgePrimaryButtonStyle())
+        }
+    }
+    #endif
 
     private func linkTone(_ link: StrapBatteryStatus.Link) -> StrandTone {
         switch link {
@@ -392,19 +467,35 @@ struct BatteryDetailView: View {
 
     // MARK: Actions
 
+    @ViewBuilder
+    private func batteryAction(_ title: LocalizedStringKey, systemImage: String,
+                               action: @escaping () -> Void) -> some View {
+        #if os(iOS)
+        if NoopVisualStyle.skin == .forge {
+            Button(action: action) {
+                Label(title, systemImage: systemImage).fixedSize(horizontal: false, vertical: true)
+            }
+            .buttonStyle(ForgePrimaryButtonStyle())
+        } else {
+            NoopButton(title, systemImage: systemImage, kind: .primary, fullWidth: true, action: action)
+        }
+        #else
+        NoopButton(title, systemImage: systemImage, kind: .primary, fullWidth: true, action: action)
+        #endif
+    }
+
     /// One prominent action that can actually run: refresh while connected, search while not.
     @ViewBuilder
     private func actions(_ status: StrapBatteryStatus) -> some View {
         if status.strapIsActive {
             switch status.link {
             case .connected:
-                NoopButton("Refresh battery", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) {
+                batteryAction("Refresh battery", systemImage: "arrow.clockwise") {
                     model.getBattery()
                 }
             case .searching:
                 VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-                    NoopButton("Searching for your strap", systemImage: "antenna.radiowaves.left.and.right",
-                               kind: .primary, fullWidth: true) {}
+                    batteryAction("Searching for your strap", systemImage: "antenna.radiowaves.left.and.right") {}
                         .disabled(true)
                     Text("Keep the strap close to this phone. The level updates as soon as it connects.")
                         .font(StrandFont.footnote)
@@ -412,8 +503,8 @@ struct BatteryDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             case .notConnected:
-                NoopButton(status.percent == nil ? "Connect your strap" : "Search again",
-                           systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) {
+                batteryAction(status.percent == nil ? "Connect your strap" : "Search again",
+                              systemImage: "arrow.clockwise") {
                     searchingSince = Date()
                     model.scan()
                 }
@@ -468,12 +559,24 @@ struct BatteryDetailView: View {
     /// readout uses); grey without a level.
     private func tint(_ status: StrapBatteryStatus) -> Color {
         guard status.strapIsActive, let pct = status.percent else { return StrandPalette.textTertiary }
+        #if os(iOS)
+        if NoopVisualStyle.skin == .forge && !status.isLive { return ForgeColor.secondary }
+        #endif
         return StrapBatteryDisplayState.tint(pct)
     }
 
-    private func detailRow(_ label: LocalizedStringKey, value: String) -> some View {
+    @ViewBuilder private func detailRow(_ label: LocalizedStringKey, value: String) -> some View {
+        #if os(iOS)
+        DeviceLine {
+            Text(label).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+        } trailing: {
+            Text(value).font(ForgeFont.metadata).foregroundStyle(ForgeColor.text)
+        }
+        .accessibilityElement(children: .combine)
+        #else
         HStack { Text(label).foregroundStyle(StrandPalette.textSecondary); Spacer(); Text(value).foregroundStyle(StrandPalette.textPrimary) }
             .font(StrandFont.subhead)
+        #endif
     }
 }
 

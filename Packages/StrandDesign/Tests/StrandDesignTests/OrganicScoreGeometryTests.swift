@@ -224,9 +224,16 @@ final class OrganicScoreGeometryTests: XCTestCase {
         XCTAssertTrue(OrganicScoreMotionPrefs.reactsToMovementDefault)
     }
 
-    func testRingStyleKeepsTheLivingRingsUnlessAnotherWasChosen() {
-        XCTAssertEqual(ScoreRingStyle.resolve(nil), .organic)
-        XCTAssertEqual(ScoreRingStyle.resolve("something else"), .organic)
+    func testRingStyleRespectsStoredChoiceAndPlatformDefault() {
+        #if os(iOS)
+        XCTAssertEqual(ScoreRingStyle.defaultStyle, .ascii)
+        #else
+        XCTAssertEqual(ScoreRingStyle.defaultStyle, .organic)
+        #endif
+        XCTAssertEqual(ScoreRingStyle.resolve(nil), ScoreRingStyle.defaultStyle)
+        XCTAssertEqual(ScoreRingStyle.resolve("something else"), ScoreRingStyle.defaultStyle)
+        XCTAssertEqual(ScoreRingStyle.resolve("ascii"), .ascii)
+        XCTAssertEqual(ScoreRingStyle.resolve("organic"), .organic)
         XCTAssertEqual(ScoreRingStyle.resolve("classic"), .classic)
         XCTAssertEqual(ScoreRingStyle.resolve("colored"), .colored)
     }
@@ -235,6 +242,7 @@ final class OrganicScoreGeometryTests: XCTestCase {
     /// motion sensor, and both grey out the motion-effect switch.
     func testOnlyTheLivingRingsMove() {
         XCTAssertFalse(ScoreRingStyle.organic.isStill)
+        XCTAssertTrue(ScoreRingStyle.ascii.isStill)
         XCTAssertTrue(ScoreRingStyle.classic.isStill)
         XCTAssertTrue(ScoreRingStyle.colored.isStill)
     }

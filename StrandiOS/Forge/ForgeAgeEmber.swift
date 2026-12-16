@@ -57,9 +57,7 @@ struct ForgeAgeEmber: View {
                 }
             }
             VStack(spacing: 2) {
-                Text(HealthspanSection.years(abs(gap)))
-                    .font(ForgeFont.rounded(compact ? 36 : 84, .light))
-                    .monospacedDigit()
+                ForgeFont.figureText(HealthspanSection.years(abs(gap)), size: compact ? 36 : 84)
                     .foregroundStyle(ForgeColor.text)
                     .minimumScaleFactor(0.6).lineLimit(1)
                 Text(steady ? String(localized: "years from your birthday")

@@ -333,8 +333,7 @@ struct LoadRatioChart: View {
             Spacer(minLength: NoopMetrics.space2)
             if let focus {
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(verbatim: LoadScale.ratioText(focus.value))
-                        .font(StrandFont.number(17, weight: .bold))
+                    StrandFont.numberText(LoadScale.ratioText(focus.value), size: 17, weight: .bold)
                         .foregroundStyle(lane == .strength ? StrandPalette.effortColor : StrandPalette.metricCyan)
                         .contentTransition(.numericText())
                     Text(focus.date, format: .dateTime.day().month(.abbreviated))
@@ -489,8 +488,7 @@ struct LiftDirectionDonut: View {
             .scaleEffect(appeared ? 1 : 0.82)
             .opacity(appeared ? 1 : 0)
             VStack(spacing: 0) {
-                Text(verbatim: "\(rising + unclear + falling)")
-                    .font(StrandFont.number(28, weight: .bold))
+                StrandFont.numberText("\(rising + unclear + falling)", size: 28, weight: .bold)
                     .foregroundStyle(StrandPalette.textPrimary)
                 Text("Lifts")
                     .font(StrandFont.caption)

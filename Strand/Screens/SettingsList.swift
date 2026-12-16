@@ -6,7 +6,12 @@ import StrandDesign
 enum SettingsListMetrics {
     static let tile: CGFloat = 30
     static let gap: CGFloat = 13
-    static let radius: CGFloat = 26
+    static var radius: CGFloat {
+        #if os(iOS)
+        if NoopVisualStyle.skin == .forge { return ForgeRadius.card }
+        #endif
+        return 26
+    }
     static let rowHeight: CGFloat = 52
     static let segmentHeight: CGFloat = 40
     static var separatorInset: CGFloat { tile + gap }
@@ -60,7 +65,7 @@ extension EnvironmentValues {
     }
 }
 
-/// A coloured glyph on a dark rounded square with a fine highlight along its edge.
+/// Settings uses the same unboxed symbol as a Forge list row.
 struct SettingsTile: View {
     let icon: SettingsIcon
     var size: CGFloat = SettingsListMetrics.tile
@@ -68,14 +73,24 @@ struct SettingsTile: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-        Image(systemName: icon.symbol)
+        let symbol = Image(systemName: icon.symbol)
             .font(.system(size: size * 0.54, weight: .semibold))
-            .foregroundStyle((icon.subjectColor ?? pageTint).gradient)
+        Group {
+            if NoopVisualStyle.skin == .forge {
+                symbol.foregroundStyle(icon.subjectColor ?? pageTint)
+            } else {
+                symbol.foregroundStyle((icon.subjectColor ?? pageTint).gradient)
+            }
+        }
             .frame(width: size, height: size)
-            .background(shape.fill(LinearGradient(colors: [Color.primary.opacity(0.10), Color.primary.opacity(0.01)],
-                                                  startPoint: .top, endPoint: .bottom))
-                .background(shape.fill(StrandPalette.surfaceBase)))
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
+            .background {
+                if NoopVisualStyle.skin != .forge {
+                    shape.fill(LinearGradient(colors: [Color.primary.opacity(0.10), Color.primary.opacity(0.01)],
+                                              startPoint: .top, endPoint: .bottom))
+                        .background(shape.fill(StrandPalette.surfaceBase))
+                        .overlay(shape.strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5))
+                }
+            }
             .accessibilityHidden(true)
             .preference(key: SettingsRowHasTileKey.self, value: true)
     }
@@ -173,16 +188,30 @@ private struct SettingsRows: _VariadicView_UnaryViewRoot {
     }
 }
 
-/// One large round card of rows.
+/// One inset group of settings rows.
 struct SettingsList<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        NoopCard(padding: 0, cornerRadius: SettingsListMetrics.radius) {
-            _VariadicView.Tree(SettingsRows()) { content }
-                .padding(.horizontal, NoopMetrics.space4)
-                .padding(.vertical, 2)
+        #if os(iOS)
+        if NoopVisualStyle.skin == .forge {
+            rows.forgeCard(radius: SettingsListMetrics.radius, padding: 0)
+        } else {
+            classic
         }
+        #else
+        classic
+        #endif
+    }
+
+    private var rows: some View {
+        _VariadicView.Tree(SettingsRows()) { content }
+            .padding(.horizontal, NoopMetrics.space4)
+            .padding(.vertical, NoopMetrics.spaceHalf)
+    }
+
+    private var classic: some View {
+        NoopCard(padding: 0, cornerRadius: SettingsListMetrics.radius) { rows }
     }
 }
 

@@ -22,6 +22,8 @@ struct ForgeTodayWidget: Codable, Hashable, Identifiable {
         case nutrition
         /// Today's heart rate since midnight, with last night's sleep band and the day's workouts.
         case dayHeart
+        /// The morning's Charge spent through the day (Lab, "Day reserve"); draws nothing while the switch is off.
+        case dayReserve
     }
 
     var id = UUID()
@@ -325,18 +327,21 @@ enum ForgeWidgetMeasures {
 struct ForgeTodayWidgetArea: View {
     @Binding var editing: Bool
     @ObservedObject private var store = ForgeTodayWidgetStore.shared
-    @State private var addingWidget = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
+    private var editMotion: Animation? { NoopMotion.gated(.snappy, reduced: motion.poseStill(reduceMotion)) }
     /// The area's width, for the column widths a tile over two columns needs.
     @State private var areaWidth: CGFloat = 0
     /// The tile being moved while arranging; the others trade places with it as it passes over them.
     @State private var dragged: UUID?
-    private static let gap: CGFloat = 12
+    private static let gap = NoopMetrics.space3
 
     @AppStorage(KeyMetricPrefs.columnsKey) private var columnsRaw = 0
     @AppStorage(ForgeTodayWidgetStore.belowTimelineKey) private var belowTimeline = false
     @AppStorage(ForgeTodayWidgetStore.showsTimelineKey) private var showsTimeline = true
     private var healthspanEnabled: Bool { HealthspanFeature.isEnabled }
     @AppStorage(AppModel.cycleAwarenessKey) private var cycleEnabled = false
+    @AppStorage(PuffinExperiment.dayReserveKey) private var dayReserveEnabled = false
     @EnvironmentObject private var profile: ProfileStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// At the accessibility text sizes three tiles to a row cut their figures off ("51 bp…"); two fit.
@@ -346,10 +351,13 @@ struct ForgeTodayWidgetArea: View {
     }
 
     /// The placed widgets on show: AgeLess only while AgeLess is switched on, the cycle only for those it is
-    /// for while tracking is on, so a widget with nothing to draw never holds an empty row.
+    /// for while tracking is on, the day reserve only while its Lab switch is on, so a widget with nothing to draw
+    /// never holds an empty row.
     private var shown: [ForgeTodayWidget] {
         let cycle = cycleEnabled && ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex)
-        return store.widgets.filter { ($0.kind != .ageless || healthspanEnabled) && ($0.kind != .cycle || cycle) }
+        return store.widgets.filter {
+            ($0.kind != .ageless || healthspanEnabled) && ($0.kind != .cycle || cycle) && ($0.kind != .dayReserve || dayReserveEnabled)
+        }
     }
 
     /// Columns a tile takes in a row: two for a medium tile (the whole row when there are only two).
@@ -393,70 +401,69 @@ struct ForgeTodayWidgetArea: View {
         if editing || !shown.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 if editing {
-                    // On a card of its own: the picture behind it changes with the hour.
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("Edit Today").font(.system(.headline)).foregroundStyle(ForgeColor.text)
-                            Spacer()
-                            Button { withAnimation(.snappy) { editing = false } } label: {
-                                Text("Done").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.onAccent)
-                                    .padding(.horizontal, 16).frame(minHeight: 36)
-                                    .background(Capsule().fill(ForgeColor.accent))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        layoutChoices
+                    VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                        Text("Edit Today").font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                            .accessibilityAddTraits(.isHeader)
+                        layoutChoices.forgeCard()
                     }
-                    .padding(16)
-                    // The same see-through surface as every card on Today, so the editor does not stand solid.
-                    .background(ForgeCardSurface(radius: 14))
+                    .id("forge-today-editor")
                 }
-                VStack(alignment: .leading, spacing: Self.gap) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                        HStack(alignment: .top, spacing: Self.gap) {
-                            ForEach(row) { w in
-                                cell(w)
-                                    .frame(width: width(w, in: row))
-                                    .frame(maxWidth: width(w, in: row) == nil ? .infinity : nil)
-                            }
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if editing {
+                        // Every drop target and newly added ID must exist before a drag or scroll starts.
+                        VStack(alignment: .leading, spacing: Self.gap) { tileRows }
+                    } else {
+                        // Defer offscreen tile views and their data tasks until the reader approaches them.
+                        LazyVStack(alignment: .leading, spacing: Self.gap) { tileRows }
                     }
                 }
                 // The full width on offer, whatever the tiles in it ask for: measured on a frame that takes the
                 // whole proposal, so a tile's width can never feed back into the width it is computed from.
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { ($0.size.width).rounded(.down) } action: { areaWidth = $0 }
-                                .sensoryFeedback(.selection, trigger: store.widgets.map(\.id))
+                .sensoryFeedback(.selection, trigger: store.widgets.map(\.id))
                 // Let go between tiles: the tile is already in its new place, only the faint slot clears.
                 .onDrop(of: [.text], isTargeted: nil) { _ in dragged = nil; return true }
                 .onChange(of: editing) { _, _ in dragged = nil }
+            }
+            .sensoryFeedback(.impact, trigger: editing)
+        }
+    }
 
-                if editing {
-                    Button { addingWidget = true } label: {
-                        Label("Add a widget", systemImage: "plus.circle.fill")
-                            .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.accent)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .background(ForgeCardSurface(radius: 14))
-                    }
-                    .buttonStyle(.plain)
+    private var tileRows: some View {
+        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            HStack(alignment: .top, spacing: Self.gap) {
+                ForEach(row) { w in
+                    cell(w)
+                        .id(w.id)
+                        .frame(width: width(w, in: row))
+                        .frame(maxWidth: width(w, in: row) == nil ? .infinity : nil)
                 }
             }
-            .sheet(isPresented: $addingWidget) { ForgeWidgetGallery() }
-            .sensoryFeedback(.impact, trigger: editing)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     /// Two or three tiles to a row, for the phone in hand, and where the tiles start.
     private var layoutChoices: some View {
         VStack(alignment: .leading, spacing: 12) {
-            layoutChoice("Tiles per row") {
-                Picker("Tiles per row", selection: Binding(get: { columns }, set: { columnsRaw = $0 })) {
-                    ForEach(KeyMetricPrefs.columnChoices, id: \.self) { Text(verbatim: "\($0)").tag($0) }
+            if dynamicTypeSize.isAccessibilitySize {
+                HStack {
+                    Text("Tiles per row").font(ForgeFont.body)
+                    Spacer(minLength: 0)
+                    Text(verbatim: String(columns)).font(ForgeFont.metadata)
+                }
+                .foregroundStyle(ForgeColor.secondary)
+                .accessibilityElement(children: .combine)
+            } else {
+                layoutChoice("Tiles per row") {
+                    Picker("Tiles per row", selection: Binding(get: { columns }, set: { columnsRaw = $0 })) {
+                        ForEach(KeyMetricPrefs.columnChoices, id: \.self) { Text(verbatim: String($0)).tag($0) }
+                    }
                 }
             }
-            Toggle(isOn: $showsTimeline.animation(.snappy)) {
+            Toggle(isOn: $showsTimeline.animation(editMotion)) {
                 Text("Show the timeline").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
             }
             .tint(ForgeColor.accent)
@@ -474,52 +481,98 @@ struct ForgeTodayWidgetArea: View {
     private func layoutChoice<Choice: View>(_ title: LocalizedStringKey, @ViewBuilder choice: () -> Choice) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-            choice().pickerStyle(.segmented).labelsHidden()
+            if dynamicTypeSize >= .xxLarge {
+                choice().pickerStyle(.menu).labelsHidden()
+            } else {
+                choice().pickerStyle(.segmented).labelsHidden()
+            }
         }
+    }
+
+    /// A gated tile can occupy a stored position without appearing on the board.
+    private func shiftVisible(_ w: ForgeTodayWidget, by offset: Int) {
+        let visible = shown
+        guard let index = visible.firstIndex(where: { $0.id == w.id }),
+              visible.indices.contains(index + offset) else { return }
+        withAnimation(editMotion) { store.move(w.id, to: visible[index + offset].id) }
+    }
+
+    private func editMenu(_ w: ForgeTodayWidget, includeResize: Bool) -> some View {
+        Menu {
+            if includeResize && w.resizable {
+                Button { withAnimation(editMotion) { store.cycleSize(w.id) } } label: {
+                    Label("Change size", systemImage: "arrow.up.left.and.arrow.down.right")
+                }
+            }
+            if w.kind == .measure && w.size != .wide {
+                Button { withAnimation(editMotion) { store.toggleNumbersOnly(w.id) } } label: {
+                    if w.numbersOnly == true {
+                        Label("Show the line", systemImage: "chart.xyaxis.line")
+                    } else {
+                        Label("Show the figure only", systemImage: "textformat.123")
+                    }
+                }
+            }
+            if let index = shown.firstIndex(where: { $0.id == w.id }) {
+                if index > 1 {
+                    Button { shiftVisible(w, by: -index) } label: {
+                        Label("Pin to top", systemImage: "pin")
+                    }
+                }
+                if index > 0 {
+                    Button { shiftVisible(w, by: -1) } label: {
+                        Label("Move earlier", systemImage: "arrow.up")
+                    }
+                }
+                if index + 1 < shown.count {
+                    Button { shiftVisible(w, by: 1) } label: {
+                        Label("Move later", systemImage: "arrow.down")
+                    }
+                }
+            }
+            Divider()
+            Button(role: .destructive) { withAnimation(editMotion) { store.remove(w.id) } } label: {
+                Label("Remove widget", systemImage: "minus.circle")
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(ForgeFont.section)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("Edit Today"))
+        .accessibilityValue(Text(verbatim: String((shown.firstIndex(where: { $0.id == w.id }) ?? 0) + 1)))
+    }
+
+    /// The controls occupy their own row. Wide hit areas must never cover a neighbouring tile.
+    private func editControls(_ w: ForgeTodayWidget) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if w.resizable {
+                HStack(spacing: 0) {
+                    editMenu(w, includeResize: false)
+                    Spacer(minLength: 0)
+                    Button { withAnimation(editMotion) { store.cycleSize(w.id) } } label: {
+                        Image(systemName: w.nextSize == .small ? "arrow.down.right.and.arrow.up.left.circle" : "arrow.up.left.and.arrow.down.right.circle")
+                            .font(ForgeFont.section).foregroundStyle(ForgeColor.accent)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Change size"))
+                }
+            }
+            editMenu(w, includeResize: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tint(ForgeColor.text)
+        .background(ForgeCardSurface(radius: ForgeRadius.card))
     }
 
     @ViewBuilder private func cell(_ w: ForgeTodayWidget) -> some View {
         let content = ForgeTodayWidgetView(widget: w)
             .frame(maxWidth: .infinity)
         if editing {
-            content
-                .allowsHitTesting(false)
-                .overlay(alignment: .topLeading) {
-                    Button { withAnimation(.snappy) { store.remove(w.id) } } label: {
-                        Image(systemName: "minus.circle.fill").font(.title2)
-                            .symbolRenderingMode(.palette).foregroundStyle(.white, ForgeColor.secondary)
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .offset(x: -14, y: -14)
-                    .accessibilityLabel(Text("Remove widget"))
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if w.kind == .measure && w.size != .wide {
-                        Button { withAnimation(.snappy) { store.toggleNumbersOnly(w.id) } } label: {
-                            Image(systemName: w.numbersOnly == true ? "chart.xyaxis.line" : "textformat.123")
-                                .font(.system(size: 12, weight: .semibold)).foregroundStyle(ForgeColor.onAccent)
-                                .frame(width: 28, height: 28).background(Circle().fill(ForgeColor.accent))
-                                .frame(width: 44, height: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .offset(x: 6, y: 6)
-                        .accessibilityLabel(Text(w.numbersOnly == true ? "Show the line" : "Show the figure only"))
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if w.resizable {
-                        Button { withAnimation(.snappy) { store.cycleSize(w.id) } } label: {
-                            Image(systemName: w.nextSize == .small ? "arrow.down.right.and.arrow.up.left.circle.fill" : "arrow.up.left.and.arrow.down.right.circle.fill")
-                                .font(.title2)
-                                .symbolRenderingMode(.palette).foregroundStyle(.white, ForgeColor.accent)
-                                .frame(width: 44, height: 44)
-                        }
-                        .buttonStyle(.plain)
-                        .offset(x: 14, y: -14)
-                        .accessibilityLabel(Text("Change size"))
-                    }
-                }
+            VStack(spacing: NoopMetrics.space1) {
+                editControls(w)
+                content.allowsHitTesting(false)
+            }
                 .contentShape(Rectangle())
                 // Held and dragged, a tile lifts; passing over another trades places with it at once, and the
                 // system scrolls the page at its edges.
@@ -527,15 +580,15 @@ struct ForgeTodayWidgetArea: View {
                     dragged = w.id
                     return NSItemProvider(object: w.id.uuidString as NSString)
                 }
-                .onDrop(of: [.text], delegate: ForgeWidgetDropDelegate(target: w.id, dragged: $dragged, store: store))
+                .onDrop(of: [.text], delegate: ForgeWidgetDropDelegate(target: w.id, dragged: $dragged, store: store, animation: editMotion))
                 // Dragging is not the only way: VoiceOver and Switch Control move a widget by action.
-                .accessibilityAction(named: Text("Move earlier")) { store.shift(w.id, by: -1) }
-                .accessibilityAction(named: Text("Move later")) { store.shift(w.id, by: 1) }
+                .accessibilityAction(named: Text("Move earlier")) { shiftVisible(w, by: -1) }
+                .accessibilityAction(named: Text("Move later")) { shiftVisible(w, by: 1) }
         } else {
             // Held, a tile starts the editor; a plain tap still opens its page.
             content
                 .highPriorityGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
-                    withAnimation(.snappy) { editing = true }
+                    withAnimation(editMotion) { editing = true }
                 })
                 .accessibilityAction(named: Text("Customize Today")) { editing = true }
         }
@@ -549,10 +602,11 @@ struct ForgeWidgetDropDelegate: DropDelegate {
     let target: UUID
     @Binding var dragged: UUID?
     let store: ForgeTodayWidgetStore
+    let animation: Animation?
 
     func dropEntered(info: DropInfo) {
         guard let dragged, dragged != target else { return }
-        withAnimation(.snappy) { store.move(dragged, to: target) }
+        withAnimation(animation) { store.move(dragged, to: target) }
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
@@ -603,6 +657,7 @@ struct ForgeTodayWidgetView: View {
         case .whatWorks: ForgeWhatWorksWidget()
         case .strap: ForgeStrapWidget(detailed: widget.size == .medium)
         case .dayHeart: ForgeDayHeartWidget()
+        case .dayReserve: ForgeDayReserveWidget()
         }
     }
 }
@@ -623,6 +678,8 @@ struct ForgeTodayTile: View {
     /// No thirty-day line: the figure is set larger and the tile ends under its words.
     var numbersOnly = false
     @AppStorage(KeyMetricPrefs.columnsKey) private var columnsRaw = 0
+    /// The ASCII look keeps tiles flat: colour on the symbol and the line only (STYLE.md).
+    @AppStorage(ScoreRingStyle.storageKey) var ringStyleRaw = ScoreRingStyle.defaultStyle.rawValue
     /// nil until the wearer sets Card transparency: until then close to solid, so figures stay clean.
     @AppStorage(CardAppearancePrefs.opacityKey) private var opacityPercent: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -650,7 +707,8 @@ struct ForgeTodayTile: View {
                         dense: dense,
                         surfaceOpacity: surfaceOpacity ?? opacityPercent.map { Double($0) / 100 } ?? 0.92,
                         tintsSurface: false,
-                        largeFigure: numbersOnly)
+                        largeFigure: numbersOnly,
+                        washesSurface: ScoreRingStyle.resolve(ringStyleRaw) != .ascii)
     }
 }
 
@@ -897,9 +955,9 @@ struct ForgeLastNightWidget: View {
             if let night, let asleep {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     // The figures large, their units small beside them, as Apple writes a duration.
-                    Text(verbatim: "\(asleep / 60)").font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
+                    ForgeFont.figureText("\(asleep / 60)", size: 28).foregroundStyle(ForgeColor.text)
                     Text("h").font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary)
-                    Text(verbatim: String(asleep % 60)).font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
+                    ForgeFont.figureText(String(asleep % 60), size: 28).foregroundStyle(ForgeColor.text)
                         .padding(.leading, 4)
                     Text("min").font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary)
                     Spacer(minLength: 8)
@@ -1143,10 +1201,10 @@ struct ForgeMomentumWidget: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: ForgeRadius.inner + 2, style: .continuous).fill(ForgeColor.raised))
+        // Flat, as every tile of the ASCII look (STYLE.md): one fine edge in the moment's colour, no rim light and no
+        // cast shadow.
         .overlay(RoundedRectangle(cornerRadius: ForgeRadius.inner + 2, style: .continuous)
-            .strokeBorder(LinearGradient(colors: [tint.opacity(0.45), ForgeColor.hairline], startPoint: .top, endPoint: .bottom),
-                          lineWidth: 1))
-        .shadow(color: ForgeColor.shadowTint.opacity(scheme == .dark ? 0.35 : 0.10), radius: 8, y: 4)
+            .strokeBorder(tint.opacity(0.32), lineWidth: NoopMetrics.hairlineWidth))
         .contentShape(Rectangle())
         .overlay(alignment: .topTrailing) {
             Button {
@@ -1935,8 +1993,7 @@ struct ForgeLastWorkoutWidget: View {
                 Spacer(minLength: 8)
                 if let strain = row.strain {
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(ForgeToday.effortText(strain, scale: UnitPrefs.resolveEffortScale(effortScaleRaw)))
-                            .font(ForgeFont.figure(24)).foregroundStyle(ForgeColor.text)
+                        ForgeFont.figureText(ForgeToday.effortText(strain, scale: UnitPrefs.resolveEffortScale(effortScaleRaw)), size: 24).foregroundStyle(ForgeColor.text)
                         Text(DomainTheme.effort.productName).font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
                     }
                 }
@@ -2069,114 +2126,191 @@ struct ForgeWidgetGallery: View {
     @EnvironmentObject private var profile: ProfileStore
     @AppStorage(AppModel.cycleAwarenessKey) private var cycleEnabled = false
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
+    @AppStorage(PuffinExperiment.dayReserveKey) private var dayReserveEnabled = false
     private var healthspanEnabled: Bool { HealthspanFeature.isEnabled }
     @EnvironmentObject private var repo: Repository
     /// Whether anything has been eaten at all, which decides if the Nutrition tile is offered.
     @State private var foodLogged = false
 
-    var body: some View {
-        NavigationStack {
-            List {
-                // One section per catalogue group (owner, 2026-11-18): twenty-odd measures in a single run
-                // is a list nobody reads to the end.
-                ForEach(ForgeWidgetMeasures.sections) { group in
-                    Section {
-                        ForEach(group.measures) { m in
-                            if let d = ForgeWidgetMeasures.descriptor(m.key, m.source) {
-                                row(symbol: d.icon, title: d.title,
-                                    subtitle: ForgeTodayWidget.wholeRowMeasures.contains(m.key)
-                                        ? String(localized: "Wide · its thirty days")
-                                        : String(localized: "Small · the latest value and its month")) {
-                                    store.add(.init(kind: .measure, key: m.key, source: m.source))
-                                }
-                            }
-                        }
-                    } header: { Text(verbatim: ForgeWidgetMeasures.title(group.section)) }
+    var onAdd: (UUID) -> Void
+    @State private var query = ""
+    @State private var showCards = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private struct Option: Identifiable {
+        let symbol: String
+        let title: String
+        let subtitle: String
+        let widget: ForgeTodayWidget
+
+        var id: String { [widget.kind.rawValue, widget.key ?? "", widget.source ?? "", widget.isWide ? "wide" : "small"].joined(separator: "|") }
+    }
+
+    private struct Category: Identifiable {
+        let id: String
+        let title: String
+        let options: [Option]
+    }
+
+    /// The scope picker shortens browsing. Typing searches both scopes, including gated cards only when available.
+    private func categories(matching term: String) -> [Category] {
+        var groups: [Category] = []
+        if !showCards || !term.isEmpty {
+            for group in ForgeWidgetMeasures.sections {
+                let options = group.measures.compactMap { m -> Option? in
+                    guard let d = ForgeWidgetMeasures.descriptor(m.key, m.source) else { return nil }
+                    return Option(symbol: d.icon, title: d.title,
+                                  subtitle: ForgeTodayWidget.wholeRowMeasures.contains(m.key)
+                                    ? String(localized: "Wide · its thirty days")
+                                    : String(localized: "Small · the latest value and its month"),
+                                  widget: .init(kind: .measure, key: m.key, source: m.source))
                 }
-                Section {
-                    row(symbol: "chart.bar.fill", title: String(localized: "Training load"),
-                        subtitle: String(localized: "Wide · both lanes against your usual")) { store.add(.init(kind: .trainingLoad)) }
-                    row(symbol: "flag.fill", title: String(localized: "Goals"),
-                        subtitle: String(localized: "Wide · this week's goals")) { store.add(.init(kind: .goals)) }
-                    row(symbol: "flame.fill", title: String(localized: "Energy"),
-                        subtitle: String(localized: "Wide · burned and eaten today")) { store.add(.init(kind: .energy)) }
-                    // Offered only once something has been eaten, as the cycle card is offered only to the
-                    // people it is for: an empty Nutrition tile is a goal with nothing to weigh against it.
-                    if foodLogged {
-                        row(symbol: "fork.knife", title: String(localized: "Nutrition"),
-                            subtitle: String(localized: "Small · what is left of today")) { store.add(.init(kind: .nutrition)) }
-                    }
-                    row(symbol: "figure.run", title: String(localized: "Latest workout"),
-                        subtitle: String(localized: "Wide · your last session and its Effort")) { store.add(.init(kind: .lastWorkout)) }
-                    if healthspanEnabled {
-                        row(symbol: "hourglass", title: "AgeLess",
-                            subtitle: String(localized: "Small · your AgeLess age")) { store.add(.init(kind: .ageless)) }
-                        row(symbol: "hourglass", title: "AgeLess",
-                            subtitle: String(localized: "Wide · your AgeLess age on the age line")) { store.add(.init(kind: .ageless, wide: true)) }
-                    }
-                    row(symbol: "moon.fill", title: String(localized: "Last night"),
-                        subtitle: String(localized: "Wide · hours asleep and bedtime")) { store.add(.init(kind: .lastNight)) }
-                    row(symbol: "calendar", title: String(localized: "This week's plan"),
-                        subtitle: String(localized: "Wide · done and planned days")) { store.add(.init(kind: .weekPlan)) }
-                    row(symbol: "mountain.2.fill", title: String(localized: "Way to your goal"),
-                        subtitle: String(localized: "Wide · how far your diet plan has come")) { store.add(.init(kind: .dietGoal)) }
-                    if coachFeatureEnabled {
-                        row(symbol: "bubble.left.fill", title: String(localized: "Coach note"),
-                            subtitle: String(localized: "Wide · the coach's latest line")) { store.add(.init(kind: .coachNote)) }
-                    }
-                    row(symbol: "moon.fill", title: String(localized: "Tonight"),
-                        subtitle: String(localized: "Wide · bedtime for a full night and the alarm")) { store.add(.init(kind: .tonight)) }
-                    row(symbol: "dumbbell.fill", title: String(localized: "Next session"),
-                        subtitle: String(localized: "Wide · your next planned routine, ready to start")) { store.add(.init(kind: .nextSession)) }
-                    row(symbol: "chart.line.uptrend.xyaxis", title: String(localized: "What changed"),
-                        subtitle: String(localized: "Wide · this week against last, in a word")) { store.add(.init(kind: .changes)) }
-                    row(symbol: "lightbulb.fill", title: String(localized: "What works"),
-                        subtitle: String(localized: "Wide · the habit that moves your Charge most")) { store.add(.init(kind: .whatWorks)) }
-                    row(symbol: "wind", title: String(localized: "Breathe"),
-                        subtitle: String(localized: "Small · two calm minutes, one tap away")) { store.add(.init(kind: .breathe)) }
-                    row(symbol: "battery.75percent", title: String(localized: "Strap"),
-                        subtitle: String(localized: "Small · battery and last sync")) { store.add(.init(kind: .strap)) }
-                    if cycleEnabled, ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex) {
-                        row(symbol: "drop.fill", title: String(localized: "Cycle"),
-                            subtitle: String(localized: "Wide · cycle day and phase")) { store.add(.init(kind: .cycle)) }
-                    }
-                    row(symbol: "bolt.fill", title: String(localized: "Momentum"),
-                        subtitle: String(localized: "Wide · what matters most right now")) { store.add(.init(kind: .momentum)) }
-                    row(symbol: "drop.fill", title: String(localized: "Hydration"),
-                        subtitle: String(localized: "Small · water today against your goal")) { store.add(.init(kind: .water)) }
-                    row(symbol: "heart.fill", title: String(localized: "Live heart rate"),
-                        subtitle: String(localized: "Small · a heart beating with your pulse")) { store.add(.init(kind: .liveHeart)) }
-                    row(symbol: "waveform.path.ecg", title: String(localized: "Live heart rate"),
-                        subtitle: String(localized: "Wide · your heart rate as a curve")) { store.add(.init(kind: .liveHeart, wide: true)) }
-                    row(symbol: "heart.text.square.fill", title: String(localized: "Heart rate through the day"),
-                        subtitle: String(localized: "Wide · the whole day, with sleep and workouts")) { store.add(.init(kind: .dayHeart)) }
-                } header: { Text("Cards") }
+                groups.append(Category(id: String(describing: group.section),
+                                       title: ForgeWidgetMeasures.title(group.section), options: options))
             }
-            .scrollContentBackground(.hidden)
+        }
+        if showCards || !term.isEmpty {
+            groups.append(Category(id: "cards", title: String(localized: "Cards"), options: cards))
+        }
+        guard !term.isEmpty else { return groups }
+        return groups.compactMap { group in
+            let matches = group.options.filter {
+                $0.title.localizedStandardContains(term) || $0.subtitle.localizedStandardContains(term)
+                    || group.title.localizedStandardContains(term)
+            }
+            return matches.isEmpty ? nil : Category(id: group.id, title: group.title, options: matches)
+        }
+    }
+
+    private var cards: [Option] {
+        var options: [Option] = []
+        func row(symbol: String, title: String, subtitle: String, widget: ForgeTodayWidget) {
+            options.append(Option(symbol: symbol, title: title, subtitle: subtitle, widget: widget))
+        }
+        row(symbol: "chart.bar.fill", title: String(localized: "Training load"),
+            subtitle: String(localized: "Wide · both lanes against your usual"), widget: .init(kind: .trainingLoad))
+        row(symbol: "flag.fill", title: String(localized: "Goals"),
+            subtitle: String(localized: "Wide · this week's goals"), widget: .init(kind: .goals))
+        row(symbol: "flame.fill", title: String(localized: "Energy"),
+            subtitle: String(localized: "Wide · burned and eaten today"), widget: .init(kind: .energy))
+        // Offered only once something has been eaten, as the cycle card is offered only to the
+        // people it is for: an empty Nutrition tile is a goal with nothing to weigh against it.
+        if foodLogged {
+            row(symbol: "fork.knife", title: String(localized: "Nutrition"),
+                subtitle: String(localized: "Small · what is left of today"), widget: .init(kind: .nutrition))
+        }
+        row(symbol: "figure.run", title: String(localized: "Latest workout"),
+            subtitle: String(localized: "Wide · your last session and its Effort"), widget: .init(kind: .lastWorkout))
+        if healthspanEnabled {
+            row(symbol: "hourglass", title: "AgeLess",
+                subtitle: String(localized: "Small · your AgeLess age"), widget: .init(kind: .ageless))
+            row(symbol: "hourglass", title: "AgeLess",
+                subtitle: String(localized: "Wide · your AgeLess age on the age line"), widget: .init(kind: .ageless, wide: true))
+        }
+        row(symbol: "moon.fill", title: String(localized: "Last night"),
+            subtitle: String(localized: "Wide · hours asleep and bedtime"), widget: .init(kind: .lastNight))
+        row(symbol: "calendar", title: String(localized: "This week's plan"),
+            subtitle: String(localized: "Wide · done and planned days"), widget: .init(kind: .weekPlan))
+        row(symbol: "mountain.2.fill", title: String(localized: "Way to your goal"),
+            subtitle: String(localized: "Wide · how far your diet plan has come"), widget: .init(kind: .dietGoal))
+        if coachFeatureEnabled {
+            row(symbol: "bubble.left.fill", title: String(localized: "Coach note"),
+                subtitle: String(localized: "Wide · the coach's latest line"), widget: .init(kind: .coachNote))
+        }
+        row(symbol: "moon.fill", title: String(localized: "Tonight"),
+            subtitle: String(localized: "Wide · bedtime for a full night and the alarm"), widget: .init(kind: .tonight))
+        row(symbol: "dumbbell.fill", title: String(localized: "Next session"),
+            subtitle: String(localized: "Wide · your next planned routine, ready to start"), widget: .init(kind: .nextSession))
+        row(symbol: "chart.line.uptrend.xyaxis", title: String(localized: "What changed"),
+            subtitle: String(localized: "Wide · this week against last, in a word"), widget: .init(kind: .changes))
+        row(symbol: "lightbulb.fill", title: String(localized: "What works"),
+            subtitle: String(localized: "Wide · the habit that moves your Charge most"), widget: .init(kind: .whatWorks))
+        row(symbol: "wind", title: String(localized: "Breathe"),
+            subtitle: String(localized: "Small · two calm minutes, one tap away"), widget: .init(kind: .breathe))
+        row(symbol: "battery.75percent", title: String(localized: "Strap"),
+            subtitle: String(localized: "Small · battery and last sync"), widget: .init(kind: .strap))
+        if cycleEnabled, ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex) {
+            row(symbol: "drop.fill", title: String(localized: "Cycle"),
+                subtitle: String(localized: "Wide · cycle day and phase"), widget: .init(kind: .cycle))
+        }
+        row(symbol: "bolt.fill", title: String(localized: "Momentum"),
+            subtitle: String(localized: "Wide · what matters most right now"), widget: .init(kind: .momentum))
+        row(symbol: "drop.fill", title: String(localized: "Hydration"),
+            subtitle: String(localized: "Small · water today against your goal"), widget: .init(kind: .water))
+        row(symbol: "heart.fill", title: String(localized: "Live heart rate"),
+            subtitle: String(localized: "Small · a heart beating with your pulse"), widget: .init(kind: .liveHeart))
+        row(symbol: "waveform.path.ecg", title: String(localized: "Live heart rate"),
+            subtitle: String(localized: "Wide · your heart rate as a curve"), widget: .init(kind: .liveHeart, wide: true))
+        row(symbol: "heart.text.square.fill", title: String(localized: "Heart rate through the day"),
+            subtitle: String(localized: "Wide · the whole day, with sleep and workouts"), widget: .init(kind: .dayHeart))
+        if dayReserveEnabled {
+            row(symbol: "gauge.with.dots.needle.50percent", title: String(localized: "Day reserve"),
+                subtitle: String(localized: "Wide · your morning Recovery, spent through the day"), widget: .init(kind: .dayReserve))
+        }
+        return options
+    }
+
+    var body: some View {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let groups = categories(matching: term)
+        NavigationStack {
+            VStack(spacing: 0) {
+                if term.isEmpty {
+                    Picker("Add a widget", selection: $showCards) {
+                        Text("Metrics").tag(false)
+                        Text("Cards").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, NoopMetrics.screenHPadding)
+                }
+                List {
+                    if groups.isEmpty {
+                        ForgeEmptyState(section: .today, title: String(localized: "Nothing found for “\(term)”."))
+                            .listRowBackground(Color.clear)
+                    }
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.options) { item in optionRow(item) }
+                        } header: {
+                            if groups.count > 1 { Text(verbatim: group.title) }
+                        }
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .scrollDismissesKeyboard(.interactively)
+            }
             .background(ForgeColor.canvas.ignoresSafeArea())
             .navigationTitle(Text("Add a widget"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .task { foodLogged = await ForgeNutritionReading.load(repo: repo, profile: profile)?.logged ?? false }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
     }
 
-    private func row(symbol: String, title: String, subtitle: String, add: @escaping () -> Void) -> some View {
+    private func optionRow(_ item: Option) -> some View {
         Button {
-            add()
+            store.add(item.widget)
+            onAdd(item.widget.id)
             dismiss()
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.accent)
-                    .frame(width: 36, height: 36).background(Circle().fill(ForgeColor.accent.opacity(ForgeOpacity.wash)))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                    Text(subtitle).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            HStack(spacing: NoopMetrics.space3) {
+                Image(systemName: item.symbol).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.accent)
+                    .frame(width: NoopMetrics.space6).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                    Text(item.title).font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.text)
+                    Text(item.subtitle).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
-                Spacer(minLength: 6)
-                Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(ForgeColor.accent)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "plus").font(ForgeFont.body).foregroundStyle(ForgeColor.accent)
+                        .accessibilityHidden(true)
+                }
             }
+            .frame(minHeight: NoopMetrics.controlHeight)
+            .contentShape(Rectangle())
         }
         .listRowBackground(ForgeColor.card)
     }

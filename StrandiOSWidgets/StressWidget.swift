@@ -153,8 +153,8 @@ struct StressWidgetView: View {
                 .foregroundStyle(StrandPalette.textPrimary)
 
             HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text(latest.map { StressTrace.formatLevel($0) } ?? "—")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                WidgetForge.figure(latest.map { StressTrace.formatLevel($0) } ?? WidgetForge.dash(), size: 30,
+                                   classic: .system(size: 30, weight: .bold, design: .rounded))
                     .foregroundStyle(StrandPalette.textPrimary)
                 if latest != nil {
                     Text("of 3")
@@ -168,15 +168,17 @@ struct StressWidgetView: View {
                     // string that is otherwise punctuation.
                     let peakTime = Date(timeIntervalSince1970: TimeInterval(stats.peak.ts))
                         .formatted(date: .omitted, time: .shortened)
+                    // The redesign drops the tinted pill (colour as decoration) and sets the figures monospaced.
                     HStack(spacing: 4) {
                         Text("Peak")
-                        Text(verbatim: StressTrace.formatLevel(peak) + " · " + peakTime)
+                        WidgetForge.figure(StressTrace.formatLevel(peak) + " · " + peakTime, size: 11, weight: .regular,
+                                           classic: .system(size: 11))
                     }
                     .font(.system(size: 11))
-                    .foregroundStyle(StrandPalette.textPrimary)
-                    .padding(.horizontal, 8)
+                    .foregroundStyle(WidgetForge.isOn ? StrandPalette.textSecondary : StrandPalette.textPrimary)
+                    .padding(.horizontal, WidgetForge.isOn ? 0 : 8)
                     .padding(.vertical, 3)
-                    .background(tense.opacity(0.18), in: Capsule())
+                    .background(tense.opacity(WidgetForge.isOn ? 0 : 0.18), in: Capsule())
                     .padding(.leading, 6)
                 }
             }
@@ -191,7 +193,7 @@ struct StressWidgetView: View {
                     VStack(alignment: .trailing) {
                         ForEach(Array(ticks.enumerated()), id: \.offset) { index, tick in
                             Text("\(tick)")
-                                .font(.system(size: 10))
+                                .font(WidgetForge.figureFont(10, weight: .regular, classic: .system(size: 10)))
                                 .foregroundStyle(StrandPalette.textSecondary)
                             if index < ticks.count - 1 { Spacer(minLength: 0) }
                         }
@@ -265,11 +267,14 @@ private struct StressCurveChart: View {
     var body: some View {
         VStack(spacing: 2) {
             ZStack {
+                // The redesign fills flat: the area's gradient is decoration. The stroke's ramp stays, as it encodes level.
                 StressCurveShape(series: series, filled: true)
-                    .fill(LinearGradient(
-                        colors: [fillTint.opacity(0.3), fillTint.opacity(0)],
-                        startPoint: .top, endPoint: .bottom,
-                    ))
+                    .fill(WidgetForge.isOn
+                          ? AnyShapeStyle(fillTint.opacity(0.12))
+                          : AnyShapeStyle(LinearGradient(
+                              colors: [fillTint.opacity(0.3), fillTint.opacity(0)],
+                              startPoint: .top, endPoint: .bottom,
+                          )))
                 StressCurveShape(series: series, filled: false)
                     .stroke(ramp, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 StressHighDotsShape(series: series)
@@ -297,7 +302,7 @@ private struct StressTimeAxis: View {
                 ForEach(Array(ticks.enumerated()), id: \.offset) { i, ts in
                     Text(Date(timeIntervalSince1970: TimeInterval(ts)),
                          format: .dateTime.hour().minute())
-                        .font(.system(size: 9))
+                        .font(WidgetForge.figureFont(9, weight: .regular, classic: .system(size: 9)))
                         .foregroundStyle(StrandPalette.textSecondary)
                     if i < ticks.count - 1 { Spacer(minLength: 0) }
                 }

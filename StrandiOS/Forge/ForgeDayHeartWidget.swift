@@ -123,7 +123,7 @@ struct ForgeDayHeartWidget: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(Self.whole(v)).font(ForgeFont.figure(24)).foregroundStyle(ForgeColor.text)
+                ForgeFont.figureText(Self.whole(v), size: 24).foregroundStyle(ForgeColor.text)
                 Text(verbatim: note).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }
         }

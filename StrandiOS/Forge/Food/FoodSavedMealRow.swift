@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 import WhoopStore
 
@@ -32,10 +33,10 @@ struct FoodSavedMealRow: View {
                     Image(systemName: "plus").fontWeight(.bold)
                 }
                 .font(ForgeFont.caption.weight(.semibold))
-                .foregroundStyle(ForgeColor.food)
-                .padding(.horizontal, 12)
+                .foregroundStyle(ForgeColor.nutritionInk)
+                .padding(.horizontal, NoopMetrics.space3)
                 .frame(minHeight: 32)
-                .background(ForgeColor.fill, in: .capsule)
+                .background(ForgeColor.raised, in: .capsule)
                 .frame(minHeight: 44)
                 .contentShape(.rect)
             }

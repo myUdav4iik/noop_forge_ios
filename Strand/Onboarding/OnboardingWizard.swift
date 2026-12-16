@@ -6,22 +6,8 @@ import UserNotifications
 
 // MARK: - OnboardingWizard
 //
-// A full-screen, paged onboarding + pairing flow for NOOP. Cinematic and calm:
-// a dark surfaceBase substrate with a slow ambient glow, a bottom progress "thread"
-// that fills as you advance, Back always available, and a forward CTA per step.
-//
-// Steps:
-//  1 Welcome           — NOOP + "Forge your form, day by day."
-//  2 What it does      — 3 calm value slides
-//  3 Bluetooth priming — explain BEFORE the OS prompt
-//  4 Wear & wake       — put your strap on, make sure it's charged
-//  5 Scan              — radar sweep; auto-scans, Scan retries via model.scan()
-//  6 Bonding           — celebration when live.bonded (a RecoveryRing blooms in)
-//  7 Profile           — age / sex / weight / height bound to ProfileStore
-//  8 Import (optional)  — WHOOP / Apple Health import from the wizard
-//  9 Done              — "Your thread starts here." → onFinished()
-//
-// Presentation is wired centrally; this view only calls onFinished() when complete.
+// Step.flow owns the order and progress on each platform. The page scrolls independently
+// of navigation so Back and the next action stay reachable on short screens.
 
 public struct OnboardingWizard: View {
 
@@ -77,7 +63,11 @@ public struct OnboardingWizard: View {
         #endif
         return .welcome
     }
+    #if os(iOS)
+    @AppStorage(ScoreRingStyle.storageKey) private var ringStyleRaw = ScoreRingStyle.defaultStyle.rawValue
+    #else
     @State private var glow = false
+    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Low Power Mode / "Reduce motion in NOOP" pose these looping glows still too. Onboarding is
     /// first-run only, but a `repeatForever` is a `repeatForever` wherever it lives.
@@ -86,11 +76,30 @@ public struct OnboardingWizard: View {
 
     public var body: some View {
         ZStack {
-            background
             #if os(iOS)
-            // The day the steps walk through (onboarding round 7): first light on the first page, the summit at the end.
-            OnboardingDayPicture(progress: progress, still: poseStill, hero: step == .welcome || step == .done)
-            #endif
+            ForgeColor.canvas.ignoresSafeArea()
+            // The day the steps walk through (onboarding round 7) stays with the photographic looks.
+            if ScoreRingStyle.resolve(ringStyleRaw) != .ascii {
+                OnboardingDayPicture(progress: progress, hero: step.isFirst || step.isLast)
+            }
+            VStack(spacing: 0) {
+                phoneHeader
+                    .padding(.horizontal, NoopMetrics.screenHPadding)
+                page
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(poseStill ? .identity : .opacity)
+                    .id(step)
+                // Scan owns its forward action so only the scan page observes the live connection.
+                if step != .scan {
+                    WizardAdvanceButton(title: ctaTitle, icon: ctaIcon, action: primaryAction)
+                }
+            }
+            .frame(maxWidth: 620)
+            .foregroundStyle(ForgeColor.text)
+            .tint(ForgeColor.accent)
+            .accessibilityAction(.escape) { back() }
+            #else
+            background
 
             VStack(spacing: 0) {
                 // Top chrome: a small back affordance + a step counter.
@@ -99,30 +108,11 @@ public struct OnboardingWizard: View {
                     .padding(.top, 42)
 
                 // The paged content.
-                ZStack {
-                    switch step {
-                    case .welcome:    WelcomeStep()
-                    case .what:       WhatItDoesStep()
-                    case .expectations: ExpectationsStep()
-                    case .bluetooth:  BluetoothStep()
-                    case .wear:       WearStep()
-                    case .scan:       ScanStep(advance: advance)
-                    case .bonded:     BondedStep()
-                    case .profile:    ProfileStep()
-                    case .priorities: PrioritiesStep(picked: $picked)
-                    case .tiles:      TilesStep(tiles: OnboardingPackage.tiles(for: picked), dropped: $droppedTiles)
-                    case .importData: ImportStep()
-                    case .backup:     BackupStep()
-                    case .memory:     MemoryStep()
-                    case .notifications: NotificationsStep()
-                    case .appearance: AppearanceStep()
-                    case .done:       DoneStep()
-                    }
-                }
-                .frame(maxWidth: 620, maxHeight: .infinity)
-                .transition(stepTransition)
-                .id(step)                       // re-runs the transition per step
-                .padding(.horizontal, 40)
+                page
+                    .frame(maxWidth: 620, maxHeight: .infinity)
+                    .transition(stepTransition)
+                    .id(step)                       // re-runs the transition per step
+                    .padding(.horizontal, 40)
 
                 // Bottom: the thread (progress) + the forward CTA.
                 bottomBar
@@ -131,12 +121,17 @@ public struct OnboardingWizard: View {
                     .padding(.bottom, 36)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if !os(iOS)
         .background(StrandPalette.surfaceBase.ignoresSafeArea())
+        #endif
         // Reduce Motion: leave the ambient bloom at its resting frame (no breathing).
         .onAppear {
+            #if !os(iOS)
             if !poseStill { glow = true }
+            #endif
             ambience.follow(progress: progress)
             ambience.resumeIfWanted()
         }
@@ -152,9 +147,75 @@ public struct OnboardingWizard: View {
         .background(BondWatcher(onBonded: handleBond))
     }
 
-    private func handleBond() {
-        if step == .scan { withAnimation(StrandMotion.hero) { step = .bonded } }
+    private var page: some View {
+        ZStack {
+            switch step {
+            case .welcome:    WelcomeStep()
+            case .what:       WhatItDoesStep()
+            case .expectations: ExpectationsStep()
+            case .bluetooth:  BluetoothStep()
+            case .wear:       WearStep()
+            case .scan:       ScanStep(advance: advance)
+            case .bonded:     BondedStep()
+            case .profile:    ProfileStep()
+            case .priorities: PrioritiesStep(picked: $picked)
+            case .tiles:      TilesStep(tiles: OnboardingPackage.tiles(for: picked), dropped: $droppedTiles)
+            case .importData: ImportStep()
+            case .backup:     BackupStep()
+            case .memory:     MemoryStep()
+            case .notifications: NotificationsStep()
+            case .appearance: AppearanceStep()
+            case .done:       DoneStep()
+            }
+        }
     }
+
+    private func handleBond() {
+        if step == .scan { withAnimation(pageAnimation(bonding: true)) { step = .bonded } }
+    }
+
+    private func pageAnimation(bonding: Bool = false) -> Animation? {
+        #if os(iOS)
+        return poseStill ? nil : NoopMotion.card
+        #else
+        return bonding ? StrandMotion.hero : StrandMotion.gentle
+        #endif
+    }
+
+    #if os(iOS)
+    private var phoneHeader: some View {
+        HStack(spacing: NoopMetrics.space3) {
+            Button(action: back) {
+                ForgeHeaderIcon(symbol: "chevron.backward")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back")
+            .disabled(step.isFirst)
+            .opacity(step.isFirst ? 0 : 1)
+            .accessibilityHidden(step.isFirst)
+
+            HStack(spacing: NoopMetrics.space3) {
+                ProgressView(value: Double(step.index + 1), total: Double(Step.flow.count))
+                    .tint(StrandPalette.forgeEmber)
+                    .accessibilityHidden(true)
+                Text("\(step.index + 1) / \(Step.flow.count)")
+                    .font(ForgeFont.metadata)
+                    .foregroundStyle(ForgeColor.secondary)
+                    .fixedSize()
+            }
+
+            Button {
+                ambience.toggle()
+                ambience.follow(progress: progress)
+            } label: {
+                ForgeHeaderIcon(symbol: ambience.enabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(ambience.enabled ? Text("Sound off") : Text("Calm sound"))
+        }
+    }
+
+    #else
 
     // MARK: Backgrounds
 
@@ -242,6 +303,8 @@ public struct OnboardingWizard: View {
         }
     }
 
+    #endif
+
     private var progress: Double {
         guard Step.flow.count > 1 else { return 1 }
         return Double(step.index) / Double(Step.flow.count - 1)
@@ -270,8 +333,12 @@ public struct OnboardingWizard: View {
 
     private var ctaIcon: String? {
         switch step {
+        #if os(iOS)
+        case .done:    return "arrow.forward"
+        #else
         case .done:    return "arrow.right"
         case .bonded:  return "checkmark"
+        #endif
         default:       return nil
         }
     }
@@ -282,11 +349,7 @@ public struct OnboardingWizard: View {
             #if os(iOS)
             // The tour on Today starts as the onboarding ends (round 7): four things to do once, by hand.
             HelpTour.start()
-            // Someone who chose no look gets Daylight, the one the concept settled on for a first start.
-            if UserDefaults.standard.object(forKey: NoopVisualStyle.ForgeColorProfile.storageKey) == nil {
-                ForgeLook.daylight.apply()
-                ForgeDesignPrefs.applyStoredProfile()
-            }
+            // A chosen preset is already applied. Leave custom settings and the fresh defaults intact.
             #endif
             onFinished()
         } else {
@@ -324,12 +387,12 @@ public struct OnboardingWizard: View {
         if step == .tiles { applyTiles() }
         let flow = Step.flow
         guard step.index + 1 < flow.count else { ambience.finish(); onFinished(); return }
-        withAnimation(StrandMotion.gentle) { step = flow[step.index + 1] }
+        withAnimation(pageAnimation()) { step = flow[step.index + 1] }
     }
 
     private func back() {
         guard step.index > 0 else { return }
-        withAnimation(StrandMotion.gentle) { step = Step.flow[step.index - 1] }
+        withAnimation(pageAnimation()) { step = Step.flow[step.index - 1] }
     }
 
     /// Leaving the tiles step sets Today up: the kept tiles in their proposed order replace the first set, and
@@ -377,8 +440,6 @@ private struct ForgeWelcomeMark: View {
             .interpolation(.high)
             .frame(width: size, height: size)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
-            .shadow(color: StrandPalette.forgeEmber.opacity(0.35), radius: 16, y: 6)
             .accessibilityHidden(true)
         #else
         ForgeMark(size: size * 0.8)
@@ -386,7 +447,56 @@ private struct ForgeWelcomeMark: View {
     }
 }
 
+#if os(iOS)
+/// The first and last pages share the app mark. Only the landscape moves on entry.
+private struct WizardHero: View {
+    let title: Text
+    let message: Text
+    var welcome = false
+    @AppStorage(ScoreRingStyle.storageKey) private var ringStyleRaw = ScoreRingStyle.defaultStyle.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
+    @State private var revealed = false
+
+    var body: some View {
+        StepShell {
+            VStack(spacing: NoopMetrics.space6) {
+                ForgeWelcomeMark(size: NoopMetrics.tileHeight)
+                VStack(spacing: NoopMetrics.space3) {
+                    WizardHeading(text: title, movesFocus: !welcome)
+                    message.font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                }
+                .multilineTextAlignment(.center)
+                if ScoreRingStyle.resolve(ringStyleRaw) == .ascii {
+                    let visible = revealed || motion.poseStill(reduceMotion)
+                    Image(decorative: "AsciiHorizon")
+                        .resizable().scaledToFit()
+                        .frame(maxHeight: NoopMetrics.tileHeight + NoopMetrics.space6)
+                        .opacity(visible ? 1 : 0)
+                        .offset(y: visible ? 0 : NoopMetrics.space3)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .onAppear {
+                            withAnimation(visible ? nil : .easeOut(duration: 0.72)) { revealed = true }
+                        }
+                }
+                if welcome { WelcomeSoundInvite() }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+#endif
+
 private struct WelcomeStep: View {
+    #if os(iOS)
+    var body: some View {
+        // The Forge line (owner 2026-11-28) and the privacy promise stay together.
+        WizardHero(title: Text("Forge your form, day by day."),
+                   message: Text("Your strap measures, NOOP Forge shows what to do with it. Everything stays on \(Platform.deviceNounPhrase)."),
+                   welcome: true)
+    }
+    #else
     @State private var appear = false
     private var welcomeMark: some View { ForgeWelcomeMark() }
 
@@ -420,6 +530,7 @@ private struct WelcomeStep: View {
         }
         .onAppear { withAnimation(StrandMotion.hero) { appear = true } }
     }
+    #endif
 }
 
 // MARK: - Step 2 · What it does
@@ -451,14 +562,25 @@ private struct WhatItDoesStep: View {
 
     var body: some View {
         StepShell(title: String(localized: "What NOOP does"), subtitle: String(localized: "Three things up front.")) {
+            #if os(iOS)
+            VStack(spacing: NoopMetrics.space4) {
+                ForEach(Array(slides.enumerated()), id: \.element.id) { index, slide in
+                    if index > 0 { Divider() }
+                    WizardSummary(symbol: slide.icon, role: slide.role, title: slide.title, detail: slide.body)
+                }
+            }
+            .forgeCard()
+            #else
             VStack(spacing: 14) {
                 ForEach(Array(slides.enumerated()), id: \.element.id) { index, slide in
                     SlideRow(slide: slide, index: index)
                 }
             }
+            #endif
         }
     }
 
+    #if !os(iOS)
     private struct SlideRow: View {
         let slide: Slide
         let index: Int
@@ -486,17 +608,35 @@ private struct WhatItDoesStep: View {
             }
         }
     }
+    #endif
 }
 
 // MARK: - Step 2.5 · What to expect (independent / experimental / 5-MG framing)
 
 private struct ExpectationsStep: View {
+    #if !os(iOS)
     @State private var shown = false
+    #endif
     /// The rows' colours in turn, so each reads as its own point, as the choices later in the flow do.
     static let roles = ["purple", "blue", "orange", "teal", "pink"]
     var body: some View {
         StepShell(title: String(localized: "What to expect"),
                   subtitle: String(localized: "So nothing surprises you later.")) {
+            #if os(iOS)
+            // Keep every expectation visible before the acknowledgement, including sideloading (#222).
+            VStack(spacing: NoopMetrics.space4) {
+                ForEach(Array(AppChangelog.expectations.enumerated()), id: \.element.id) { index, e in
+                    WizardSummary(symbol: e.icon, role: Self.roles[index % Self.roles.count], title: e.title, detail: e.body)
+                    Divider()
+                }
+                WizardSummary(
+                    symbol: "iphone.gen3", role: "indigo",
+                    title: String(localized: "Installed outside the App Store"),
+                    detail: String(localized: "On iPhone this is a sideloaded build. Re-sign it about every 7 days on a free Apple ID (longer on a paid account). After your phone reboots, unlock it once so NOOP can read and sync its data.")
+                )
+            }
+            .forgeCard()
+            #else
             VStack(spacing: 12) {
                 ForEach(Array(AppChangelog.expectations.enumerated()), id: \.element.id) { index, e in
                     HStack(alignment: .top, spacing: 14) {
@@ -517,57 +657,37 @@ private struct ExpectationsStep: View {
                     .offset(y: shown ? 0 : 8)
                     .animation(StrandMotion.gentle.delay(Double(index) * 0.08), value: shown)
                 }
-
-                #if os(iOS)
-                // The iPhone-only reality: this is a sideloaded build, so set the re-sign + unlock
-                // expectation up front rather than letting it surprise people later (#222 / cert expiry).
-                expectationRow(
-                    icon: "iphone.gen3",
-                    title: String(localized: "Installed outside the App Store"),
-                    body: String(localized: "On iPhone this is a sideloaded build. Re-sign it about every 7 days on a free Apple ID (longer on a paid account). After your phone reboots, unlock it once so NOOP can read and sync its data.")
-                )
-                .opacity(shown ? 1 : 0)
-                .offset(y: shown ? 0 : 8)
-                .animation(StrandMotion.gentle.delay(Double(AppChangelog.expectations.count) * 0.08), value: shown)
-                #endif
             }
+            #endif
         }
+        #if !os(iOS)
         .onAppear { shown = true }
-    }
-
-    /// One expectation callout, matching the data-driven rows above so the iOS-only addition is visually
-    /// identical to the rest of the list.
-    private func expectationRow(icon: String, title: String, body: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            OnboardingIcon(symbol: icon, role: "indigo", size: 32)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(StrandFont.headline)
-                    .foregroundStyle(StrandPalette.textPrimary)
-                Text(body).font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(14)
-        .frame(maxWidth: 520, alignment: .leading)
-        .background(NoopPanelSurface(cornerRadius: 14))
+        #endif
     }
 }
 
 // MARK: - Step 3 · Bluetooth priming
 
 private struct BluetoothStep: View {
+    #if !os(iOS)
     @State private var pulse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Low Power Mode / "Reduce motion in NOOP" pose these looping glows still too. Onboarding is
     /// first-run only, but a `repeatForever` is a `repeatForever` wherever it lives.
     @ObservedObject private var motion = NoopMotionState.shared
     private var poseStill: Bool { motion.poseStill(reduceMotion) }
+    #endif
+
     var body: some View {
         StepShell(title: String(localized: "Before we connect"),
                   subtitle: String(localized: "\(Platform.deviceNoun) will ask for Bluetooth in a moment.")) {
-            VStack(spacing: 24) {
+            VStack(spacing: NoopMetrics.space6) {
+                #if os(iOS)
+                Label("When the system prompt appears, choose Allow so NOOP can find your strap.", systemImage: "wave.3.right")
+                    .font(ForgeFont.cardTitle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                #else
                 ZStack {
                     Circle()
                         .stroke(StrandPalette.accent.opacity(0.25), lineWidth: 2)
@@ -582,6 +702,7 @@ private struct BluetoothStep: View {
                         .foregroundStyle(StrandPalette.accent)
                 }
                 .frame(height: 130)
+                #endif
 
                 InfoCard(
                     icon: "lock.fill",
@@ -590,14 +711,18 @@ private struct BluetoothStep: View {
                     message: String(localized: "NOOP talks to your strap directly over Bluetooth. No server in between: every reading stays on this device.")
                 )
 
+                #if !os(iOS)
                 Text("When the system prompt appears, choose Allow so NOOP can find your strap.")
                     .font(StrandFont.subhead)
                     .foregroundStyle(StrandPalette.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 460)
+                #endif
             }
         }
+        #if !os(iOS)
         .onAppear { if !poseStill { withAnimation(StrandMotion.breathe) { pulse = true } } }
+        #endif
     }
 }
 
@@ -607,6 +732,9 @@ private struct WearStep: View {
     var body: some View {
         StepShell(title: String(localized: "Put your strap on"),
                   subtitle: String(localized: "And make sure it's charged.")) {
+            #if os(iOS)
+            instructions.forgeCard()
+            #else
             VStack(spacing: 22) {
                 ZStack {
                     Circle()
@@ -619,18 +747,33 @@ private struct WearStep: View {
                 }
                 .frame(height: 140)
 
-                VStack(spacing: 12) {
-                    Checkline(text: String(localized: "Wear it snug on your wrist or bicep, sensor against skin."))
-                    Checkline(text: String(localized: "Give it a few minutes of charge if the battery is low."))
-                    Checkline(text: String(localized: "Keep it within about a metre of \(Platform.deviceNounPhrase)."))
-                }
-                .frame(maxWidth: 440)
+                instructions.frame(maxWidth: 440)
             }
+            #endif
+        }
+    }
+
+    private var instructions: some View {
+        VStack(spacing: NoopMetrics.space3) {
+            Checkline(text: String(localized: "Wear it snug on your wrist or bicep, sensor against skin."))
+            Checkline(text: String(localized: "Give it a few minutes of charge if the battery is low."))
+            Checkline(text: String(localized: "Keep it within about a metre of \(Platform.deviceNounPhrase)."))
         }
     }
 }
 
 // MARK: - Step 5 · Scan (radar sweep + reassurance)
+
+#if os(iOS)
+private struct OtherDevicesGuidance: View {
+    var body: some View {
+        Text("No WHOOP? You can still continue. Pair a heart-rate strap (Polar, Wahoo, Coospo, Garmin HRM…) or a gym machine under Devices, or import from WHOOP, Apple Health, Oura, Fitbit, Garmin and more under Data Sources. You can do either any time.")
+            .font(ForgeFont.body)
+            .foregroundStyle(ForgeColor.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+#endif
 
 private struct ScanStep: View {
     let advance: () -> Void
@@ -645,8 +788,66 @@ private struct ScanStep: View {
     private var selectedModel: WhoopModel { WhoopModel(rawValue: selectedModelRaw) ?? .whoop4 }
 
     var body: some View {
+        #if os(iOS)
+        VStack(spacing: 0) {
+            scanPage
+            // A skipped pairing takes the same route as Continue and never cancels a scan in progress.
+            WizardAdvanceButton(title: live.bonded ? String(localized: "Continue") : String(localized: "Skip for now"),
+                                secondary: !live.bonded, action: advance)
+        }
+        #else
+        scanPage
+        #endif
+    }
+
+    private var scanPage: some View {
         StepShell(title: String(localized: "Find your strap"),
                   subtitle: live.bonded ? String(localized: "Connected. Let's go.") : String(localized: "Pick your strap below, then tap Scan. NOOP will find it.")) {
+            #if os(iOS)
+            if live.bonded {
+                statusLine
+            } else {
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    WizardPicker(title: "Which strap are you pairing?", selection: Binding(
+                        get: { selectedModel },
+                        set: { restartScan(for: $0) }
+                    )) {
+                        ForEach(WhoopModel.allCases) { model in
+                            Text(model.displayName).tag(model)
+                        }
+                    }
+                    // This warning belongs next to the model choice, outside the help disclosure (#130).
+                    if selectedModel == .whoop5mg {
+                        Text("WHOOP 5.0/MG pairs with one app at a time. If nothing is found, make sure no other phone or app is connected to it, then Scan. Keep the strap away from the official WHOOP app: it can install firmware that locks the strap for NOOP.")
+                            .font(ForgeFont.caption)
+                            .foregroundStyle(ForgeColor.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    statusLine
+                    Button { startScan() } label: {
+                        Label(scanning ? String(localized: "Scanning…") : String(localized: "Scan"),
+                              systemImage: "dot.radiowaves.left.and.right")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .buttonStyle(ForgePrimaryButtonStyle())
+                    .disabled(scanning)
+                }
+                .forgeCard()
+
+                DisclosureGroup(isExpanded: $showHelp) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space4) {
+                        helpContent
+                        Divider()
+                        OtherDevicesGuidance()
+                    }
+                } label: {
+                    Text("Don't see it?")
+                        .font(ForgeFont.cardTitle)
+                        .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight, alignment: .leading)
+                }
+                .forgeCard(padding: NoopMetrics.space3)
+            }
+            #else
             VStack(spacing: 24) {
                 RadarSweep(active: scanning && !live.bonded, bonded: live.bonded)
                     .frame(width: 220, height: 220)
@@ -699,11 +900,27 @@ private struct ScanStep: View {
                         .frame(maxWidth: 360)
                 }
             }
+            #endif
         }
         .onDisappear { scanning = false }
     }
 
     private var statusLine: some View {
+        #if os(iOS)
+        HStack(spacing: NoopMetrics.space2) {
+            if live.bonded {
+                Label("Connected", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(ForgeColor.chargeInk)
+            } else if live.connected || scanning {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                if live.connected { Text("Connecting…") } else { Text("Searching") }
+            } else {
+                Text("Ready to scan")
+            }
+        }
+        .font(ForgeFont.metadata)
+        .foregroundStyle(ForgeColor.secondary)
+        #else
         Group {
             if live.bonded {
                 StatePill("Connected", tone: .positive)
@@ -715,6 +932,7 @@ private struct ScanStep: View {
                 StatePill("Ready to scan", tone: .neutral, showsDot: false)
             }
         }
+        #endif
     }
 
     private func startScan(model scanModel: WhoopModel? = nil) {
@@ -726,7 +944,11 @@ private struct ScanStep: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
             if !live.bonded {
                 scanning = false
+                #if os(iOS)
+                showHelp = true
+                #else
                 withAnimation(StrandMotion.gentle) { showHelp = true }
+                #endif
             }
         }
     }
@@ -738,44 +960,66 @@ private struct ScanStep: View {
         startScan(model: newModel)
     }
 
+    #if !os(iOS)
     // The calm, never-alarmist "can't find it" card.
     private var reassurance: some View {
         StrandCard {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    Image(systemName: "info.circle.fill")
-                        .foregroundStyle(StrandPalette.statusWarningForeground)
-                    Text("Don't see it? That's normal.")
-                        .font(StrandFont.headline)
-                        .foregroundStyle(StrandPalette.textPrimary)
-                }
-
-                Text("WHOOP straps don't appear in your \(Platform.deviceNoun)'s Bluetooth settings. They advertise on a custom profile that only apps like NOOP can find, so there's nothing to pair there, and you shouldn't try.")
-                    .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Divider().overlay(StrandPalette.hairline)
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Checkline(text: String(localized: "It's charged and worn. The sensor needs skin contact to wake."))
-                    Checkline(text: String(localized: "It isn't held by the WHOOP phone app. Only one host at a time: close the app or turn off its Bluetooth."))
-                    Checkline(text: String(localized: "It's within about a metre of \(Platform.deviceNounPhrase)."))
-                }
-
-                Button(action: retry) {
-                    Label("Try again", systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                .padding(.top, 2)
-            }
+            helpContent
         }
         .frame(maxWidth: 480)
         .transition(.opacity.combined(with: .move(edge: .bottom)))
     }
+    #endif
+
+    private var helpContent: some View {
+        #if os(iOS)
+        let gap = NoopMetrics.space3
+        let itemGap = NoopMetrics.space2
+        #else
+        let gap: CGFloat = 14
+        let itemGap: CGFloat = 10
+        #endif
+        return VStack(alignment: .leading, spacing: gap) {
+            HStack(spacing: itemGap) {
+                Image(systemName: "info.circle.fill")
+                    .foregroundStyle(StrandPalette.statusWarningForeground)
+                    #if os(iOS)
+                    .accessibilityHidden(true)
+                    #endif
+                Text("Don't see it? That's normal.")
+                    .font(StrandFont.headline)
+                    .foregroundStyle(StrandPalette.textPrimary)
+            }
+
+            Text("WHOOP straps don't appear in your \(Platform.deviceNoun)'s Bluetooth settings. They advertise on a custom profile that only apps like NOOP can find, so there's nothing to pair there, and you shouldn't try.")
+                .font(StrandFont.subhead)
+                .foregroundStyle(StrandPalette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Divider().overlay(StrandPalette.hairline)
+
+            VStack(alignment: .leading, spacing: itemGap) {
+                Checkline(text: String(localized: "It's charged and worn. The sensor needs skin contact to wake."))
+                Checkline(text: String(localized: "It isn't held by the WHOOP phone app. Only one host at a time: close the app or turn off its Bluetooth."))
+                Checkline(text: String(localized: "It's within about a metre of \(Platform.deviceNounPhrase)."))
+            }
+
+            Button(action: retry) {
+                Label("Try again", systemImage: "arrow.clockwise")
+            }
+            #if os(iOS)
+            .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.text))
+            #else
+            .buttonStyle(SecondaryButtonStyle())
+            .padding(.top, 2)
+            #endif
+        }
+    }
 
     private func retry() {
+        #if !os(iOS)
         withAnimation(StrandMotion.gentle) { showHelp = false }
+        #endif
         startScan()
     }
 }
@@ -784,6 +1028,37 @@ private struct ScanStep: View {
 
 private struct BondedStep: View {
     @EnvironmentObject private var live: LiveState
+    #if os(iOS)
+    var body: some View {
+        StepShell {
+            VStack(spacing: NoopMetrics.space4) {
+                if live.bonded {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(ForgeFont.headerTitle)
+                        .foregroundStyle(ForgeColor.chargeInk)
+                        .accessibilityHidden(true)
+                    WizardHeading(text: Text("You're connected."))
+                    Text(batteryLine).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                    if let bpm = live.heartRate {
+                        Label(String(localized: "Your heart right now: \(bpm) beats a minute."), systemImage: "heart.fill")
+                            .font(ForgeFont.section)
+                            .monospacedDigit()
+                            .foregroundStyle(ForgeColor.chargeInk)
+                            .frame(maxWidth: .infinity)
+                            .forgeCard()
+                    }
+                } else {
+                    // Continue from Scan also leads here without a bond. Never present a sample score
+                    // or attribute a battery or a pulse to a strap that has not connected.
+                    WizardHeading(text: live.connected ? Text("Connecting…") : Text("Devices"))
+                    OtherDevicesGuidance()
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+        }
+    }
+    #else
     @State private var bloom = false
     var body: some View {
         StepShell {
@@ -830,6 +1105,7 @@ private struct BondedStep: View {
         }
         .onAppear { withAnimation(StrandMotion.hero) { bloom = true } }
     }
+    #endif
 
     private var batteryLine: String {
         // Rounded through the shared seam so onboarding and the Devices card agree on one charge.
@@ -865,6 +1141,73 @@ private struct ProfileStep: View {
     var body: some View {
         StepShell(title: String(localized: "About you"),
                   subtitle: String(localized: "So zones, calories and your usual values fit you.")) {
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                // The coach and the app share this name (owner 2026-12-13).
+                Text("Your name").font(ForgeFont.cardTitle).accessibilityHidden(true)
+                TextField("Your name", text: $profile.name)
+                    .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .accessibilityLabel("Your name")
+                Divider()
+                let age = String(localized: "\(profile.age) yrs")
+                WizardField(title: "Date of birth", value: age) {
+                    DatePicker("Date of birth", selection: $profile.dateOfBirth,
+                               in: ProfileStore.dateOfBirthRange, displayedComponents: .date)
+                        .appleInspiredTint("health")
+                        .accessibilityHint(Text(age))
+                }
+                Divider()
+                WizardPicker(title: "Sex", selection: $profile.sex) {
+                    ForEach(sexes, id: \.0) { key, label in
+                        Text(label).tag(key)
+                    }
+                }
+            }
+            .forgeCard()
+
+            VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space4) {
+                        WizardPicker(title: "Body measurements", selection: $unitSystemRaw) {
+                            Text("Metric").tag(UnitSystem.metric.rawValue)
+                            Text("Imperial").tag(UnitSystem.imperial.rawValue)
+                        }
+                        WizardPicker(title: "Exercise distance & pace", selection: distanceSystemBinding) {
+                            Text("Kilometres").tag(UnitSystem.metric.rawValue)
+                            Text("Miles").tag(UnitSystem.imperial.rawValue)
+                        }
+                    }
+                    .padding(.top, NoopMetrics.space2)
+                } label: {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                        Text("Units").font(ForgeFont.cardTitle)
+                        Text(unitSummary).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight, alignment: .leading)
+                }
+                Divider()
+                let weight = UnitFormatter.massFromKilograms(profile.weightKg, system: unitSystem)
+                WizardField(title: "Weight", value: weight) {
+                    Stepper("Weight", value: $profile.weightKg, in: 30...250, step: 0.5)
+                        .accessibilityValue(Text(weight))
+                }
+                Divider()
+                let height = UnitFormatter.heightFromCentimeters(profile.heightCm, system: unitSystem)
+                WizardField(title: "Height", value: height) {
+                    Stepper("Height", value: $profile.heightCm, in: 120...230, step: 1)
+                        .accessibilityValue(Text(height))
+                }
+            }
+            .forgeCard()
+            Label("Estimated max heart rate · \(profile.hrMax) bpm", systemImage: "bolt.heart")
+                .font(ForgeFont.body)
+                .monospacedDigit()
+                .foregroundStyle(ForgeColor.secondary)
+            #else
             VStack(spacing: 16) {
                 StrandCard {
                     VStack(spacing: 18) {
@@ -953,8 +1296,17 @@ private struct ProfileStep: View {
                         .foregroundStyle(StrandPalette.textTertiary)
                 }
             }
+            #endif
         }
     }
+
+    #if os(iOS)
+    private var unitSummary: String {
+        let body = unitSystem == .metric ? String(localized: "Metric") : String(localized: "Imperial")
+        let distance = distanceUnitSystem == .metric ? String(localized: "Kilometres") : String(localized: "Miles")
+        return [body, distance].joined(separator: " · ")
+    }
+    #endif
 }
 
 // MARK: - Step 8 · Import (optional)
@@ -967,6 +1319,22 @@ private struct ImportStep: View {
     var body: some View {
         StepShell(title: String(localized: "Bring your history"),
                   subtitle: String(localized: "Optional: import now, or continue and return to Data Sources later.")) {
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: NoopMetrics.space4) {
+                importInfo
+                OnboardingAppleHealthConnect()
+                DisclosureGroup {
+                    importActions
+                } label: {
+                    Label("Choose export…", systemImage: "tray.and.arrow.down")
+                        .font(ForgeFont.cardTitle)
+                        .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight, alignment: .leading)
+                }
+                .forgeCard(padding: NoopMetrics.space3)
+                // Progress and the last result stay visible when the file choices close.
+                importStatus
+            }
+            #else
             VStack(spacing: 18) {
                 ZStack {
                     Circle()
@@ -977,54 +1345,14 @@ private struct ImportStep: View {
                         .foregroundStyle(StrandPalette.accent)
                 }
 
-                InfoCard(
-                    icon: "clock.arrow.circlepath",
-                    role: "blue",
-                    title: String(localized: "Your history shows up right away"),
-                    message: String(localized: "A WHOOP export backfills recovery, strain, sleep and workouts. Apple Health can add HR, HRV, sleep, SpO₂, steps, workouts and weight.")
-                )
-
-                #if os(iOS)
-                OnboardingAppleHealthConnect()
-                    .frame(maxWidth: 480)
-                #endif
-
+                importInfo
                 StrandCard {
-                    VStack(spacing: 10) {
-                        ImportActionButton(
-                            title: model.isImporting(.whoop) ? String(localized: "Importing…") : String(localized: "Import WHOOP export"),
-                            systemImage: "tray.and.arrow.down",
-                            disabled: model.hasActiveImport
-                        ) {
-                            presentImporter(.whoop)
-                        }
-                        ImportActionButton(
-                            title: model.isImporting(.appleHealth) ? String(localized: "Working…") : String(localized: "Import Apple Health export"),
-                            systemImage: "heart.fill",
-                            disabled: model.hasActiveImport
-                        ) {
-                            presentImporter(.appleHealth)
-                        }
-                    }
+                    importActions
                 }
                 .frame(maxWidth: 480)
-
-                if model.hasActiveImport {
-                    ProgressView()
-                        .controlSize(.small)
-                        .appleInspiredTint("health")
-                }
-
-                // Show the summary for the source the user last imported, styled off the typed
-                // failure flag (not a substring match) so real errors read as warnings.
-                if let summary = lastSummary {
-                    Text(summary)
-                        .font(StrandFont.subhead)
-                        .foregroundStyle(model.importFailed(importKind) ? StrandPalette.statusWarningForeground : StrandPalette.statusPositive)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 460)
-                }
+                importStatus
             }
+            #endif
         }
         .fileImporter(
             isPresented: $showingImporter,
@@ -1032,6 +1360,66 @@ private struct ImportStep: View {
             allowsMultipleSelection: false
         ) { result in
             handleImportResult(result, for: importTarget)
+        }
+    }
+
+    private var importInfo: some View {
+        InfoCard(
+            icon: "clock.arrow.circlepath",
+            role: "blue",
+            title: String(localized: "Your history shows up right away"),
+            message: String(localized: "A WHOOP export backfills recovery, strain, sleep and workouts. Apple Health can add HR, HRV, sleep, SpO₂, steps, workouts and weight.")
+        )
+    }
+
+    private var importActions: some View {
+        #if os(iOS)
+        let spacing = NoopMetrics.space2
+        #else
+        let spacing: CGFloat = 10
+        #endif
+        return VStack(spacing: spacing) {
+            ImportActionButton(
+                title: model.isImporting(.whoop) ? String(localized: "Importing…") : String(localized: "Import WHOOP export"),
+                systemImage: "tray.and.arrow.down",
+                disabled: model.hasActiveImport
+            ) {
+                presentImporter(.whoop)
+            }
+            ImportActionButton(
+                title: model.isImporting(.appleHealth) ? String(localized: "Working…") : String(localized: "Import Apple Health export"),
+                systemImage: "heart.fill",
+                disabled: model.hasActiveImport
+            ) {
+                presentImporter(.appleHealth)
+            }
+        }
+    }
+
+    @ViewBuilder private var importStatus: some View {
+        if model.hasActiveImport {
+            ProgressView()
+                .controlSize(.small)
+                .appleInspiredTint("health")
+                #if os(iOS)
+                .accessibilityLabel("Importing…")
+                #endif
+        }
+        // The source's typed failure flag decides the warning state.
+        if let summary = lastSummary {
+            #if os(iOS)
+            let failed = model.importFailed(importKind)
+            Label(summary, systemImage: failed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .font(ForgeFont.body)
+                .foregroundStyle(failed ? StrandPalette.statusWarningForeground : ForgeColor.chargeInk)
+                .fixedSize(horizontal: false, vertical: true)
+            #else
+            Text(summary)
+                .font(StrandFont.subhead)
+                .foregroundStyle(model.importFailed(importKind) ? StrandPalette.statusWarningForeground : StrandPalette.statusPositive)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 460)
+            #endif
         }
     }
 
@@ -1095,16 +1483,20 @@ private struct ImportStep: View {
 // MARK: - Step 9 · Notifications (wrist alerts priming)
 
 private struct NotificationsStep: View {
+    #if !os(iOS)
     @State private var pulse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Low Power Mode / "Reduce motion in NOOP" pose these looping glows still too. Onboarding is
     /// first-run only, but a `repeatForever` is a `repeatForever` wherever it lives.
     @ObservedObject private var motion = NoopMotionState.shared
     private var poseStill: Bool { motion.poseStill(reduceMotion) }
+    #endif
+
     var body: some View {
         StepShell(title: String(localized: "Stay in the loop"),
                   subtitle: String(localized: "NOOP can tap your wrist when your \(Platform.deviceNoun) needs you. No glance at the screen required.")) {
-            VStack(spacing: 24) {
+            VStack(spacing: NoopMetrics.space6) {
+                #if !os(iOS)
                 ZStack {
                     Circle()
                         .stroke(StrandPalette.accent.opacity(0.25), lineWidth: 2)
@@ -1119,6 +1511,7 @@ private struct NotificationsStep: View {
                         .foregroundStyle(StrandPalette.accent)
                 }
                 .frame(height: 130)
+                #endif
 
                 #if os(iOS)
                 // iOS gives an app no way to observe *other* apps' notifications, and the per-app picker
@@ -1132,11 +1525,10 @@ private struct NotificationsStep: View {
                     message: String(localized: "NOOP taps your strap so an alert lands on your wrist instead of your screen. No need to reach for it. Everything stays on \(Platform.deviceNounPhrase).")
                 )
 
-                VStack(spacing: 12) {
+                VStack(spacing: NoopMetrics.space3) {
                     Checkline(text: String(localized: "Strain nudges and your smart alarm tap your wrist the moment they fire."))
                     Checkline(text: String(localized: "It all stays on your strap and \(Platform.deviceNounPhrase): no account, no cloud."))
                 }
-                .frame(maxWidth: 460)
                 #else
                 InfoCard(
                     icon: "applewatch.radiowaves.left.and.right",
@@ -1153,13 +1545,21 @@ private struct NotificationsStep: View {
                 #endif
             }
         }
+        #if !os(iOS)
         .onAppear { if !poseStill { withAnimation(StrandMotion.breathe) { pulse = true } } }
+        #endif
     }
 }
 
 // MARK: - Step 10 · Done
 
 private struct DoneStep: View {
+    #if os(iOS)
+    var body: some View {
+        WizardHero(title: Text("Welcome to NOOP Forge"),
+                   message: Text("From now on NOOP Forge learns what is normal for you. Your first week builds the baseline."))
+    }
+    #else
     @State private var appear = false
     var body: some View {
         StepShell {
@@ -1188,9 +1588,10 @@ private struct DoneStep: View {
         }
         .onAppear { withAnimation(StrandMotion.hero) { appear = true } }
     }
+    #endif
 }
 
-// MARK: - Step shell (shared layout for each page)
+// MARK: - Appearance
 
 /// Lets a brand-new user pick the app's look up front (and learn it's changeable) — the same
 /// System / Light / Dark setting that lives in Settings → Appearance. Selecting re-themes the whole
@@ -1209,46 +1610,46 @@ private struct AppearanceStep: View {
     var body: some View {
         StepShell(title: String(localized: "Make it yours"),
                   subtitle: String(localized: "Choose how NOOP looks. The whole app updates as you tap. You can change this any time in Settings → Appearance.")) {
-            VStack(spacing: 28) {
-                #if os(iOS)
-                // Four ready looks (onboarding round 7); light or dark below, every detail later in Settings.
-                VStack(spacing: 10) {
-                    ForEach(ForgeLook.allCases, id: \.self) { option in
-                        Button {
-                            option.apply()
-                            ForgeDesignPrefs.applyStoredProfile()
-                            profileRaw = UserDefaults.standard.string(forKey: NoopVisualStyle.ForgeColorProfile.storageKey) ?? ""
-                            withAnimation(StrandMotion.gentle) { look = option }
-                        } label: {
-                            HStack(spacing: 12) {
-                                OnboardingIcon(symbol: option.symbol, role: option.colorRole, size: 40)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(option.title).font(StrandFont.headline).foregroundStyle(StrandPalette.textPrimary)
-                                    Text(option.blurb).font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                Spacer(minLength: 0)
-                                OnboardingCheck(on: look == option, color: OnboardingIcon.color(option.colorRole),
-                                                tick: OnboardingIcon.glyph(option.colorRole))
-                            }
-                            .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(StrandPalette.surfaceRaised))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .strokeBorder(look == option ? OnboardingIcon.color(option.colorRole) : .clear, lineWidth: 2)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(look == option ? .isSelected : [])
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                WizardPicker(title: "Theme", selection: binding) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
                     }
                 }
-                .frame(maxWidth: 460)
-                #else
+                Text("System follows your \(Platform.deviceNoun)'s light or dark setting.")
+                    .font(ForgeFont.caption)
+                    .foregroundStyle(ForgeColor.secondary)
+            }
+            .forgeCard()
+
+            // Appearance remains editable after setup. Opening the list never applies a preset.
+            DisclosureGroup {
+                ForEach(ForgeLook.allCases, id: \.self) { option in
+                    Divider()
+                    WizardChoice(symbol: option.symbol, role: option.colorRole, title: option.title, detail: option.blurb,
+                                 selected: look == option, horizon: option == .ascii) {
+                        option.apply()
+                        ForgeDesignPrefs.applyStoredProfile()
+                        profileRaw = UserDefaults.standard.string(forKey: NoopVisualStyle.ForgeColorProfile.storageKey) ?? ""
+                        look = option
+                    }
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                    Text("Appearance").font(ForgeFont.cardTitle)
+                    Text(look?.title ?? String(localized: "Custom"))
+                        .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight, alignment: .leading)
+            }
+            .forgeCard()
+            #else
+            VStack(spacing: 28) {
                 Image(systemName: "circle.lefthalf.filled")
                     .font(.system(size: 56, weight: .light))
                     .foregroundStyle(StrandPalette.accent)
                     .frame(height: 96)
-                #endif
                 SegmentedPillControl(AppearanceMode.allCases, selection: binding) { $0.label }
                     .frame(maxWidth: 320)
                 Text("System follows your \(Platform.deviceNoun)'s light or dark setting.")
@@ -1257,9 +1658,56 @@ private struct AppearanceStep: View {
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: 460)
+            #endif
         }
     }
 }
+
+// MARK: - Step shell
+
+#if os(iOS)
+private struct WizardAdvanceButton: View {
+    let title: String
+    var icon: String? = nil
+    var secondary = false
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button(action: action) {
+            HStack(spacing: NoopMetrics.space2) {
+                Text(title).fixedSize(horizontal: false, vertical: true)
+                if let icon { Image(systemName: icon).accessibilityHidden(true) }
+            }
+        }
+        Group {
+            if secondary {
+                button.buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.text))
+            } else {
+                // Keep the Forge ember and its matching ink (owner 2026-11-28).
+                button.buttonStyle(ForgePrimaryButtonStyle(tint: StrandPalette.forgeEmber, onTint: StrandPalette.forgeOnEmber))
+            }
+        }
+        .padding(.horizontal, NoopMetrics.screenHPadding)
+        .padding(.vertical, NoopMetrics.space2)
+    }
+}
+
+private struct WizardHeading: View {
+    let text: Text
+    var movesFocus = true
+    @AccessibilityFocusState(for: .voiceOver) private var focused: Bool
+
+    var body: some View {
+        text.font(ForgeFont.headerTitle)
+            .foregroundStyle(ForgeColor.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityFocused($focused)
+            // The terms gate may still cover Welcome on launch.
+            .onAppear { if movesFocus { focused = true } }
+    }
+}
+#endif
 
 private struct StepShell<Content: View>: View {
     var title: String? = nil
@@ -1267,6 +1715,33 @@ private struct StepShell<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        #if os(iOS)
+        GeometryReader { viewport in
+            ScrollView {
+                VStack(alignment: .leading, spacing: NoopMetrics.space6) {
+                    if title != nil || subtitle != nil {
+                        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                            if let title { WizardHeading(text: Text(title)) }
+                            if let subtitle {
+                                Text(subtitle)
+                                    .font(ForgeFont.body)
+                                    .foregroundStyle(ForgeColor.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    content()
+                }
+                .padding(.horizontal, NoopMetrics.screenHPadding)
+                .padding(.vertical, NoopMetrics.space4)
+                .frame(maxWidth: .infinity, minHeight: viewport.size.height,
+                       alignment: title == nil ? .center : .topLeading)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            // #697: keep the wizard vertical even when the page fits.
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+        #else
         ScrollView(.vertical) {
             VStack(spacing: 20) {
                 if title != nil || subtitle != nil {
@@ -1292,14 +1767,11 @@ private struct StepShell<Content: View>: View {
             .padding(.vertical, 24)
         }
         .scrollIndicators(.hidden)
-        #if os(iOS)
-        // #697/#horizontal-swipe parity, see ScreenScaffold. First-run wizard, every step routes
-        // through this one shell, so a single fix here covers the whole onboarding flow.
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         #endif
     }
 }
 
+#if !os(iOS)
 // MARK: - Radar sweep
 
 private struct RadarSweep: View {
@@ -1418,7 +1890,142 @@ private struct ThreadProgress: View {
     }
 }
 
+#endif
+
 // MARK: - Reusable pieces
+
+#if os(iOS)
+/// Keep all segments in view when they fit. The menu exposes every option at large text sizes.
+private struct WizardPicker<Selection: Hashable, Options: View>: View {
+    let title: LocalizedStringKey
+    @Binding var selection: Selection
+    @ViewBuilder var options: () -> Options
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            Text(title).font(ForgeFont.cardTitle).accessibilityHidden(true)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    picker.pickerStyle(.menu)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        picker.pickerStyle(.segmented)
+                        picker.pickerStyle(.menu)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight, alignment: .leading)
+        }
+    }
+
+    private var picker: some View {
+        Picker(title, selection: $selection, content: options)
+            .labelsHidden()
+            .accessibilityLabel(Text(title))
+    }
+}
+
+/// Keep the native control intact when a longer reading needs a line of its own.
+private struct WizardField<Control: View>: View {
+    let title: LocalizedStringKey
+    let value: String
+    @ViewBuilder var control: () -> Control
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: NoopMetrics.space3) {
+                reading.fixedSize()
+                Spacer(minLength: 0)
+                control().fixedSize()
+            }
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                reading
+                control()
+            }
+        }
+        .labelsHidden()
+        .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight, alignment: .leading)
+    }
+
+    private var reading: some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+            Text(title).font(ForgeFont.cardTitle)
+            Text(value).font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Supporting text can wrap to its full height. Leave the text the whole width at accessibility sizes.
+private struct WizardSummary: View {
+    let symbol: String
+    let role: String
+    let title: String
+    let detail: String
+    var horizon = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(alignment: .top, spacing: NoopMetrics.space3) {
+            if !typeSize.isAccessibilitySize {
+                if horizon {
+                    Image(decorative: "AsciiHorizon").resizable().scaledToFit()
+                        .frame(width: NoopMetrics.tileHeight)
+                        .accessibilityHidden(true)
+                } else {
+                    ForgeSymbolTile(symbol: symbol, tint: OnboardingIcon.color(role), size: NoopMetrics.space8)
+                }
+            }
+            VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                Text(title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                Text(detail).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One full-width target and a single spoken choice, including the rank when order matters.
+private struct WizardChoice: View {
+    let symbol: String
+    let role: String
+    let title: String
+    let detail: String
+    let selected: Bool
+    var rank: Int? = nil
+    var horizon = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: NoopMetrics.space3) {
+                WizardSummary(symbol: symbol, role: role, title: title, detail: detail, horizon: horizon)
+                if let rank {
+                    Text("\(rank)")
+                        .font(ForgeFont.metadata)
+                        .foregroundStyle(OnboardingIcon.glyph(role))
+                        .padding(NoopMetrics.space1)
+                        .frame(minWidth: NoopMetrics.space8, minHeight: NoopMetrics.space8)
+                        .background(Circle().fill(OnboardingIcon.color(role)))
+                        .accessibilityHidden(true)
+                } else {
+                    OnboardingCheck(on: selected, color: ForgeColor.accent, tick: ForgeColor.onAccent)
+                        .frame(minWidth: NoopMetrics.space8)
+                }
+            }
+            .padding(.vertical, NoopMetrics.space3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(rank.map { Text("Priority \($0)") } ?? Text(verbatim: ""))
+    }
+}
+#endif
 
 private struct InfoCard: View {
     let icon: String
@@ -1427,6 +2034,9 @@ private struct InfoCard: View {
     let title: String
     let message: String
     var body: some View {
+        #if os(iOS)
+        WizardSummary(symbol: icon, role: role, title: title, detail: message).forgeCard()
+        #else
         StrandCard {
             HStack(alignment: .top, spacing: 14) {
                 OnboardingIcon(symbol: icon, role: role, size: 40)
@@ -1443,12 +2053,24 @@ private struct InfoCard: View {
             }
         }
         .frame(maxWidth: 480)
+        #endif
     }
 }
 
 private struct Checkline: View {
     let text: String
     var body: some View {
+        #if os(iOS)
+        HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space3) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(ForgeColor.chargeInk)
+                .accessibilityHidden(true)
+            Text(text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(ForgeFont.body)
+        #else
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 14))
@@ -1460,9 +2082,11 @@ private struct Checkline: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
+        #endif
     }
 }
 
+#if !os(iOS)
 private struct FieldRow: View {
     let label: String
     let value: String
@@ -1495,7 +2119,7 @@ private struct DisclosureToggle: View {
     }
 }
 
-#if os(iOS)
+#else
 /// Connects Apple Health during setup. Without it the permission is only asked for on the Apple Health page, and
 /// until then the phone's Health settings do not list NOOP at all. Hidden where Health cannot be reached.
 private struct OnboardingAppleHealthConnect: View {
@@ -1513,34 +2137,29 @@ private struct OnboardingAppleHealthConnect: View {
         case .unavailable, .entitlementMissing:
             EmptyView()
         case .unknown, .denied:
-            StrandCard {
-                VStack(alignment: .leading, spacing: 10) {
-                    ImportActionButton(title: String(localized: "Connect Apple Health"), systemImage: "heart.fill",
-                                       disabled: health.syncing) {
-                        Task { await connect() }
-                    }
-                    if health.auth == .denied {
-                        Text("If you don't see the prompt, enable NOOP under Settings › Health › Data Access & Devices.")
-                            .font(StrandFont.footnote)
-                            .foregroundStyle(StrandPalette.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                ImportActionButton(title: String(localized: "Connect Apple Health"), systemImage: "heart.fill",
+                                   disabled: health.syncing) {
+                    Task { await connect() }
+                }
+                if health.auth == .denied {
+                    Text("If you don't see the prompt, enable NOOP under Settings › Health › Data Access & Devices.")
+                        .font(ForgeFont.caption)
+                        .foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         case .authorized:
-            StrandCard {
-                Label {
-                    HStack {
-                        Text(verbatim: "Apple Health")
-                        Spacer(minLength: 8)
-                        Text("Connected").foregroundStyle(StrandPalette.textSecondary)
-                    }
-                } icon: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(StrandPalette.statusPositive)
+            Label {
+                VStack(alignment: .leading, spacing: NoopMetrics.space1) {
+                    Text(verbatim: "Apple Health").font(ForgeFont.cardTitle)
+                    Text("Connected").font(ForgeFont.body).foregroundStyle(ForgeColor.chargeInk)
                 }
-                .font(StrandFont.subhead.weight(.semibold))
-                .frame(maxWidth: .infinity, alignment: .leading)
+            } icon: {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(ForgeColor.chargeInk)
             }
+            .accessibilityElement(children: .combine)
+            .forgeCard()
         }
     }
 
@@ -1564,6 +2183,14 @@ private struct ImportActionButton: View {
     let action: () -> Void
 
     var body: some View {
+        #if os(iOS)
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.text))
+        .disabled(disabled)
+        #else
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: systemImage)
@@ -1581,9 +2208,11 @@ private struct ImportActionButton: View {
         .buttonStyle(SecondaryButtonStyle())
         .disabled(disabled)
         .opacity(disabled ? 0.55 : 1)
+        #endif
     }
 }
 
+#if !os(iOS)
 // MARK: - Button styles
 
 private struct PrimaryButton: View {
@@ -1638,6 +2267,8 @@ private struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
+#endif
+
 // MARK: - Preview
 
 #if DEBUG
@@ -1660,11 +2291,31 @@ private struct OnboardingPreview: View {
 /// Up to three packages, ranked by the order they are tapped. Each proposes the tiles the next step lists.
 private struct PrioritiesStep: View {
     @Binding var picked: [OnboardingPackage]
+    #if os(iOS)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = NoopMotionState.shared
+    #else
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+    #endif
 
     var body: some View {
         StepShell(title: String(localized: "What matters to you?"),
                   subtitle: String(localized: "Pick up to three, the most important first. Today is set up around them, and everything can be changed later.")) {
+            #if os(iOS)
+            ForgeGroup {
+                ForEach(OnboardingPackage.allCases, id: \.self) { package in
+                    let rank = picked.firstIndex(of: package).map { $0 + 1 }
+                    if package != OnboardingPackage.allCases.first { Divider() }
+                    WizardChoice(symbol: package.symbol, role: package.colorRole, title: package.title,
+                                 detail: package.blurb, selected: rank != nil, rank: rank) {
+                        toggle(package)
+                    }
+                    .padding(.horizontal, NoopMetrics.cardPadding)
+                    .disabled(rank == nil && picked.count >= OnboardingPackage.maxPicked)
+                    .onboardingSelectionFeedback(trigger: rank)
+                }
+            }
+            #else
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(OnboardingPackage.allCases, id: \.self) { package in
                     PackageTile(package: package, rank: picked.firstIndex(of: package).map { $0 + 1 }) {
@@ -1673,11 +2324,17 @@ private struct PrioritiesStep: View {
                 }
             }
             .frame(maxWidth: 520)
+            #endif
         }
     }
 
     private func toggle(_ package: OnboardingPackage) {
-        withAnimation(StrandMotion.gentle) {
+        #if os(iOS)
+        let animation = NoopMotion.gated(NoopMotion.card, reduced: motion.poseStill(reduceMotion))
+        #else
+        let animation = StrandMotion.gentle
+        #endif
+        withAnimation(animation) {
             if let i = picked.firstIndex(of: package) {
                 picked.remove(at: i)
             } else if picked.count < OnboardingPackage.maxPicked {
@@ -1687,6 +2344,7 @@ private struct PrioritiesStep: View {
     }
 }
 
+#if !os(iOS)
 private struct PackageTile: View {
     let package: OnboardingPackage
     let rank: Int?
@@ -1743,6 +2401,8 @@ private struct PackageTile: View {
     }
 }
 
+#endif
+
 /// The round check beside a choice: a white tick on a solid colour when chosen, an empty ring when not.
 struct OnboardingCheck: View {
     let on: Bool
@@ -1752,7 +2412,11 @@ struct OnboardingCheck: View {
 
     var body: some View {
         Image(systemName: on ? "checkmark.circle.fill" : "circle")
+            #if os(iOS)
+            .font(ForgeFont.section)
+            #else
             .font(.system(size: 24))
+            #endif
             .symbolRenderingMode(on ? .palette : .monochrome)
             .foregroundStyle(on ? tick : StrandPalette.textTertiary, color)
             .accessibilityHidden(true)
@@ -1799,6 +2463,19 @@ private struct TilesStep: View {
     var body: some View {
         StepShell(title: String(localized: "Your Today"),
                   subtitle: String(localized: "These tiles fit what you picked. Keep the ones you want. Later you hold any tile on Today to move, resize or remove it.")) {
+            #if os(iOS)
+            ForgeGroup {
+                ForEach(tiles, id: \.self) { tile in
+                    if tile != tiles.first { Divider() }
+                    WizardChoice(symbol: tile.symbol, role: tile.colorRole, title: tile.title, detail: tile.sentence,
+                                 selected: !dropped.contains(tile)) {
+                        toggle(tile)
+                    }
+                    .padding(.horizontal, NoopMetrics.cardPadding)
+                    .onboardingSelectionFeedback(trigger: dropped.contains(tile))
+                }
+            }
+            #else
             VStack(spacing: 0) {
                 ForEach(Array(tiles.enumerated()), id: \.element) { index, tile in
                     if index > 0 { Divider().padding(.leading, 60) }
@@ -1829,6 +2506,7 @@ private struct TilesStep: View {
             }
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(StrandPalette.surfaceRaised))
             .frame(maxWidth: 520)
+            #endif
         }
     }
 
@@ -1844,6 +2522,22 @@ private struct BackupStep: View {
     var body: some View {
         StepShell(title: String(localized: "Keep a backup"),
                   subtitle: String(localized: "NOOP keeps everything on this phone and nowhere else. A backup folder makes sure a lost or new phone does not mean lost data.")) {
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: NoopMetrics.space4) {
+                WizardSummary(symbol: "externaldrive.fill.badge.icloud", role: "blue",
+                              title: String(localized: "A folder you choose"),
+                              detail: String(localized: "iCloud Drive, a cloud folder or one on this phone. NOOP writes a backup there each day and keeps the last few."))
+                Button { open = true } label: {
+                    Label("Choose a backup folder", systemImage: "folder.badge.plus")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeColor.text))
+            }
+            .forgeCard()
+            Text("You can also do this later in Settings under Data & Backup.")
+                .font(ForgeFont.body)
+                .foregroundStyle(ForgeColor.secondary)
+            #else
             VStack(spacing: 18) {
                 InfoCard(icon: "externaldrive.fill.badge.icloud", role: "blue",
                          title: String(localized: "A folder you choose"),
@@ -1858,6 +2552,7 @@ private struct BackupStep: View {
                     .foregroundStyle(StrandPalette.textTertiary)
                     .multilineTextAlignment(.center)
             }
+            #endif
         }
         .sheet(isPresented: $open) {
             NavigationStack {
@@ -1874,18 +2569,31 @@ private struct MemoryStep: View {
     var body: some View {
         StepShell(title: String(localized: "Give the coach a memory"),
                   subtitle: String(localized: "With its memory model the coach finds what you wrote before, even in other words. It runs on this phone only.")) {
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: NoopMetrics.space4) {
+                WizardSummary(symbol: "brain.head.profile", role: "purple",
+                              title: String(localized: "A download of its own"),
+                              detail: String(localized: "About 330 MB, once. Updates of NOOP keep it."))
+                Divider()
+                CoachMemoryModelRow(allowsDelete: false)
+                    .controlSize(.large)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .forgeCard()
+            Text("You can also do this later in the coach's settings under Memory.")
+                .font(ForgeFont.body)
+                .foregroundStyle(ForgeColor.secondary)
+            #else
             VStack(spacing: 18) {
                 InfoCard(icon: "brain.head.profile", role: "purple",
                          title: String(localized: "A download of its own"),
                          message: String(localized: "About 330 MB, once. Updates of NOOP keep it."))
-                #if os(iOS)
-                CoachMemoryModelRow(allowsDelete: false)
-                #endif
                 Text("You can also do this later in the coach's settings under Memory.")
                     .font(StrandFont.footnote)
                     .foregroundStyle(StrandPalette.textTertiary)
                     .multilineTextAlignment(.center)
             }
+            #endif
         }
     }
 }
@@ -1906,6 +2614,14 @@ private struct WelcomeSoundInvite: View {
     @ObservedObject private var ambience = OnboardingAmbience.shared
 
     var body: some View {
+        #if os(iOS)
+        Toggle(isOn: Binding(get: { ambience.enabled }, set: { ambience.setEnabled($0) })) {
+            Text(ambience.enabled ? String(localized: "Calm sound is on") : String(localized: "With a calm sound"))
+                .font(ForgeFont.body)
+        }
+        .frame(minHeight: NoopMetrics.controlHeight)
+        .forgeCard(padding: NoopMetrics.space3)
+        #else
         Button { ambience.toggle() } label: {
             Label(ambience.enabled ? String(localized: "Calm sound is on") : String(localized: "With a calm sound"),
                   systemImage: ambience.enabled ? "speaker.wave.2.fill" : "speaker.wave.2")
@@ -1917,54 +2633,35 @@ private struct WelcomeSoundInvite: View {
         .buttonStyle(.plain)
         .foregroundStyle(ambience.enabled ? StrandPalette.forgeEmber : StrandPalette.textSecondary)
         .padding(.top, 8)
+        #endif
     }
 }
 
 #if os(iOS)
-/// Six photos through a day of movement and recovery, chosen by onboarding progress. The images crossfade
-/// and drift slowly unless motion is reduced. A veil keeps the content legible against the photos.
+/// A quiet backdrop for the other looks. The six scenes still follow the day's sound.
 private struct OnboardingDayPicture: View {
     let progress: Double
-    let still: Bool
-    /// The welcome and finish pages let more of the photo show.
     let hero: Bool
-    @State private var drift = false
-
-    private var stops: [Gradient.Stop] {
-        let base = StrandPalette.surfaceBase
-        return hero
-            ? [.init(color: base.opacity(0.0), location: 0), .init(color: base.opacity(0.38), location: 0.32),
-               .init(color: base.opacity(0.55), location: 0.55), .init(color: base.opacity(0.8), location: 0.82),
-               .init(color: base.opacity(0.9), location: 1)]
-            : [.init(color: base.opacity(0.1), location: 0), .init(color: base.opacity(0.35), location: 0.22),
-               .init(color: base.opacity(0.86), location: 0.42), .init(color: base.opacity(0.96), location: 1)]
-    }
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var index: Int { min(6, max(1, Int((progress * 5).rounded()) + 1)) }
 
     var body: some View {
         GeometryReader { geo in
-            ZStack {
-                Image("onboarding-day\(index)")
+            if !reduceTransparency {
+                Image(decorative: "onboarding-day\(index)")
                     .resizable()
                     .scaledToFill()
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-                    .scaleEffect(drift ? 1.05 : 1.0, anchor: .top)
                     .clipped()
+                    .opacity(hero ? ForgeOpacity.band : ForgeOpacity.veil)
                     .id(index)
                     .transition(.opacity)
-                LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
             }
-            .animation(.easeInOut(duration: 0.9), value: index)
-            .animation(.easeInOut(duration: 0.6), value: hero)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear {
-            guard !still else { return }
-            withAnimation(.easeInOut(duration: 30).repeatForever(autoreverses: true)) { drift = true }
-        }
     }
 }
 #endif

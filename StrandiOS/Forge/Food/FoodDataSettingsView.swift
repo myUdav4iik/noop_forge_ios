@@ -105,7 +105,7 @@ struct FoodDataSettingsView: View {
                     Text("German Nutrient Database (Bundeslebensmittelschlüssel) 4.0, Max Rubner-Institut, CC BY 4.0.")
                     Text("Open Food Facts, openfoodfacts.org, ODbL 1.0. Product values are entered by volunteers.")
                 }
-                .font(.footnote)
+                .font(ForgeFont.caption)
             }
             .alert("Notifications are off", isPresented: $remindersDenied) {
                 Button("OK", role: .cancel) {}
@@ -117,6 +117,9 @@ struct FoodDataSettingsView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
             .task(id: modeRaw) { await packs.refresh(fetchManifest: mode != .none) }
         }
+        // The Nutrition tab's own ink for Done, the switches and the choices, wherever the sheet opens from (one colour
+        // per place, review 2026-11-28).
+        .tint(ForgeSection.nutrition.accent)
     }
 
     private var modeFooter: String {

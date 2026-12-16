@@ -63,7 +63,7 @@ struct StudioGoalStackView: View {
                         .foregroundStyle(.white)
                         .accessibilityHidden(true)
                     Text(title)
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
@@ -76,8 +76,7 @@ struct StudioGoalStackView: View {
             .clipShape(shape)
             .overlay(alignment: .topTrailing) {
                 if let rank {
-                    Text(verbatim: String(rank) + (count > 1 ? "+" : ""))
-                        .font(ForgeFont.figure(15))
+                    ForgeFont.figureText(String(rank) + (count > 1 ? "+" : ""), size: 15)
                         .foregroundStyle(.white)
                         .frame(minWidth: 28, minHeight: 28)
                         .background(Circle().fill(tint))

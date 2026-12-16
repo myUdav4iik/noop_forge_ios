@@ -29,19 +29,22 @@ struct ForgeEffortDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space6) {
                 ForgeDetailHeader(overline: String(localized: "Today"), title: DomainTheme.effort.productName,
                                   scrolledPast: $scrolledPast)
-                VStack(spacing: 10) {
-                    OrganicScoreHeroClock(dataReady: true) { frame in
-                        ScoreRing(
-                            model: OrganicScoreVisualModel.resolve(metric: .effort, value: shown,
-                                                                   scaleMaximum: effortScale == .whoop ? 21 : 100),
-                            tint: StrandPalette.organicEffort, score: shown,
-                            decimals: effortScale == .whoop ? 1 : 0, frame: frame, diameter: 170, hitDiameter: 170)
-                            .frame(width: 170, height: 170)
+                VStack(spacing: NoopMetrics.space2) {
+                    // The page's illustrated moment: the dial inside a bloom in Effort's colour.
+                    ForgeScoreBloom(tint: ForgeColor.effort) {
+                        OrganicScoreHeroClock(dataReady: true) { frame in
+                            ScoreRing(
+                                model: OrganicScoreVisualModel.resolve(metric: .effort, value: shown,
+                                                                       scaleMaximum: effortScale == .whoop ? 21 : 100),
+                                tint: StrandPalette.organicEffort, score: shown,
+                                decimals: effortScale == .whoop ? 1 : 0, frame: frame, diameter: 170, hitDiameter: 170)
+                                .frame(width: 170, height: 170)
+                        }
                     }
-                    ForgeScoreCaption(name: DomainTheme.effort.productName, tint: ForgeColor.effortInk,
+                    ForgeScoreCaption(name: DomainTheme.effort.productName, tint: ForgeColor.effort,
                                       detail: target.map {
                                           let t = ForgeToday.targetText($0, scale: effortScale)
                                           return String(localized: "target \(t.low) to \(t.high)")
@@ -54,27 +57,28 @@ struct ForgeEffortDetailView: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                     Text(effortStored.map { value -> LocalizedStringKey in
                         let figure = ForgeToday.effortText(value, scale: effortScale)
                         return "Why \(figure)?"
                     } ?? "What added to it today")
                         .font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, NoopMetrics.space1)
                     if todayWorkouts.isEmpty {
                         Text("No workout yet today. Effort also counts everyday movement and heart rate through the day.")
-                            .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, 4)
+                            .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary).padding(.horizontal, NoopMetrics.space1)
+                            .fixedSize(horizontal: false, vertical: true)
                     } else {
                         VStack(spacing: 0) {
                             ForEach(Array(todayWorkouts.enumerated()), id: \.offset) { index, row in
-                                if index > 0 { Rectangle().fill(ForgeColor.separator).frame(height: 0.5) }
+                                if index > 0 { ForgeRowDivider(inset: 0) }
                                 NavigationLink(value: ForgeRoute.workout(startTs: row.startTs, sport: row.sport)) {
                                     workoutRow(row)
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
-                        .forgeCard(radius: ForgeRadius.card, padding: 16)
+                        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
                     }
                 }
 
@@ -94,8 +98,8 @@ struct ForgeEffortDetailView: View {
                 ForgeExplainer(title: "How Effort is made",
                                text: "Effort adds up how hard your heart worked through the day against your own resting and maximum heart rate, workouts included. The target comes from this morning's Charge: more Charge, more room. Everything is calculated on this iPhone.") { ExplainerScoreInputs.effort }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.space4)
+            .padding(.bottom, NoopMetrics.space8)
         }
         .background(ForgeBackground(tab: .training))
         .forgeDetailBar(title: DomainTheme.effort.productName, showsTitle: scrolledPast)
@@ -114,23 +118,26 @@ struct ForgeEffortDetailView: View {
     private func workoutRow(_ row: WorkoutRow) -> some View {
         let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
         let minutes = Int((row.durationS ?? Double(row.endTs - row.startTs)) / 60)
-        return HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
+        return HStack(alignment: .center, spacing: NoopMetrics.space3) {
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                 Text(Repository.sessionName(row, titles: repo.sessionTitles))
-                    .font(.system(.callout)).foregroundStyle(ForgeColor.text)
+                    .font(.system(.callout, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("\(start.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))) · \(minutes) min")
-                    .font(.system(.footnote)).foregroundStyle(ForgeColor.secondary)
+                    .font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: NoopMetrics.space2)
             if let strain = row.strain {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(ForgeToday.effortText(strain, scale: effortScale))
-                        .font(ForgeFont.figure(19)).foregroundStyle(ForgeColor.text)
-                    Text(DomainTheme.effort.productName).font(.system(.caption)).foregroundStyle(ForgeColor.secondary)
+                    ForgeFont.figureText(ForgeToday.effortText(strain, scale: effortScale), size: 19).foregroundStyle(ForgeColor.text)
+                    Text(DomainTheme.effort.productName).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                 }
             }
+            Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
+                .foregroundStyle(ForgeColor.tertiary)
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, NoopMetrics.space3)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -152,35 +159,39 @@ struct ForgeRestDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: NoopMetrics.space6) {
                 ForgeDetailHeader(overline: String(localized: "Last night"), title: DomainTheme.rest.productName,
                                   scrolledPast: $scrolledPast)
-                VStack(spacing: 10) {
-                    OrganicScoreHeroClock(dataReady: true) { frame in
-                        ScoreRing(
-                            model: OrganicScoreVisualModel.resolve(metric: .rest, value: rest, scaleMaximum: 100),
-                            tint: StrandPalette.organicRest, score: rest, decimals: 0, frame: frame,
-                            diameter: 170, hitDiameter: 170)
-                            .frame(width: 170, height: 170)
+                VStack(spacing: NoopMetrics.space2) {
+                    // The page's illustrated moment: the dial inside a bloom in Rest's colour.
+                    ForgeScoreBloom(tint: ForgeColor.rest) {
+                        OrganicScoreHeroClock(dataReady: true) { frame in
+                            ScoreRing(
+                                model: OrganicScoreVisualModel.resolve(metric: .rest, value: rest, scaleMaximum: 100),
+                                tint: StrandPalette.organicRest, score: rest, decimals: 0, frame: frame,
+                                diameter: 170, hitDiameter: 170)
+                                .frame(width: 170, height: 170)
+                        }
                     }
-                    ForgeScoreCaption(name: DomainTheme.rest.productName, tint: ForgeColor.restInk,
+                    ForgeScoreCaption(name: DomainTheme.rest.productName, tint: ForgeColor.rest,
                                       detail: rest.map { ForgeToday.restWord($0).lowercased(with: AppLanguage.activeLocale) })
                     if let m = model {
                         Text("\(ForgeTodayView.hoursMinutes(m.night.stages.asleep)) h asleep, \(m.night.onsetText) to \(m.night.wakeText)")
                             .font(.system(.body)).foregroundStyle(ForgeColor.text)
                             .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity)
 
                 if let m = model {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                         Text(rest.map { value -> LocalizedStringKey in
                             let figure = "\(Int(value.rounded())) %"
                             return "Why \(figure)?"
                         } ?? "What shaped it")
                             .font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
-                            .padding(.horizontal, 4)
+                            .padding(.horizontal, NoopMetrics.space1)
                         // A factor that has never left zero (last night 0, usually 0) has no nights behind it
                         // yet; it is left out rather than shown as a result.
                         // Typed and filtered in two steps: as one untyped literal with the filter chained on, Xcode
@@ -203,11 +214,11 @@ struct ForgeRestDetailView: View {
                         }
                         VStack(spacing: 0) {
                             ForEach(Array(factors.enumerated()), id: \.offset) { i, f in
-                                if i > 0 { Rectangle().fill(ForgeColor.separator).frame(height: 0.5) }
+                                if i > 0 { ForgeRowDivider(inset: 0) }
                                 factor(f.0, f.1)
                             }
                         }
-                        .forgeCard(radius: ForgeRadius.card, padding: 16)
+                        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
                     }
                 }
 
@@ -223,8 +234,8 @@ struct ForgeRestDetailView: View {
                 ForgeExplainer(title: "How Rest is made",
                                text: "Rest weighs how long you slept against what you needed, how well you slept, how regular your times were and how much deep and REM sleep you got. Everything is calculated on this iPhone.") { ExplainerScoreInputs.rest }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.space4)
+            .padding(.bottom, NoopMetrics.space8)
         }
         .background(ForgeBackground(tab: .sleep))
         .forgeDetailBar(title: DomainTheme.rest.productName, showsTitle: scrolledPast)
@@ -259,23 +270,14 @@ struct ForgeEffortTargetBar: View {
 
     var body: some View {
         let t = ForgeToday.targetText(target, scale: scale)
-        VStack(alignment: .leading, spacing: 6) {
-            GeometryReader { geo in
-                let w = geo.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(ForgeColor.fill)
-                    Capsule().fill(ForgeColor.effort.opacity(ForgeOpacity.band))
-                        .frame(width: w * (target.upperBound - target.lowerBound) / 100)
-                        .offset(x: w * target.lowerBound / 100)
-                    Circle().fill(ForgeColor.effort).frame(width: 12, height: 12)
-                        .offset(x: max(0, min(w - 12, w * effort / 100 - 6)))
-                }
-            }
-            .frame(height: 12)
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+            // The measured scale the vitals and factors sit on, with the target as the shaded band.
+            ForgeMeasuredTrack(position: effort, band: target, mark: ForgeColor.effort, bandTint: ForgeColor.effort)
             Text("Effort \(ForgeToday.effortText(effort, scale: scale)), target \(t.low) to \(t.high)")
-                .font(.system(.caption)).foregroundStyle(ForgeColor.secondary)
+                .font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(12)
+        .padding(NoopMetrics.space3)
         .background(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous).fill(ForgeColor.fill))
         .accessibilityElement(children: .combine)
     }
@@ -320,19 +322,21 @@ struct ForgeDailyChart: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(ForgeFont.section).foregroundStyle(ForgeColor.text).legibleOnPhoto()
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let history {
                     NavigationLink(value: history) {
-                        Text("History").font(.system(.subheadline)).foregroundStyle(ForgeColor.accent)
+                        Text("History").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.accent)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                 }
             }
-            .padding(.horizontal, 4)
-            VStack(alignment: .leading, spacing: 8) {
+            .padding(.horizontal, NoopMetrics.space1)
+            VStack(alignment: .leading, spacing: NoopMetrics.space2) {
                 if points.count > 1 {
                     // Days as categories: relative bar and band widths need a categorical axis.
                     Chart {
@@ -343,40 +347,39 @@ struct ForgeDailyChart: View {
                                               width: .ratio(1))
                                     .foregroundStyle(tint.opacity(ForgeOpacity.band))
                             }
+                            // Data colour only: the newest day full strength, the days before it lighter, no fill
+                            // under the line.
                             if bars {
-                                BarMark(x: .value("Day", "\(index)"), y: .value("Value", p.1), width: .ratio(0.62))
-                                    .foregroundStyle(tint.opacity(index == points.count - 1 ? 1 : 0.6))
-                                    .cornerRadius(4)
+                                BarMark(x: .value("Day", "\(index)"), y: .value("Value", p.1), width: .ratio(0.5))
+                                    .foregroundStyle(tint.opacity(index == points.count - 1 ? 1 : 0.55))
+                                    .cornerRadius(2)
                             } else {
-                                AreaMark(x: .value("Day", "\(index)"), y: .value("Value", p.1))
-                                    .interpolationMethod(.linear)
-                                    .foregroundStyle(LinearGradient(colors: [tint.opacity(0.22), tint.opacity(0.02)],
-                                                                    startPoint: .top, endPoint: .bottom))
                                 LineMark(x: .value("Day", "\(index)"), y: .value("Value", p.1))
                                     .interpolationMethod(.linear)
-                                    .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                                    .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
                                     .foregroundStyle(tint)
-                                if index == points.count - 1 {
-                                    PointMark(x: .value("Day", "\(index)"), y: .value("Value", p.1))
-                                        .symbolSize(40).foregroundStyle(tint)
-                                }
+                                PointMark(x: .value("Day", "\(index)"), y: .value("Value", p.1))
+                                    .symbolSize(index == points.count - 1 ? 36 : 10)
+                                    .foregroundStyle(tint.opacity(index == points.count - 1 ? 1 : 0.55))
                             }
                         }
                     }
                     .chartYScale(domain: 0...maxValue)
                     // Real values on labelled axes: the score on the right, the day under each mark.
+                    // A hairline grid at the scale's measured intervals, the figures in the monospaced face.
                     .chartYAxis {
                         AxisMarks(position: .trailing, values: Self.ticks(maxValue)) { _ in
                             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(ForgeColor.separator)
-                            AxisValueLabel().font(.system(.caption2)).foregroundStyle(ForgeColor.tertiary)
+                            AxisValueLabel().font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.tertiary)
                         }
                     }
                     .chartXAxis {
                         AxisMarks(values: points.indices.map { "\($0)" }) { value in
+                            AxisTick(length: NoopMetrics.space1, stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(ForgeColor.separator)
                             if let raw = value.as(String.self), let index = Int(raw),
                                let label = axisLabel(index) {
                                 AxisValueLabel {
-                                    Text(label).font(.system(.caption2))
+                                    Text(label).font(ForgeFont.dialLabel)
                                         .foregroundStyle(index == points.count - 1 ? ForgeColor.text : ForgeColor.tertiary)
                                 }
                             }
@@ -384,14 +387,14 @@ struct ForgeDailyChart: View {
                     }
                     .frame(height: 150)
                     if let caption {
-                        Text(caption).font(.system(.footnote)).foregroundStyle(ForgeColor.secondary)
+                        Text(caption).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     Text("Not enough days yet.").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
                 }
             }
-            .forgeCard(radius: ForgeRadius.card, padding: 16)
+            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         }
     }
 }
@@ -454,25 +457,74 @@ struct ForgeDetailHeader: View {
     }
 }
 
-/// The score's name in its colour with a short word under it, between the ring and the page's sentence.
+/// The score's verdict under its dial: a small mark in the score's colour, then the word in the reading's own neutral
+/// ink, so the colour stays with the arc (STYLE.md: keep the number neutral and the arc coloured) and is never the only
+/// carrier of the verdict.
 struct ForgeScoreCaption: View {
     let name: String
+    /// The mark's colour: the arc's own (Charge follows the score through `StrandPalette.chargeRingColor`).
     let tint: Color
     let detail: String?
 
-    /// The page title already names the score, so under the ring only its verdict is printed ("Low"), in
-    /// the score's colour; the name stands in only while there is no verdict yet.
+    /// The page title already names the score, so under the ring only its verdict is printed ("Low"); the name
+    /// stands in only while there is no verdict yet.
     var body: some View {
         let verdict = detail.map { $0.prefix(1).uppercased(with: AppLanguage.activeLocale) + $0.dropFirst() }
-        Text(verdict ?? name)
-            .font(.system(.title3, design: .rounded, weight: .semibold)).foregroundStyle(tint)
-            .legibleOnPhoto()
-            .accessibilityLabel(Text(verbatim: verdict.map { "\(name), \($0)" } ?? name))
+        HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+            Circle().fill(tint).frame(width: 8, height: 8)
+                .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
+                .accessibilityHidden(true)
+            Text(verdict ?? name)
+                .font(.system(.title3, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .legibleOnPhoto()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: verdict.map { "\(name), \($0)" } ?? name))
     }
 }
 
-/// One "Why N?" row: the factor, its value, which way it moved the score, and a 0 to 100 track with the
-/// wearer's usual marked and last night's value as a dot (only for values that live on that scale).
+/// A score page's illustrated moment (STYLE.md, Recovery: organic forms, calm): the dial at the heart of a bloom in the
+/// score's colour. The bloom is drawn around the dial and cut away under it, so no glyph ever sits behind the figure.
+/// Decorative only: hidden from VoiceOver and outside hit testing (`ForgeAsciiArt`), still under Reduce Motion.
+struct ForgeScoreBloom<Dial: View>: View {
+    /// The bloom's ink: Charge's follows the score, Effort and Rest keep their own colour.
+    let tint: Color
+    /// The dial's frame; the bloom is sized around it.
+    var diameter: CGFloat = 170
+    @ViewBuilder var dial: () -> Dial
+
+    /// Tall enough for two or three of the bloom's rings to show around the dial.
+    private var height: CGFloat { diameter * 1.45 }
+    /// The bloom's centre sits a little below the middle of its field (`ForgeAsciiScene.bloom`, `cy = 0.55`).
+    private var centreY: CGFloat { height * 0.55 }
+
+    var body: some View {
+        let clear = diameter + NoopMetrics.space2
+        ZStack(alignment: .top) {
+            ForgeAsciiArt(scene: .bloom, height: height, tint: tint)
+                .mask {
+                    ZStack(alignment: .top) {
+                        Rectangle()
+                        Circle()
+                            .frame(width: clear, height: clear)
+                            .padding(.top, max(0, centreY - clear / 2))
+                            .blendMode(.destinationOut)
+                    }
+                    .compositingGroup()
+                }
+            dial()
+                .padding(.top, max(0, centreY - diameter / 2))
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height, alignment: .top)
+    }
+}
+
+/// One "Why N?" row: the factor, which way it moved the score in words (`ForgeDirection`), its value in the monospaced
+/// face, the wearer's usual beside it, and the measured 0 to 100 scale with the usual marked and the value as a dot (only
+/// for values that live on that scale).
 struct ForgeWhyRow: View {
     let label: String
     let value: String
@@ -489,50 +541,43 @@ struct ForgeWhyRow: View {
     }
 
     private var valueText: some View {
-        Text(value).font(ForgeFont.figure(17)).foregroundStyle(ForgeColor.text).lineLimit(1).fixedSize()
+        ForgeFont.figureText(value, size: 17).foregroundStyle(ForgeColor.text).lineLimit(1).fixedSize()
+            .contentTransition(.numericText())
+    }
+
+    @ViewBuilder private var usualText: some View {
+        if let usual {
+            Text(usual).font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             // The factor and what it did to the score on one line; the figure and the usual range under it.
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
                 labelText.fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
+                Spacer(minLength: NoopMetrics.space2)
                 ForgeDirection(delta: delta)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                valueText
-                Spacer(minLength: 8)
-                if let usual {
-                    Text(usual).font(.system(.footnote)).foregroundStyle(ForgeColor.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+            // Side by side while they fit; the usual drops under the figure at large text rather than shrinking.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                    valueText
+                    Spacer(minLength: NoopMetrics.space2)
+                    usualText.lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                    valueText
+                    usualText
                 }
             }
             if let track {
-                GeometryReader { geo in
-                    let w = geo.size.width
-                    let dot = delta > 0 ? ForgeColor.chargeInk : delta < 0 ? ForgeColor.effortInk : ForgeColor.secondary
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(ForgeColor.fill).frame(height: 6)
-                        if let band {
-                            Capsule().fill(ForgeColor.chargeInk.opacity(ForgeOpacity.band))
-                                .frame(width: max(6, w * (band.upperBound - band.lowerBound) / 100), height: 10)
-                                .offset(x: max(0, min(w - 6, w * band.lowerBound / 100)))
-                        }
-                        if let usual = track.usual {
-                            Capsule().fill(ForgeColor.chargeInk.opacity(0.55)).frame(width: 3, height: 14)
-                                .offset(x: max(0, min(w - 3, w * usual / 100 - 1.5)))
-                        }
-                        Circle().fill(dot).frame(width: 14, height: 14)
-                            .overlay(Circle().strokeBorder(ForgeColor.card, lineWidth: 2))
-                            .offset(x: max(0, min(w - 14, w * track.value / 100 - 7)))
-                    }
-                    .frame(height: 14)
-                }
-                .frame(height: 14)
+                ForgeMeasuredTrack(position: track.value, band: band, usual: track.usual,
+                                   mark: delta > 0 ? ForgeColor.chargeInk : delta < 0 ? ForgeColor.effortInk : ForgeColor.secondary)
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, NoopMetrics.space3)
         .accessibilityElement(children: .combine)
     }
 }

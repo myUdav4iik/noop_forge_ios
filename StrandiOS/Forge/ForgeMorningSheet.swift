@@ -47,7 +47,7 @@ struct ForgeLastNightHeader: View {
     var body: some View {
         Group {
             if let night {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     span(night)
                     ratingCard
                 }
@@ -65,57 +65,98 @@ struct ForgeLastNightHeader: View {
         }
     }
 
-    /// Fell asleep, slept for, woke: the night in one line over a bar from night to morning.
+    /// Fell asleep, slept for, woke: the night in one line over a bar from night to morning. The clock times are in
+    /// the monospaced face at the ends, the time asleep large between; at large text sizes it takes a line of its own.
     private func span(_ night: ForgeMorningSheet.Night) -> some View {
-        VStack(spacing: 14) {
-            HStack {
-                Label(Self.clock(night.start), systemImage: "moon.fill")
-                    .foregroundStyle(StrandPalette.sleepLight)
-                Spacer()
-                Text(ForgeNightNeed.durationWords(Int(night.asleepMinutes.rounded())))
-                    .font(.system(.title2, design: .rounded)).foregroundStyle(ForgeColor.text)
-                Spacer()
-                Label(Self.clock(night.end), systemImage: "sun.max.fill")
-                    .labelStyle(TrailingIconLabel())
-                    .foregroundStyle(StrandPalette.metricAmber)
+        VStack(spacing: NoopMetrics.space3) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    bedLabel(night)
+                    Spacer(minLength: NoopMetrics.space2)
+                    asleep(night)
+                    Spacer(minLength: NoopMetrics.space2)
+                    wakeLabel(night)
+                }
+                // Large text: the time asleep on its own line, the two clock times under it.
+                VStack(alignment: .leading, spacing: NoopMetrics.space2) {
+                    asleep(night)
+                    HStack {
+                        bedLabel(night)
+                        Spacer(minLength: NoopMetrics.space2)
+                        wakeLabel(night)
+                    }
+                }
             }
-            .font(.system(.headline, design: .rounded))
+            // The night from falling asleep to waking, one flat bar in the night's colour.
             Capsule()
-                .fill(LinearGradient(colors: [StrandPalette.sleepLight, StrandPalette.metricAmber],
-                                     startPoint: .leading, endPoint: .trailing))
+                .fill(StrandPalette.sleepLight)
                 .frame(height: 6)
                 .accessibilityHidden(true)
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 18)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         .accessibilityElement(children: .combine)
     }
 
+    private func bedLabel(_ night: ForgeMorningSheet.Night) -> some View {
+        Label(Self.clock(night.start), systemImage: "moon.fill")
+            .font(ForgeFont.metadata)
+            .foregroundStyle(StrandPalette.sleepLight)
+            .fixedSize()
+    }
+
+    private func wakeLabel(_ night: ForgeMorningSheet.Night) -> some View {
+        Label(Self.clock(night.end), systemImage: "sun.max.fill")
+            .labelStyle(TrailingIconLabel())
+            .font(ForgeFont.metadata)
+            .foregroundStyle(StrandPalette.metricAmber)
+            .fixedSize()
+    }
+
+    private func asleep(_ night: ForgeMorningSheet.Night) -> some View {
+        ForgeFont.figureText(ForgeNightNeed.durationWords(Int(night.asleepMinutes.rounded())), size: 24)
+            .foregroundStyle(ForgeColor.text)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
     private var ratingCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("How did you sleep?").font(.headline).foregroundStyle(ForgeColor.text)
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+            Text("How did you sleep?")
+                .font(ForgeFont.cardTitle)
+                .foregroundStyle(ForgeColor.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: NoopMetrics.space2) {
                 ratingButton(1, "Poorly", symbol: "face.dashed", tint: StrandPalette.metricAmber)
                 ratingButton(2, "Okay", symbol: "circle.dotted", tint: StrandPalette.sleepLight)
                 ratingButton(3, "Rested", symbol: "face.smiling", tint: StrandPalette.statusPositive)
             }
         }
-        .forgeCard(radius: ForgeRadius.card, padding: 16)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
     }
 
+    /// One answer as a tile: the inset tone at rest, its own colour washed behind it and edged once chosen, so the
+    /// choice reads by fill and outline, not by colour alone.
     private func ratingButton(_ value: Int, _ label: LocalizedStringKey, symbol: String, tint: Color) -> some View {
         let on = rating == value
+        let shape = RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous)
         return Button { setRating(on ? nil : value) } label: {
-            VStack(spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 30)).foregroundStyle(tint)
-                Text(label).font(.subheadline.weight(.medium)).foregroundStyle(ForgeColor.text)
+            VStack(spacing: NoopMetrics.space2) {
+                Image(systemName: symbol).font(.system(.title, weight: .regular)).foregroundStyle(tint)
+                    .accessibilityHidden(true)
+                Text(label).font(.subheadline.weight(on ? .semibold : .medium)).foregroundStyle(ForgeColor.text)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 96)
-            .background(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous)
-                .fill(tint.opacity(on ? 0.28 : 0.08)))
-            .overlay(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous)
-                .strokeBorder(tint.opacity(on ? 0.8 : 0), lineWidth: 1.5))
+            .padding(.vertical, NoopMetrics.space3)
+            .padding(.horizontal, NoopMetrics.space1)
+            .frame(maxWidth: .infinity, minHeight: 88)
+            .background(shape.fill(on ? tint.opacity(ForgeOpacity.band) : ForgeColor.raised))
+            .overlay(shape.strokeBorder(tint.opacity(on ? 0.8 : 0), lineWidth: 1.5))
+            .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

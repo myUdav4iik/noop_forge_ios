@@ -136,7 +136,7 @@ struct PeriodGoalDetailView: View {
                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                 HStack {
                     Button("Keep separate") { decide(group, merge: false) }.buttonStyle(.bordered)
-                    Button("Same session") { decide(group, merge: true) }.buttonStyle(.borderedProminent)
+                    Button("Same session") { decide(group, merge: true) }.buttonStyle(.noopProminent)
                 }
                 .controlSize(.small)
             }
@@ -641,8 +641,7 @@ struct PeriodGoalDetailView: View {
                         HStack {
                             Text("What counted").strandOverline()
                             Spacer()
-                            Text(s.counted.count.formatted())
-                                .font(StrandFont.number(15, weight: .regular)).foregroundStyle(StrandPalette.textSecondary)
+                            StrandFont.numberText(s.counted.count.formatted(), size: 15, weight: .regular).foregroundStyle(StrandPalette.textSecondary)
                             Image(systemName: showCounted ? "chevron.up" : "chevron.down")
                                 .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                         }

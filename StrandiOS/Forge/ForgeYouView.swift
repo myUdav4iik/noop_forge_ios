@@ -9,86 +9,106 @@ enum ForgeYouRoute: Hashable {
     case badges
 }
 
-/// The page behind the profile photo (owner, 2026-12-05): the personal things that had no place in the
-/// five tabs, each as a large illustrated tile, and Settings as one quiet row at the foot. A feature that
-/// already lives in a tab (Live, alarms, AgeLess, stress, ECG, cycle, food) is not repeated here, so no
-/// screen has two homes. Every tile opens a page that already exists.
+/// The gear opens Settings directly. The adjacent personal page keeps every tool in reach.
+struct ForgePreferencesRoot<Settings: View>: View {
+    @Binding var showsYou: Bool
+    @ViewBuilder let settings: () -> Settings
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Group {
+            if showsYou { ForgeYouView() } else { settings() }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink(value: ForgeRoute.search) {
+                    Label("Search", systemImage: "magnifyingglass").labelStyle(.iconOnly)
+                }
+            }
+            ToolbarItem(placement: .principal) {
+                if dynamicTypeSize.isAccessibilitySize {
+                    sectionPicker.pickerStyle(.menu)
+                } else {
+                    sectionPicker.pickerStyle(.segmented)
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button { dismiss() } label: { Label("Done", systemImage: "xmark").labelStyle(.iconOnly) }
+            }
+        }
+    }
+
+    private var sectionPicker: some View {
+        Picker("Profile and settings", selection: $showsYou) {
+            Text("Settings").tag(false)
+            Text("You").tag(true)
+        }
+        .labelsHidden()
+    }
+}
+
+/// Profile, goals and tools that have no tab of their own.
 struct ForgeYouView: View {
     @EnvironmentObject private var profile: ProfileStore
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.forgeTab) private var tab
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NoopMetrics.space6) {
+                // The person first, as one calm summary: who, the strap, and the two facts the sleep advice
+                // rests on, in one card.
                 VStack(alignment: .leading, spacing: NoopMetrics.space4) {
                     head
                     ForgeYouGroundFacts()
                 }
-                HStack(spacing: NoopMetrics.space3) {
+                .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
+                let columns = Array(repeating: GridItem(.flexible(), spacing: NoopMetrics.space3),
+                                    count: dynamicTypeSize >= .xxLarge ? 1 : 2)
+                LazyVGrid(columns: columns, spacing: NoopMetrics.space3) {
                     ForgeYouFeatureTile(item: .journal, tall: true)
                     ForgeYouFeatureTile(item: .goals, tall: true)
-                }
-                // Everything else in one quiet grid, so the whole page fits one screen: progress first,
-                // then the records, then the tools.
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: NoopMetrics.space2), count: 4),
-                          spacing: NoopMetrics.space2) {
                     ForEach(ForgeYouItem.grid) { ForgeYouFeatureTile(item: $0) }
                 }
-                NavigationLink(value: ForgeYouRoute.settings) {
-                    HStack(spacing: NoopMetrics.space3) {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 17, weight: .regular))
-                            .foregroundStyle(ForgeColor.secondary)
-                        Text("Settings").font(.system(.body)).foregroundStyle(ForgeColor.text)
-                        Spacer(minLength: NoopMetrics.space2)
-                        Image(systemName: "chevron.right")
-                            .font(.system(.footnote, weight: .semibold))
-                            .foregroundStyle(ForgeColor.tertiary)
-                    }
-                    .padding(.horizontal, NoopMetrics.space4)
-                    .padding(.vertical, 14)
-                    // Follows Card transparency and Reduce Transparency, as every card.
-                    .background(ForgeCardSurface(radius: 20, tone: StrandPalette.surfaceRaised))
-                    .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                }
-                .buttonStyle(.plain)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, NoopMetrics.screenHPadding)
             .padding(.top, NoopMetrics.space2)
             .padding(.bottom, NoopMetrics.space6)
         }
-        .background(alignment: .top) {
-            ZStack(alignment: .top) {
-                ForgeColor.canvas
-                LinearGradient(colors: [ForgeColor.wash(tab), ForgeColor.wash(tab).opacity(0)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 320)
-            }
-            .ignoresSafeArea()
-        }
-        .settingsHeader("You") { dismiss() }
+        // The plain canvas of every page in the redesign: the colour belongs to the tiles, not to a wash.
+        .background(ForgeColor.canvas.ignoresSafeArea())
     }
 
     /// The photo large, so the page reads as the person's own; a tap opens the profile. Beside it the strap's
     /// ring, always here (unlike the tab headers, which show it only when it needs attention), the same ring
     /// with the same charging pulse as on Today, and a tap opens the battery page.
     private var head: some View {
-        HStack(spacing: NoopMetrics.space4) {
+        let layout = dynamicTypeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: NoopMetrics.space2))
+            : AnyLayout(HStackLayout(spacing: NoopMetrics.space2))
+        return layout {
             NavigationLink(value: MoreDestination.settingsPage(.profile)) {
-                HStack(spacing: NoopMetrics.space4) {
-                    ProfileAvatarView(imageData: profile.avatarImageData, size: 64, fallbackTint: ForgeColor.accent)
+                HStack(spacing: NoopMetrics.space3) {
+                    ProfileAvatarView(imageData: profile.avatarImageData, size: NoopMetrics.controlHeight,
+                                      fallbackTint: ForgeColor.accent)
                     Text(profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                          ? String(localized: "Your profile") : profile.name)
-                        .font(.system(.title3, weight: .semibold)).foregroundStyle(ForgeColor.text)
-                    Spacer(minLength: NoopMetrics.space2)
+                        .font(ForgeFont.section).foregroundStyle(ForgeColor.text)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            ForgeYouStrapRuntime()
-            DashboardBatteryButton(size: 52, plainGround: true, showsPercent: false, percentInside: true)
-                .forgeGlassCapsule()
+            .buttonStyle(LiquidPressStyle())
+            HStack(spacing: NoopMetrics.space2) {
+                ForgeYouStrapRuntime()
+                DashboardBatteryButton(size: NoopMetrics.controlHeight, plainGround: true,
+                                       showsPercent: false, percentInside: true)
+                    .font(ForgeFont.headerSymbol)
+                    .forgeGlassCapsule()
+            }
         }
     }
 }
@@ -105,8 +125,7 @@ private struct ForgeYouStrapRuntime: View {
             Text(text)
                 .font(.system(.footnote, weight: .medium)).monospacedDigit()
                 .foregroundStyle(ForgeColor.secondary)
-                .lineLimit(1)
-                .fixedSize()
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -116,12 +135,18 @@ private struct ForgeYouStrapRuntime: View {
 /// the Sleep tab states (`WindDownNudge.sleepNeedMinutes`, kept in step with `SleepModel.currentNeedMin`),
 /// and the bedtime is `ForgeToday.plannedBedtime`, the one function every screen that names a bedtime reads.
 private struct ForgeYouGroundFacts: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         let now = Date()
         let needLearned = WindDownNudge.hasLearnedSleepNeed
         let wakeSet = WindDownNudge.hasSetWakeTime
         let bed = ForgeToday.plannedBedtime(now: now)
-        HStack(spacing: NoopMetrics.space3) {
+        // Side by side, one above the other at the accessibility sizes so neither figure is cut.
+        let layout = dynamicTypeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: NoopMetrics.space2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: NoopMetrics.space2))
+        layout {
             fact(symbol: "moon.zzz.fill", tint: ForgeColor.rest,
                  label: Text("Sleep need"),
                  value: Text(verbatim: ForgeSleepView.durationText(Double(WindDownNudge.sleepNeedMinutes))),
@@ -138,37 +163,39 @@ private struct ForgeYouGroundFacts: View {
         }
     }
 
+    /// One fact as an instrument writes it: the name small, the figure in the monospaced face, where it comes from
+    /// under it. On the inset tone, since it sits inside the summary card.
     private func fact(symbol: String, tint: Color, label: Text, value: Text, source: Text) -> some View {
-        HStack(alignment: .center, spacing: NoopMetrics.space2) {
+        HStack(alignment: .top, spacing: NoopMetrics.space2) {
             Image(systemName: symbol)
                 .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(tint.opacity(ForgeOpacity.wash)))
+                .frame(width: 24, height: 24)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                 label
                     .font(.system(.caption))
                     .foregroundStyle(ForgeColor.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 value
-                    .font(ForgeFont.rounded(17))
-                    .monospacedDigit()
+                    .font(ForgeFont.figure(17))
                     .foregroundStyle(ForgeColor.text)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .contentTransition(.numericText())
                 source
                     .font(.system(.caption2))
                     .foregroundStyle(ForgeColor.tertiary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, NoopMetrics.space3)
-        .padding(.vertical, NoopMetrics.space2)
+        .padding(NoopMetrics.space3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ForgeCardSurface(radius: 16, tone: StrandPalette.surfaceRaised))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous).fill(ForgeColor.raised))
+        .contentShape(RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -201,7 +228,7 @@ enum ForgeYouItem: String, Identifiable, CaseIterable {
         switch self {
         case .journal: String(localized: "Habits and experiments")
         case .goals: String(localized: "Week, month and long term")
-        // The small tiles carry these under their names, so each says in a few words what the page behind
+        // The small tiles use these as accessibility hints to describe what the page behind
         // it holds: the habits that go with Charge, the ranked list of what to do next, badges with personal
         // records, every measure's history, the lab values the wearer keeps, dated body measurements, the
         // paced-breathing trainer, and two to four measures on one chart.
@@ -251,20 +278,22 @@ enum ForgeYouItem: String, Identifiable, CaseIterable {
     }
 }
 
-/// A tile: the item's picture, its name and, on the two large tiles, one line of what it holds. A soft wash
-/// of the item's colour from the top gives each tile its own light without a coloured block.
+/// A tile: the item's picture, its name and, on the two large tiles, one line of what it holds. A flat veil of
+/// the item's colour over the card (`forgeCard(wash:)`) gives each tile its own light without a coloured block or a
+/// decorative gradient.
 struct ForgeYouFeatureTile: View {
     let item: ForgeYouItem
     var tall = false
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: tall ? 24 : 20, style: .continuous) }
+    private var radius: CGFloat { tall ? ForgeRadius.hero : ForgeRadius.card }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 
     var body: some View {
         // Each tile links with its route's own type: a value wrapped in `AnyHashable` reaches the path as
         // `AnyHashable`, which no `navigationDestination(for:)` matches, so the tap would open nothing.
         Group {
             switch item {
-            case .journal: link(MoreDestination.insights)
+            case .journal: link(ForgeRoute.journal)
             case .goals: link(TabRoute.goals)
             case .whatWorks: link(MoreDestination.insightsHub)
             case .momentum: link(MoreDestination.momentum)
@@ -285,54 +314,37 @@ struct ForgeYouFeatureTile: View {
     private func link<Route: Hashable>(_ route: Route) -> some View {
         NavigationLink(value: route) {
             Group { if tall { large } else { small } }
-                .background {
-                    ForgeCardSurface(radius: tall ? 24 : 20, tone: StrandPalette.surfaceRaised)
-                        .overlay(shape.fill(LinearGradient(colors: [item.tint.opacity(0.16), item.tint.opacity(0.02)],
-                                                           startPoint: .top, endPoint: .bottom)))
-                }
+                // Follows Card transparency and Reduce Transparency, with the card's 1-point edge.
+                .forgeCard(radius: radius, padding: 0, wash: item.tint)
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LiquidPressStyle())
     }
 
     private var large: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-            art(size: 76)
-            Spacer(minLength: 0)
-            Text(item.title)
-                .font(.system(.headline, weight: .semibold))
-                .foregroundStyle(ForgeColor.text)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Text(item.subtitle)
-                .font(StrandFont.caption)
-                .foregroundStyle(ForgeColor.secondary)
-                .lineLimit(2, reservesSpace: true)
+            art(size: NoopMetrics.controlHeight)
+            Text(item.title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+            Text(item.subtitle).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
         }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(NoopMetrics.space4)
-        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var small: some View {
-        VStack(spacing: 4) {
-            art(size: 48)
+        HStack(spacing: NoopMetrics.space2) {
+            art(size: NoopMetrics.space8)
             Text(item.title)
-                .font(.system(.caption, weight: .semibold))
+                .font(ForgeFont.body.weight(.medium))
                 .foregroundStyle(ForgeColor.text)
-                .multilineTextAlignment(.center)
-                // A one-word title shrinks rather than breaking mid-word ("Achieve-ments").
-                .lineLimit(item.title.contains(" ") ? 2 : 1)
-                .minimumScaleFactor(0.7)
-            // What is behind the tile, in a few grey words.
-            Text(item.subtitle)
-                .font(.system(.caption2))
-                .foregroundStyle(ForgeColor.secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2, reservesSpace: true)
-                .minimumScaleFactor(0.85)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, NoopMetrics.space4)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, NoopMetrics.space3)
+        .padding(.vertical, NoopMetrics.space2)
+        .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight, maxHeight: .infinity, alignment: .leading)
     }
 
     @ViewBuilder

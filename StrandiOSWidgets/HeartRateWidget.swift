@@ -10,7 +10,7 @@ import WidgetKit
 /// with no bitmap to size and nothing to budget. What IS shared is `HrTrace` — the retention rule, the
 /// normalisation and the tick choices — because those are the same reading of the same heart.
 ///
-/// Honest-blank throughout, matching the twin: no reading shows an em dash and no chart, never a flat
+/// Honest-blank throughout, matching the twin: no reading shows an em dash ("–" in the redesign) and no chart, never a flat
 /// line at zero. A single point draws a dot, because a widget added this minute has exactly one.
 struct HeartRateEntry: TimelineEntry {
     let date: Date
@@ -130,8 +130,8 @@ struct HeartRateWidgetView: View {
             }
 
             HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text(shown.bpm.map(String.init) ?? "—")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                WidgetForge.figure(shown.bpm.map(String.init) ?? WidgetForge.dash(), size: 30,
+                                   classic: .system(size: 30, weight: .bold, design: .rounded))
                     .foregroundStyle(shown.stale ? StrandPalette.textSecondary : StrandPalette.textPrimary)
                 if shown.bpm != nil {
                     Text("bpm")
@@ -139,12 +139,13 @@ struct HeartRateWidgetView: View {
                         .foregroundStyle(StrandPalette.textSecondary)
                 }
                 if let stats {
+                    // The redesign drops the tinted pill (colour as decoration) and keeps the figures monospaced.
                     Text("Min \(stats.min) • Max \(stats.max)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(StrandPalette.textPrimary)
-                        .padding(.horizontal, 8)
+                        .font(WidgetForge.figureFont(11, weight: .regular, classic: .system(size: 11)))
+                        .foregroundStyle(WidgetForge.isOn ? StrandPalette.textSecondary : StrandPalette.textPrimary)
+                        .padding(.horizontal, WidgetForge.isOn ? 0 : 8)
                         .padding(.vertical, 3)
-                        .background(accent.opacity(0.18), in: Capsule())
+                        .background(accent.opacity(WidgetForge.isOn ? 0 : 0.18), in: Capsule())
                         .padding(.leading, 6)
                 }
             }
@@ -162,7 +163,7 @@ struct HeartRateWidgetView: View {
                         VStack(alignment: .trailing) {
                             ForEach(Array(ticks.enumerated()), id: \.offset) { index, tick in
                                 Text("\(tick)")
-                                    .font(.system(size: 10))
+                                    .font(WidgetForge.figureFont(10, weight: .regular, classic: .system(size: 10)))
                                     .foregroundStyle(StrandPalette.textSecondary)
                                 if index < ticks.count - 1 { Spacer(minLength: 0) }
                             }
@@ -211,11 +212,14 @@ private struct HrTraceChart: View {
 
     var body: some View {
         ZStack {
+            // The redesign fills flat: a gradient here is decoration, not data.
             HrTraceShape(series: series, filled: true)
-                .fill(LinearGradient(
-                    colors: [accent.opacity(0.35), accent.opacity(0)],
-                    startPoint: .top, endPoint: .bottom,
-                ))
+                .fill(WidgetForge.isOn
+                      ? AnyShapeStyle(accent.opacity(0.12))
+                      : AnyShapeStyle(LinearGradient(
+                          colors: [accent.opacity(0.35), accent.opacity(0)],
+                          startPoint: .top, endPoint: .bottom,
+                      )))
             HrTraceShape(series: series, filled: false)
                 .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }
@@ -235,7 +239,7 @@ private struct HrTimeAxis: View {
                 ForEach(Array(ticks.enumerated()), id: \.offset) { i, ts in
                     Text(Date(timeIntervalSince1970: TimeInterval(ts)),
                          format: .dateTime.hour().minute())
-                        .font(.system(size: 9))
+                        .font(WidgetForge.figureFont(9, weight: .regular, classic: .system(size: 9)))
                         .foregroundStyle(StrandPalette.textSecondary)
                     if i < ticks.count - 1 { Spacer(minLength: 0) }
                 }

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 
 /// Under a day's meals: the wearer marks the day as completely logged (owner, 2026-11-10). Only marked days count
 /// when Forge works out the real burn from food and weight. From the evening on, an unmarked today asks instead.
@@ -13,29 +14,23 @@ struct FoodCompleteDayRow: View {
 
     var body: some View {
         Button { taps += 1; toggle() } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: NoopMetrics.space3) {
                 Image(systemName: complete ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(complete ? ForgeColor.chargeInk : ForgeColor.tertiary)
-                VStack(alignment: .leading, spacing: 2) {
+                    .foregroundStyle(complete ? ForgeColor.chargeInk : asks ? ForgeColor.nutritionInk : ForgeColor.tertiary)
+                VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
                     Text(complete ? String(localized: "Everything logged")
                          : asks ? String(localized: "Did you log everything today?") : String(localized: "Mark as completely logged"))
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(ForgeColor.text)
+                        .font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text("Only completely logged days count toward your real burn.")
-                        .font(.footnote).foregroundStyle(ForgeColor.secondary)
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                if asks && !complete {
-                    RoundedRectangle(cornerRadius: ForgeRadius.card, style: .continuous).fill(ForgeColor.accent.opacity(0.12))
-                } else {
-                    ForgeCardSurface(radius: ForgeRadius.card)
-                }
-            }
+            // The evening's question wears the page's sand faintly, on the same card as everything else.
+            .forgeCard(wash: asks && !complete ? ForgeColor.nutritionInk : nil)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

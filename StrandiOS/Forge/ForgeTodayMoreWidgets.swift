@@ -63,7 +63,6 @@ struct ForgeWidgetCard<Route: Hashable, Content: View>: View {
 struct ForgeTonightWidget: View {
     /// Small: the bedtime. Over two columns: the alarm beside it.
     var compact: TileSize? = nil
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let bed = ForgeToday.plannedBedtime(now: Date())
@@ -85,24 +84,22 @@ struct ForgeTonightWidget: View {
                         route: MoreDestination.alarms) {
             if let bed {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(bed, format: .dateTime.hour().minute().locale(AppLanguage.activeLocale))
-                        .font(ForgeFont.figure(28)).foregroundStyle(ForgeColor.text)
+                    ForgeFont.figureText(bed.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)), size: 28)
+                        .foregroundStyle(ForgeColor.text)
                     Text("in bed").font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
                     Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(verbatim: ForgeTodayView.hoursMinutes(max(0, wake.timeIntervalSince(bed)) / 60))
-                        Text("h")
+                        ForgeFont.figureText(ForgeTodayView.hoursMinutes(max(0, wake.timeIntervalSince(bed)) / 60), size: 15)
+                        Text("h").font(.system(.footnote, weight: .medium))
                     }
-                    .font(.system(.subheadline, weight: .semibold).monospacedDigit()).foregroundStyle(ForgeColor.restInk)
+                    .foregroundStyle(ForgeColor.restInk)
                 }
-                // The night as one band from bedtime to the alarm.
-                HStack(spacing: 8) {
+                // The night as one flat band from bedtime to the alarm (no gradient, no glow: STYLE.md).
+                HStack(spacing: NoopMetrics.space2) {
                     Image(systemName: "moon.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForgeColor.rest)
-                    Capsule().fill(LinearGradient(colors: [ForgeColor.rest, ForgeColor.rest.opacity(0.45), ForgeColor.effort.opacity(0.7)],
-                                                  startPoint: .leading, endPoint: .trailing))
-                        .frame(height: 8)
-                        .shadow(color: ForgeColor.rest.opacity(ForgeGlow.opacity(scheme)), radius: ForgeGlow.radius - 1)
-                    Image(systemName: "sun.max.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForgeColor.effort)
+                    Capsule().fill(ForgeColor.rest)
+                        .frame(height: 6)
+                    Image(systemName: "sun.max.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
                 }
                 .accessibilityHidden(true)
                 HStack {
@@ -168,23 +165,11 @@ struct ForgeNextSessionWidget: View {
         ForgeWidgetCard(title: title, symbol: "dumbbell.fill", tint: ForgeColor.trainingAccent,
                         route: ForgeRoute.strength, bodyOpens: false) {
             if let next {
-                HStack(spacing: 12) {
-                    TrendsChangeSummary.categoryMark("dumbbell.fill", tint: ForgeColor.trainingData, size: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: next.routine.title).font(.system(.headline)).foregroundStyle(ForgeColor.text).lineLimit(1)
-                        Text("\(next.routine.exercises.count) exercises").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    }
-                    Spacer(minLength: 8)
-                    if Calendar.current.isDateInToday(next.day) {
-                        Button { session.requestStrength(routines: [next.routine]) } label: {
-                            Label("Start", systemImage: "play.fill")
-                                .font(.system(.subheadline, weight: .semibold))
-                                .foregroundStyle(ForgeColor.onTrainingAccent)
-                                .padding(.horizontal, 16).frame(minHeight: 40)
-                                .background(Capsule().fill(ForgeColor.trainingAccent))
-                        }
-                        .buttonStyle(.plain)
-                    }
+                // The header already carries the dumbbell, so the routine stands as its name and size alone.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: next.routine.title).font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text("\(next.routine.exercises.count) exercises").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
                 // The first exercises by name, so the day reads as a workout and not as a title.
                 let titles = next.routine.exercises.compactMap { names[$0.exerciseId] }
@@ -203,17 +188,21 @@ struct ForgeNextSessionWidget: View {
                         }
                     }
                 }
+                // Today's routine: the card's one main action, full width in the training accent.
+                if Calendar.current.isDateInToday(next.day) {
+                    Button { session.requestStrength(routines: [next.routine]) } label: {
+                        Label("Start", systemImage: "play.fill")
+                    }
+                    .buttonStyle(ForgePrimaryButtonStyle(tint: ForgeSection.training.accent,
+                                                         onTint: ForgeSection.training.onAccent))
+                }
             } else if loaded {
                 ForgeTileEmpty(symbol: "calendar.badge.plus", text: String(localized: "No routine planned for the coming days."),
                                tint: ForgeColor.trainingAccent)
                 NavigationLink(value: ForgeRoute.weekPlan) {
                     Label("Plan this week", systemImage: "plus")
-                        .font(.system(.subheadline, weight: .semibold))
-                        .foregroundStyle(ForgeColor.onTrainingAccent)
-                        .padding(.horizontal, 16).frame(minHeight: 40)
-                        .background(Capsule().fill(ForgeColor.trainingAccent))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeSection.training.accent))
             }
             // The coming seven days: a column per day, ringed where a routine is planned. Without any planned day
             // seven empty columns say nothing the line above does not.
@@ -249,7 +238,6 @@ struct ForgeNextSessionWidget: View {
 /// The last seven days against the seven before: the word, the tally bar and its counts, as Trends opens.
 struct ForgeChangesWidget: View {
     @EnvironmentObject private var repo: Repository
-    @Environment(\.colorScheme) private var scheme
     @State private var rows: [TrendsChangeSummary.Row] = []
     @State private var loaded = false
 
@@ -278,11 +266,9 @@ struct ForgeChangesWidget: View {
                     HStack(spacing: 2) {
                         if better > 0 {
                             Capsule().fill(StrandPalette.chargeColor).frame(width: usable * CGFloat(better) / total)
-                                .shadow(color: StrandPalette.chargeColor.opacity(ForgeGlow.opacity(scheme)), radius: 4)
                         }
                         if worse > 0 {
                             Capsule().fill(StrandPalette.effortColor).frame(width: usable * CGFloat(worse) / total)
-                                .shadow(color: StrandPalette.effortColor.opacity(ForgeGlow.opacity(scheme)), radius: 4)
                         }
                         if steady > 0 { Capsule().fill(ForgeColor.fill) }
                     }
@@ -315,13 +301,18 @@ struct ForgeChangesWidget: View {
     private func moverRow(_ row: TrendsChangeSummary.Row) -> some View {
         let verdict = row.verdict == .better ? StrandPalette.chargeColor : StrandPalette.effortColor
         return HStack(spacing: 12) {
-            TrendsChangeSummary.categoryMark(TrendIllustration.symbol(row.key, up: row.change > 0),
-                                             tint: TrendIllustration.color(row.key), size: 28)
+            // The measure's symbol, quiet: the arrow at the end carries the verdict's colour.
+            Image(systemName: TrendIllustration.symbol(row.key, up: row.change > 0))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(ForgeColor.secondary)
+                .frame(width: 28)
+                .accessibilityHidden(true)
             // The name over its change, so a long name ("Resting Heart Rate") and two values both fit.
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: row.title).font(.system(.subheadline, weight: .medium)).foregroundStyle(ForgeColor.text).lineLimit(1)
-                Text(verbatim: "\(row.before) → \(row.now)").font(ForgeFont.caption.monospacedDigit())
-                    .foregroundStyle(ForgeColor.secondary).lineLimit(1)
+                Text(verbatim: row.title).font(.system(.subheadline, weight: .medium)).foregroundStyle(ForgeColor.text)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                ForgeFont.figureText("\(row.before) → \(row.now)", size: 13)
+                    .foregroundStyle(ForgeColor.secondary).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 8)
             Image(systemName: row.change > 0 ? "arrow.up" : "arrow.down").font(.system(size: 11, weight: .bold))
@@ -344,7 +335,6 @@ struct ForgeChangesWidget: View {
 /// lowered it, in the colours of better and worse. Opens What works.
 struct ForgeWhatWorksWidget: View {
     @EnvironmentObject private var repo: Repository
-    @Environment(\.colorScheme) private var scheme
     @StateObject private var model = InsightsHubViewModel()
 
     var body: some View {
@@ -377,12 +367,16 @@ struct ForgeWhatWorksWidget: View {
         let tint = pct >= 0 ? StrandPalette.chargeColor : StrandPalette.effortColor
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                TrendsChangeSummary.categoryMark(look.symbol, tint: look.tint, size: 24)
+                Image(systemName: look.symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(ForgeColor.secondary)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
                 Text(verbatim: r.name).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.text)
-                    .lineLimit(1)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Text(verbatim: (pct >= 0 ? "+" : "−") + UnitFormatter.localizedMark(String(format: "%.0f", abs(pct))))
-                    .font(.system(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(ForgeColor.text)
+                ForgeFont.figureText((pct >= 0 ? "+" : "−") + UnitFormatter.localizedMark(String(format: "%.0f", abs(pct))), size: 13)
+                    .foregroundStyle(ForgeColor.text)
             }
             GeometryReader { geo in
                 let half = geo.size.width / 2
@@ -391,7 +385,6 @@ struct ForgeWhatWorksWidget: View {
                     Capsule().fill(ForgeColor.fill)
                     Rectangle().fill(ForgeColor.separator).frame(width: 1).offset(x: half)
                     Capsule().fill(tint).frame(width: width).offset(x: pct >= 0 ? half : half - width)
-                        .shadow(color: tint.opacity(ForgeGlow.opacity(scheme)), radius: 4)
                 }
             }
             .frame(height: 6)

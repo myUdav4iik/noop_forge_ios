@@ -55,18 +55,26 @@ struct ForgeWeeklyReportView: View {
     var body: some View {
         let w = weeks
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header(w.this)
-                summaryCard(w, note: weeklyNote)
+            // The week leads (its dates, then the summary card); highlights, the three day charts and the goals
+            // follow as groups 24 points apart, the cards inside a group 12 apart.
+            VStack(alignment: .leading, spacing: NoopMetrics.space6) {
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    header(w.this)
+                    summaryCard(w, note: weeklyNote)
+                }
                 highlights(w)
-                chargeChart(w)
-                sleepBars(w.this)
-                effortBars(w.this)
-                GoalsContextCard(context: .training)
-                GoalsContextCard(context: .sleep)
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    chargeChart(w)
+                    sleepBars(w.this)
+                    effortBars(w.this)
+                }
+                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                    GoalsContextCard(context: .training)
+                    GoalsContextCard(context: .sleep)
+                }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 32)
+            .padding(.horizontal, NoopMetrics.screenHPadding)
+            .padding(.bottom, NoopMetrics.space8)
         }
         .background(ForgeBackground(tab: .today))
         .navigationBarTitleDisplayMode(.inline)
@@ -85,15 +93,18 @@ struct ForgeWeeklyReportView: View {
     private func header(_ week: ForgeWeekly.Week) -> some View {
         let first = Self.parse(week.days.first)
         let last = Self.parse(week.days.last)
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
             if let first, let last {
+                // The dates as an instrument writes them (STYLE.md: dates in the monospaced face).
                 Text(String(localized: "\(first.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))) to \(last.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale)))").uppercased(with: AppLanguage.activeLocale))
-                    .font(ForgeFont.overDate).foregroundStyle(ForgeColor.secondary)
+                    .font(ForgeFont.metadata).foregroundStyle(ForgeColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Week \(calendar.component(.weekOfYear, from: first))")
-                    .font(ForgeFont.largeTitle).foregroundStyle(ForgeColor.text)
+                    .font(ForgeFont.headerTitle).foregroundStyle(ForgeColor.text)
+                    .accessibilityAddTraits(.isHeader)
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, NoopMetrics.space1)
     }
 
     /// The prototype's top card: the coach's weekly review when there is one, the week's three averages as
@@ -135,7 +146,7 @@ struct ForgeWeeklyReportView: View {
                             .frame(width: 32, height: 32)
                         if let day = Self.parse(w.this.days[i]) {
                             Text(day, format: .dateTime.weekday(.narrow).locale(AppLanguage.activeLocale))
-                                .font(.system(.caption2)).foregroundStyle(ForgeColor.secondary)
+                                .font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -242,18 +253,22 @@ struct ForgeWeeklyReportView: View {
                                detail: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Label(label, systemImage: icon).font(.system(.footnote, weight: .semibold)).foregroundStyle(tint)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(ForgeFont.figure(24)).foregroundStyle(ForgeColor.text)
-                if let unit { Text(unit).font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary) }
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space1) {
+                ForgeFont.figureText(value, size: 24).foregroundStyle(ForgeColor.text)
+                    .contentTransition(.numericText())
+                if let unit { Text(unit).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.secondary) }
             }
             .lineLimit(1).minimumScaleFactor(0.7)
             if let detail {
-                Text(detail).font(.system(.footnote)).foregroundStyle(ForgeColor.secondary).lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                // Two lines before it shrinks: a session's name and day read whole instead of cut.
+                Text(detail).font(.system(.footnote)).foregroundStyle(ForgeColor.secondary).lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .forgeCard(radius: ForgeRadius.card, padding: 12)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space3)
         .accessibilityElement(children: .combine)
     }
 

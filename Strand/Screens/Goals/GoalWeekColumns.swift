@@ -223,8 +223,7 @@ struct GoalWeekColumns: View {
                 .overlay(alignment: .top) {
                     // The reading sits inside its bar, clear of the target line above.
                     if let text = column.readingText {
-                        Text(text)
-                            .font(StrandFont.number(11, weight: .semibold))
+                        StrandFont.numberText(text, size: 11, weight: .semibold)
                             .foregroundStyle(passed ? StrandPalette.onDarkPrimary : StrandPalette.textPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)

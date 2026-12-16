@@ -1,9 +1,7 @@
 #if os(iOS)
 import Foundation
 
-/// The one hint under Today's rings, as Liquid Today's Momentum line shows it: the most pressing thing the
-/// day holds, chosen once here so the hint and the timeline never show the same fact twice. The rest of the
-/// candidates stay one tap away under the hint.
+/// A candidate for the advice under Today's rings.
 struct ForgeTodayHint: Identifiable, Equatable {
     enum Source: Equatable {
         case notice(ForgeTimeline.Notice)
@@ -50,6 +48,31 @@ struct ForgeTodayHint: Identifiable, Equatable {
                                       detail: String(localized: "Your weight goal needs one now and then.")))
         }
         return out.filter { !dismissed.contains($0.id) }
+    }
+
+    /// Keep warnings, unanswered actions and the weigh-in on the card. Other news can stay in
+    /// the timeline when the card already has a lead. The coach and proposal have dedicated views.
+    static func highlights(_ candidates: [Self], topic: String?, headline: String?,
+                           timelineVisible: Bool, hasAdvice: Bool) -> [Self] {
+        var hasLead = hasAdvice || topic != nil
+        return candidates.filter { hint in
+            switch hint.source {
+            case .coach, .proposal: return false
+            case .weighIn: return true
+            case .notice(let notice):
+                guard notice.key != topic, hint.title != headline else { return false }
+                let needsAttention = notice.tone == .critical || notice.tone == .caution
+                    || notice.asksForCause || notice.action.commits || notice.secondaryAction.commits
+                guard !timelineVisible || needsAttention || !hasLead else { return false }
+                hasLead = true
+                return true
+            }
+        }
+    }
+
+    var opensPage: Bool {
+        if case .notice(let notice) = source { return notice.action != .none && !notice.action.commits }
+        return true
     }
 
     /// The dismissed hints of `day` from their stored form ("day|id" lines); other days' lines are ignored.

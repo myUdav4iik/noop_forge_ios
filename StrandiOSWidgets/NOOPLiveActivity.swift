@@ -19,6 +19,13 @@ struct NOOPLiveActivity: Widget {
         UserDefaults(suiteName: WatchScoreSnapshot.appGroupId)?.bool(forKey: WatchScoreSnapshot.forgeDesignKey) ?? false
     }
 
+    /// A reading's face: the redesign's monospaced figure while the switch is on, else `classic`. Monospaced directly
+    /// rather than through `StrandFont.number`, so it follows `forgeDesign` above and not the skin the extension read
+    /// at launch.
+    static func figureFont(_ size: CGFloat, weight: Font.Weight = .medium, classic: Font) -> Font {
+        forgeDesign ? StrandFont.mono(size, weight: weight) : classic
+    }
+
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: NOOPActivityAttributes.self) { context in
             Group {
@@ -75,6 +82,7 @@ struct NOOPLiveActivity: Widget {
         DynamicIsland {
             DynamicIslandExpandedRegion(.leading) {
                 Label("\(NOOPLiveActivity.shownBpm(context).map(String.init) ?? "–")", systemImage: "heart.fill")
+                    .activityFigureFont(17, weight: .semibold)
                     .foregroundStyle(StrandPalette.statusCritical)
             }
             DynamicIslandExpandedRegion(.trailing) {
@@ -95,6 +103,7 @@ struct NOOPLiveActivity: Widget {
             Image(systemName: "heart.fill").foregroundStyle(StrandPalette.statusCritical)
         } compactTrailing: {
             Text("\(NOOPLiveActivity.shownBpm(context).map(String.init) ?? "–")")
+                .activityFigureFont(15, weight: .semibold)
         } minimal: {
             Image(systemName: "heart.fill").foregroundStyle(StrandPalette.statusCritical)
         }
@@ -126,7 +135,7 @@ private struct LiveHeartRateBanner: View {
                 Text(context.attributes.title)
                     .font(.caption).foregroundStyle(StrandPalette.textSecondary)
                 Text("\(NOOPLiveActivity.shownBpm(context).map(String.init) ?? "–") bpm")
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .font(NOOPLiveActivity.figureFont(26, classic: .system(size: 26, weight: .bold, design: .rounded)))
                     .foregroundStyle(StrandPalette.textPrimary)
             }
             Spacer()
@@ -242,7 +251,10 @@ private struct WorkoutClock: View {
     }
 
     private var font: Font {
-        style == .large ? .system(size: 26, weight: .bold, design: .rounded) : .caption.weight(.semibold)
+        if NOOPLiveActivity.forgeDesign {
+            return StrandFont.mono(style == .large ? 26 : 12, weight: style == .large ? .medium : .semibold)
+        }
+        return style == .large ? .system(size: 26, weight: .bold, design: .rounded) : .caption.weight(.semibold)
     }
 
     static func clock(_ seconds: Int) -> String {
@@ -263,7 +275,7 @@ private struct WorkoutHeartRate: View {
             Image(systemName: "heart.fill")
             Text(bpm.map { "\($0)" } ?? "–").monospacedDigit()
         }
-        .font(.headline)
+        .font(NOOPLiveActivity.figureFont(17, weight: .semibold, classic: .headline))
         .foregroundStyle(zone.map { StrandPalette.hrZoneColor($0) } ?? StrandPalette.statusCritical)
     }
 }
@@ -307,8 +319,9 @@ private struct WorkoutSecondaryStat: View {
 @ViewBuilder
 private func bannerStat(label: String, value: String) -> some View {
     VStack(alignment: .center, spacing: 2) {
-        Text(label).font(.caption2).foregroundStyle(StrandPalette.textSecondary)
-        Text(value).font(.headline).foregroundStyle(StrandPalette.textPrimary)
+        Text(label).font(NOOPLiveActivity.figureFont(11, classic: .caption2)).foregroundStyle(StrandPalette.textSecondary)
+        Text(value).font(NOOPLiveActivity.figureFont(17, weight: .semibold, classic: .headline))
+            .foregroundStyle(StrandPalette.textPrimary)
     }
     .multilineTextAlignment(.center)
     .fixedSize()
@@ -319,23 +332,30 @@ private func bannerStat(label: String, value: String) -> some View {
 @ViewBuilder
 private func statColumn(label: String, value: String) -> some View {
     VStack(alignment: .center, spacing: 1) {
-        Text(label).font(.caption2).foregroundStyle(.secondary)
-        Text(value).font(.headline)
+        Text(label).font(NOOPLiveActivity.figureFont(11, classic: .caption2)).foregroundStyle(.secondary)
+        Text(value).font(NOOPLiveActivity.figureFont(17, weight: .semibold, classic: .headline))
     }
     .multilineTextAlignment(.center)
     .fixedSize()
 }
 
-/// The redesign's colours for the Live Activity, used only while the phone's preview switch is on.
+extension View {
+    /// The redesign's monospaced face for a reading in a region whose font the system chooses (the Dynamic Island's
+    /// compact and expanded slots), while the phone's switch is on; otherwise the view is left exactly as it was.
+    @ViewBuilder
+    func activityFigureFont(_ size: CGFloat, weight: Font.Weight = .medium) -> some View {
+        if NOOPLiveActivity.forgeDesign {
+            font(StrandFont.mono(size, weight: weight))
+        } else {
+            self
+        }
+    }
+}
+
+/// The redesign's colours for the Live Activity, used only while the phone's preview switch is on: the canvas and the
+/// accent of the wearer's colour profile (`NOOPWidgetBundle.init` installs it), as `ForgeTodayWidget` paints them. They
+/// were the Stone profile's hexes, so every other profile's banner wore Stone's paper and rust.
 private enum ForgeActivityColor {
-    static let canvas = Color(UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0x0A / 255, green: 0x0D / 255, blue: 0x12 / 255, alpha: 1)
-            : UIColor(red: 0xF4 / 255, green: 0xEF / 255, blue: 0xE8 / 255, alpha: 1)
-    })
-    static let accent = Color(UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0xE8 / 255, green: 0xB6 / 255, blue: 0x4A / 255, alpha: 1)
-            : UIColor(red: 0x9A / 255, green: 0x3E / 255, blue: 0x1C / 255, alpha: 1)
-    })
+    static var canvas: Color { NoopVisualStyle.canvas }
+    static var accent: Color { StrandPalette.forgeAccent }
 }
