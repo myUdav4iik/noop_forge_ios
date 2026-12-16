@@ -127,6 +127,14 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline s
 - Tools Python tests: 18 failures, all present before this round: 17 need PyYAML, 1 is the strict i18n gate's
   existing translation backlog. Doc comment lint passes. Compiled under Xcode 27.2, not the pinned Xcode 26.6.
 - Analysis migration required: no.
+- Plan 9 backgrounds (`eb5d15655`, local, not pushed): five drawn skies over Today's whole page (Clouds and
+  Halftone slide; Cloudscape, Ocean, Dot wave are ASCII animations written by three agents against
+  `ForgeAsciiSceneKit`), an Animated/Static choice, the Today picture (Horizon, Clouds, Halftone, Minimal), and
+  a taller compact Deep Timeline that reads "Today" from midnight. Photographed on the phone in both themes.
+  Open: Today's scrolling with a drawn sky. Runs on a warm phone read 55-75 ms/s even with no drawn sky (2.0 that
+  morning) and 140+ with Dot wave or Cloudscape; the pause-while-scrolling and equatable scene view landed after
+  them and are unmeasured. The owner skipped further measurement for now (2026-12-16). Next in plan 9-10: the
+  dial audit and chart consistency.
 
 ## Checkpoint 2026-12-16 (iPhone planning only)
 

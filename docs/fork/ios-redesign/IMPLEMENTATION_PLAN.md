@@ -144,14 +144,20 @@ Your day
 
 ## 9–10. Backgrounds and chart consistency
 
-- [ ] Start with original ASCII clouds and a blue-white halftone texture inspired by the
+- [x] Start with original ASCII clouds and a blue-white halftone texture inspired by the
       [dot pattern](https://pl.pinterest.com/pin/533113674656469072/) and
       [clouds](https://pl.pinterest.com/pin/1073123417614163313/). Compare against the actual images
       during design review. Only the public preview descriptions were available during planning.
-- [ ] Offer Horizon, Clouds, Halftone and Minimal first. Explore Solar, Night Sky, intensity, density,
+      Done (`b7abe7d07`): Today's backdrop can be the day-cycle scene or one of five skies drawn in code over
+      the whole page: Clouds and Halftone slide; Cloudscape, Ocean (fish) and Dot wave are ASCII animations
+      whose characters change place and shape. Animated or Static, still under Reduce Motion and while the page
+      scrolls. Scrolling with a drawn sky is not yet measured on a cool phone.
+- [x] Offer Horizon, Clouds, Halftone and Minimal first. Explore Solar, Night Sky, intensity, density,
       time-of-day variants and optional on-device photo conversion later. Preserve existing themes and photos.
-- [ ] Fade artwork into the canvas above the readings. Exclude decoration from hit testing and VoiceOver.
-      Keep detail forms quiet. Check contrast in both themes.
+      Done (`b7abe7d07`): Settings › Today picture, under the ASCII ring style; photo backdrops keep precedence.
+- [x] Fade artwork into the canvas above the readings. Exclude decoration from hit testing and VoiceOver.
+      Keep detail forms quiet. Check contrast in both themes. Done: photographed in dark and light on the phone;
+      the header band is dimmed under a page sky, and light pages draw dense glyphs in the stronger blue.
 - [ ] Audit every circular graphic across Recovery, Sleep, Strain, Health, Training, Nutrition, goals,
       Day Reserve and widgets. Use the same dial conventions wherever the value represents progress.
 - [ ] Keep precise continuous heart-rate traces. Align ticks, units, labels and cursor behavior. Use
