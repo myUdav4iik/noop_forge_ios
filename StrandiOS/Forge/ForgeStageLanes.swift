@@ -156,18 +156,21 @@ struct ForgeStageLanes: View {
             // (the 99th percentile), so one brief spike does not leave the rest of the night a single shade.
             let redFrom = sorted.isEmpty ? hi : sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.99))]
             let level: (Double) -> Double = { redFrom > lo ? min(1, ($0 - lo) / (redFrom - lo)) * HeartRateColorScale.topLevel : 0 }
+            // One gradient for the whole curve, built once: it was built twice for every minute of the night, which
+            // cost over 100 ms of main thread each time the Sleep page drew.
+            let pulse = StrandPalette.pulseGradient(lo: lo, hi: hi, level: level)
             Chart {
                 ForEach(buckets, id: \.ts) { b in
                     AreaMark(x: .value("Time", Date(timeIntervalSince1970: TimeInterval(b.ts))),
                              yStart: .value("Floor", lo - 4), yEnd: .value("bpm", b.bpm))
                         .interpolationMethod(.monotone)
                         // The fill is the line's own colour scale (the beat's level), kept faint so the line leads.
-                        .foregroundStyle(LinearGradient(gradient: StrandPalette.pulseGradient(lo: lo, hi: hi, level: level),
+                        .foregroundStyle(LinearGradient(gradient: pulse,
                                                         startPoint: .bottom, endPoint: .top).opacity(ForgeOpacity.wash))
                     LineMark(x: .value("Time", Date(timeIntervalSince1970: TimeInterval(b.ts))), y: .value("bpm", b.bpm))
                         .interpolationMethod(.monotone)
                         .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-                        .foregroundStyle(LinearGradient(gradient: StrandPalette.pulseGradient(lo: lo, hi: hi, level: level),
+                        .foregroundStyle(LinearGradient(gradient: pulse,
                                                         startPoint: .bottom, endPoint: .top))
                 }
                 if let low {
