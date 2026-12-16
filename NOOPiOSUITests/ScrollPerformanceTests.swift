@@ -134,8 +134,11 @@ final class ScrollPerformanceTests: XCTestCase {
 
         chart.pinch(withScale: 2.5, velocity: 2)
         XCTAssertTrue(reset.waitForExistence(timeout: 3), "A pinch on the chart did not zoom it.")
-        chart.doubleTap()
-        XCTAssertFalse(reset.waitForExistence(timeout: 1), "A double tap did not reset the zoom.")
+        // A wearer's day can leave the zoomed window without heart rate; then "No heart rate here" replaces the
+        // chart, and only Reset leads back.
+        if chart.exists { chart.doubleTap() } else { reset.tap() }
+        XCTAssertFalse(reset.waitForExistence(timeout: 1), "The zoom did not reset.")
+        XCTAssertTrue(chart.waitForExistence(timeout: 5), "The chart did not come back after the reset.")
 
         let before = chart.frame.midY
         let held = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))

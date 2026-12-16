@@ -3,7 +3,7 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-16 (iPhone plan phases 0–2 started: checkpoints, scroll measurement, Deep Timeline chart)
+Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline swipe fixed)
 
 ## Release
 
@@ -33,18 +33,37 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2 started: checkpoints, scroll 
   (about 2.57 s per fling on Today, the 22-tile board, Sleep and Health; 0.92 s on Deep Timeline), no frame rate
   or hitch ratio, so smoothness still needs the device pass. A swipe from the dials or a tile scrolls Today and
   leaves the editor shut, also after a 0.3 s rest.
-- Measured defect: a vertical swipe that starts on the Deep Timeline chart moves the page 0 pt and leaves the
-  chart "Zoomed in" with Reset (the SwiftUI pan took every direction; the pan clamp spans three days, so even a
-  zero sideways move set the shown day as a zoom). Uncommitted fix in `OverviewHRChart.swift`: on iOS 18 the
-  pan is a UIKit recognizer that begins only for sideways movement. Verified on the simulator: the chart no
-  longer zooms; dial and tile swipes and the Deep Timeline fling unchanged. Still failing: the page does not
-  scroll from the chart. Remaining candidates are the chart's exclusive gestures, the hold-to-read scrub
-  (`LongPressGesture` sequenced before `DragGesture(minimumDistance: 0)`) and the pinch; the Today tile, which
-  mounts neither, scrolls. Not yet checked: horizontal pan, pinch, double-tap reset and scrub after the fix.
-- Stopped there: free disk fell to about 3 GB during the round (from 16 GB; DerivedData 7.7 GB, the simulator
-  4.1 GB, the rest not from this work), below the 15 GB rule. Next: free space, then try the Deep Timeline with
-  the scrub masked and with the pinch removed, fix the one that takes the swipe, check the chart gestures by
-  hand, commit, and repeat the trace. Device pass on the iPhone 13 Pro waits for the owner.
+- Measured defect: a vertical swipe that starts on the Deep Timeline chart moved the page 0 pt and left the
+  chart "Zoomed in" with Reset. Both SwiftUI gestures on the chart kept the touch in every direction: the pan
+  (whose three-day clamp turned even a zero sideways move into a zoom) and the hold-to-read scrub; masking the
+  scrub alone made the page scroll. Fixed in `2f205ff78`: on iOS 18 and later the pan is a UIKit recognizer that
+  begins only for sideways movement and hold-to-read a UIKit long press (0.25 s within 8 pt) that a moving
+  finger fails. `testDeepTimelineChartGesturesStillWork` checks pan, Reset, pinch, double-tap reset and a hold
+  that reads without scrolling; on the simulator all chart checks pass, and a screen recording showed the
+  readout under the hold.
+- Device pass, iPhone 13 Pro (iOS 27.2.1, Debug, the owner's real data, before `2f205ff78`). Run with
+  `TEST_RUNNER_NOOP_SCROLL_STORE=real` (`b7c2a6a44`) as well as `TEST_RUNNER_NOOP_SCROLL_PERF=1`, the device
+  destination and `DEVELOPMENT_TEAM=<team>`: no seed argument reaches the app, so the store is only read; the
+  22-tile fling skips. Five flings per page:
+  - Today 58.6 fps, hitch ratio 3.9 ms/s (one 17 ms hitch in three flings);
+  - Health 58.4 fps, no hitches;
+  - Sleep 55.8 fps, 38.7 ms/s, all of it the first fling (9 hitches, 500 ms), the other four clean: a
+    first-scroll cost, to profile next;
+  - Deep Timeline 66.3 fps (up to 77), 25.2 ms/s, one fling of five with 4 hitches (117 ms).
+  No page passed about 59 fps except Deep Timeline: check Low Power Mode and Limit Frame Rate before calling
+  ProMotion coverage measured. The dial swipe passed. The first run's tile and chart checks failed on "Not
+  authorized for performing UI testing actions" while the phone locked; on the repeat the wearer's board had no
+  "Your day" tile (skipped) and the chart check reproduced the 0 pt defect.
+- After `2f205ff78`, same phone and data: the chart swipe check passes (the page scrolls from the chart), the
+  Deep Timeline flings run at 79.0 fps with no hitches in five, the dial swipe passes, and
+  `testDeepTimelineChartGesturesStillWork` passes. On the wearer's day a pinch at the chart's centre zoomed into
+  hours without heart rate, and "No heart rate here" replaced the chart, so only Reset leads back (no double
+  tap there); the test now takes Reset in that case. That empty-window state predates the fix. Hold-to-read's
+  readout was seen in a simulator recording, not on the phone. The phone runs this Debug build now.
+  StrandDesign `swift build` passes on macOS; the macOS app was not built.
+- Disk stays the limit: about 2.7 GB free (my result bundles and the watch-simulator build removed; the two
+  `Packages/*/.build` indexing folders, 1.2 GB, were left alone). Next: the Sleep first-fling hitches, Today's
+  pinned-bar re-evaluation and `load()` main-thread work, measured on the phone.
 - Tools Python tests: 18 failures, all present before this round: 17 need PyYAML, 1 is the strict i18n gate's
   existing translation backlog. Doc comment lint passes. Compiled under Xcode 27.2, not the pinned Xcode 26.6.
 - Analysis migration required: no.
