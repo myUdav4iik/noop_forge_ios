@@ -100,6 +100,17 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline s
   `testSleepHeadSaysWhenTheNightIsARoughEstimate` checks the caption on a real store; waiting for the phone.
   Not done yet: the caveat beside the Sleep dial on Today, source (imported or calculated) and pending-sync
   labels, and item 5 (the felt-sleep answer beside the measured result).
+- Sleep's intermittent stalls, found and fixed. Earlier note corrected: they had not gone; three of four phone
+  runs hitched 100–430 ms on random flings, and a 20 s settle did not help. A Time Profiler trace (symbolicated
+  with a dSYM made by `dsymutil` from the Debug app; Debug builds carry no dSYM) showed Apple Health sync after
+  each strap sync running three 100+ ms blocks on the main thread (sample fingerprints, HKQuantitySample
+  building, the energy-bucket fold) and the night pulse chart building its gradient about 720 times per draw.
+  Fixed in `4a02f16e5` (detached tasks, same results) and `71fe049bb` (gradient once). Afterwards three of three Sleep
+  runs clean (58.4 fps and 85.1/85.6 fps, at most one 8 ms hitch). A trace after the fix was not obtained (the
+  phone dropped the connection after 0.9 s), so the free main thread is inferred from the flings.
+  Trace recipe: `xctrace record --device <udid> --template 'Time Profiler' --all-processes --time-limit 95s`
+  while the scroll test runs, `dsymutil` the app binary, `xctrace symbolicate`, export the `time-profile` table.
+  A 95 s trace is about 400 MB; the disk filled once during this round.
 - i18n gate against `origin/main` fails with 297 untranslated and 632 stale entries, the same with and without
   this round: they come from the unpushed checkpoint `af7584f19` and the existing backlog.
 - Disk stays the limit: about 2.7 GB free (my result bundles and the watch-simulator build removed; the two
