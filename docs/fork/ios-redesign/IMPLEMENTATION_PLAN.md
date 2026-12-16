@@ -114,8 +114,8 @@ Your day
 12:15   Lunch                              620 kcal
 ```
 
-- [ ] Remove the redundant Today heading. Keep date navigation, unread indicator, Add and Settings.
-- [ ] Use an icon-only sliders button with a 44 × 44 pt hit target and a **Customize Today** VoiceOver
+- [x] Remove the redundant Today heading. Keep date navigation, unread indicator, Add and Settings.
+- [x] Use an icon-only sliders button with a 44 × 44 pt hit target and a **Customize Today** VoiceOver
       label. Preserve long press, Cancel, Add a widget, Done and accessible alternatives to dragging.
 - [ ] Keep one shallow illustration, three equal dials, compact connection and battery status, then
       the Deep Timeline entry. Preserve saved layouts, visibility choices and the pinned score bar.
