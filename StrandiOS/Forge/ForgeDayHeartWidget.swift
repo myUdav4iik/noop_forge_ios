@@ -4,7 +4,7 @@ import StrandDesign
 import StrandAnalytics
 import WhoopStore
 
-/// "Your day": the pulse from falling asleep last night to now as a Today widget, coloured on the one pulse scale
+/// "Deep Timeline": the pulse from falling asleep last night to now as a Today widget, coloured on the one pulse scale
 /// (blue at rest to red in zone 5). The strap's banked 5-minute averages, last night's sleep band, a sport glyph at
 /// each workout, the peak marked on the curve and a dashed line at the resting pulse. Under it the resting pulse,
 /// the lowest pulse asleep and the peak with its time, then one line on today's stress that opens Stress.
@@ -14,7 +14,11 @@ import WhoopStore
 /// figures and the stress line describe the same window. The card opens the Deep Timeline. It shows a pulse in the
 /// header only while a strap streams one, marked as now: a banked average from hours ago would read as the
 /// current pulse.
+///
+/// `compact` is the one-tap entry under Today's dials (plan 8) when this tile is not on the board: the title and the
+/// curve alone, so the page gets a way into the Deep Timeline without a second copy of the tile's figures.
 struct ForgeDayHeartWidget: View {
+    var compact = false
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var profile: ProfileStore
@@ -54,11 +58,11 @@ struct ForgeDayHeartWidget: View {
                                         pulseLevel: PulseColorScale.level(profile: profile, days: repo.days),
                                         restingLine: summary?.restingBpm, marksPeak: true,
                                         valueRange: Self.valueRange(values + [summary?.restingBpm].compactMap { $0 }),
-                                        xRange: window, height: 170, showsHover: false,
+                                        xRange: window, height: compact ? 88 : 170, showsHover: false,
                                         dateFormat: { $0.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)) })
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text("Heart rate since last night"))
-                        figures
+                        if !compact { figures }
                     } else {
                         // Says when the curve comes, in one line under the title: an empty card that only said
                         // "nothing stored" held a whole slot and left the next step to guessing (critique 2026-11-28).
@@ -71,7 +75,7 @@ struct ForgeDayHeartWidget: View {
             }
             .buttonStyle(LiquidPressStyle())
             .accessibilityHint(Text("Opens the full-day heart rate timeline"))
-            if let line = stressLine {
+            if !compact, let line = stressLine {
                 Divider().overlay(ForgeColor.hairline)
                 NavigationLink(value: TabRoute.stress) { line }
                     .buttonStyle(LiquidPressStyle())
@@ -87,7 +91,8 @@ struct ForgeDayHeartWidget: View {
             Image(systemName: "heart.fill").font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(StrandPalette.metricRose)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Your day").font(.system(.subheadline, weight: .semibold))
+                // "Deep Timeline", the page it opens, as Health and search name it; "Your day" is the event feed.
+                Text("Deep Timeline").font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(ForgeColor.text)
                 if let window {
                     Text("\(Self.clock(window.lowerBound)) to now").font(ForgeFont.caption)
@@ -102,6 +107,10 @@ struct ForgeDayHeartWidget: View {
                         .contentTransition(.numericText())
                     Text("bpm").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
                 }
+            }
+            if compact {
+                Image(systemName: "chevron.forward").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
+                    .accessibilityHidden(true)
             }
         }
     }

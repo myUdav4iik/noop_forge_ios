@@ -197,6 +197,25 @@ final class ScrollPerformanceTests: XCTestCase {
         XCTAssertTrue(dial.waitForExistence(timeout: 10), "Today's Sleep dial does not say the night is a rough estimate.")
     }
 
+    /// Under the dials, one tap opens the Deep Timeline (plan 8): the compact curve, unless its tile is on the board.
+    @MainActor func testTodayOpensTheDeepTimelineFromUnderTheDials() throws {
+        try XCTSkipUnless(usesRealStore, "Checked on the wearer's own day.")
+        let app = launch(["--demo-tab", "today"])
+        settle()
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Deep Timeline")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "Today has no Deep Timeline entry.")
+        entry.tap()
+        // The page's own title, not the entry's: the entry is gone once the page is pushed.
+        let opened = entry.waitForNonExistence(timeout: 5)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Deep Timeline from Today"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(opened, "The entry does not open a page.")
+        XCTAssertTrue(app.staticTexts["Deep Timeline"].waitForExistence(timeout: 5),
+                      "The page the entry opens is not the Deep Timeline.")
+    }
+
     /// While the baseline is learning, Today says "Calibrating, N of 4" once, under the Recovery dial, and the
     /// first-week explanation is on the page the dial opens.
     @MainActor func testCalibrationIsSaidOnceAtItsDialWithTheExplanationATapAway() throws {

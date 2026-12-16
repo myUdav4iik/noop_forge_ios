@@ -69,7 +69,7 @@ struct ForgeSearchView: View {
             Screen(title: String(localized: "Siri and Shortcuts"), place: profile, symbol: "mic.fill", target: .more(.siriShortcuts), keywords: ["voice", "shortcut"]),
             Screen(title: String(localized: "What NOOP reads"), place: profile, symbol: "list.bullet.rectangle", target: .more(.noopLimitations), keywords: ["limitations", "4.0", "5.0", "mg"]),
             Screen(title: "AgeLess", place: health, symbol: "hourglass", target: .more(.ageless), keywords: ["age", "healthspan", "rhythm age"]),
-            Screen(title: String(localized: "The whole day"), place: health, symbol: "chart.xyaxis.line", target: .tab(.fullDayChart), keywords: ["day chart", "timeline"]),
+            Screen(title: String(localized: "Deep Timeline"), place: health, symbol: "chart.xyaxis.line", target: .tab(.fullDayChart), keywords: ["day chart", "timeline", "whole day", "heart rate"]),
             Screen(title: String(localized: "All metrics"), place: health, symbol: "list.bullet", target: .more(.explore), keywords: ["explore", "metrics"]),
             Screen(title: String(localized: "Compare"), place: health, symbol: "arrow.left.arrow.right", target: .more(.compare), keywords: ["correlation", "two metrics"]),
             Screen(title: String(localized: "Smart alarm"), place: String(localized: "Sleep"), symbol: "alarm.fill", target: .more(.alarms), keywords: ["alarm", "wake", "nap"]),

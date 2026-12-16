@@ -287,7 +287,7 @@ struct ForgeFocusView: View {
             return [FocusLink(title: String(localized: "Sleep details"), subtitle: String(localized: "Every night, stages and history"), symbol: "bed.double.fill", tint: ForgeColor.rest, target: .tab(.sleep)),
                     FocusLink(title: String(localized: "Smart alarm"), subtitle: String(localized: "Wake window and wind-down"), symbol: "alarm.fill", tint: ForgeColor.rest, target: .more(.alarms))]
         case .vitals:
-            return [FocusLink(title: String(localized: "Heart rate"), subtitle: String(localized: "The whole day, beat by beat"), symbol: "waveform.path.ecg", tint: .red, target: .tab(.fullDayChart)),
+            return [FocusLink(title: String(localized: "Deep Timeline"), subtitle: String(localized: "The whole day, beat by beat"), symbol: "waveform.path.ecg", tint: .red, target: .tab(.fullDayChart)),
                     FocusLink(title: String(localized: "ECG"), subtitle: String(localized: "Saved readings"), symbol: "heart.text.square.fill", tint: .pink, target: .more(.ecg)),
                     FocusLink(title: String(localized: "Heart rhythm"), subtitle: String(localized: "Beat to beat, experimental"), symbol: "waveform.path", tint: .pink, target: .more(.rhythm))]
         case .body:

@@ -325,6 +325,11 @@ struct ForgeTodayView: View {
                             }
                         boardActions
                     }
+                    // One tap into the Deep Timeline from under the dials (plan 8), unless the wearer already placed
+                    // its tile on the board: then the tile is the entry and this would repeat it.
+                    if !widgetStore.widgets.contains(where: { $0.kind == .dayHeart }) {
+                        ForgeDayHeartWidget(compact: true)
+                    }
                     todayCard(highlights)
                     ActivitySuggestionPrompt(compact: true)
                 }
