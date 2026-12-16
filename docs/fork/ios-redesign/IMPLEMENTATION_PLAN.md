@@ -76,7 +76,8 @@ the score's source, reads its score through `DashboardRestScore` like Today, and
 "rough estimate" on a sparse night. **Review night** is the Sleep page itself; the cross-surface check is open.
 Phase 7: the date leads Today, Customize is the sliders icon, and calibration is said once under the Recovery
 dial with the explanation on the Recovery page (`0f421ae14`); repeated advice in the day card and feed is not yet
-checked.
+checked. Phase 8: the compact Deep Timeline entry sits under the dials (`ac38cc494`) and the page has one name across
+Home, Health and search; keeping the selected date and scroll position on return is not yet checked.
 
 ## 6. Shared ASCII components
 
@@ -129,7 +130,7 @@ Your day
 
 ## 8. Give Deep Timeline a one-tap entry
 
-- [ ] Reuse `ForgeDayHeartWidget` and `TabRoute.fullDayChart` for a full-width preview below the dials.
+- [x] Reuse `ForgeDayHeartWidget` and `TabRoute.fullDayChart` for a full-width preview below the dials.
       Avoid duplicating an existing tile. Keep a direct entry when the event feed is hidden.
 - [ ] Use **Deep Timeline** consistently in Home, Health and search. Keep **Your day** for the event
       feed. Preserve the selected date and return to the same scroll position.
