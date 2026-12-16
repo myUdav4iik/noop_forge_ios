@@ -3,7 +3,7 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-16 (iPhone implementation plan saved locally on `main`)
+Last updated: 2026-12-16 (iPhone plan phases 0–2 started: checkpoints, scroll measurement, Deep Timeline chart)
 
 ## Release
 
@@ -16,6 +16,38 @@ Last updated: 2026-12-16 (iPhone implementation plan saved locally on `main`)
 
 `feature/gedaechtnis-coach` holds the local 13.1 work. The original Training Studio branch
 (`feature/training-studio`) is on `origin/main`; `feature/strapless-devices` stays local and unmerged.
+
+## Checkpoint 2026-12-16 (iPhone plan phases 0–2, local on `main`)
+
+- Phase 0: the uncommitted work was committed as two local checkpoints, authored DX23876, not pushed:
+  `7a419c5ab` (Android removal, with the core-parity oracles moved to `Packages/StrandAnalytics/Tests/Oracles`)
+  and `af7584f19` (ASCII Horizon redesign, Today pass, Day reserve). Known gap in the first:
+  `SessionRatingRemindersTests` reads `Packages/StrandCore/Tests/Fixtures/training/rating-reminders.json`, which
+  the personal-data `Fixtures/` rule in `.gitignore` excludes, so a clean clone lacks it.
+- Phase 1: `25c64644a` adds `NOOPiOSUITests/ScrollPerformanceTests` (opt-in) and a DEBUG `--demo-heart` seed
+  (`Strand/Data/DemoHeartSeed.swift`; the demo account had no raw heart rate, so the Deep Timeline and the day's
+  heart-rate tile were empty). Run, after `xcodegen generate` and a `build-for-testing` of `NOOPiOSScreens`:
+  `TEST_RUNNER_NOOP_SCROLL_PERF=1 xcodebuild test-without-building -project Strand.xcodeproj -scheme NOOPiOSScreens
+  -destination 'platform=iOS Simulator,id=<udid>' CODE_SIGNING_ALLOWED=NO -only-testing:NOOPiOSUITests/ScrollPerformanceTests`.
+- Baseline, iPhone 18 Pro simulator (iOS 27.2, Debug, demo data): a simulator reports only the scroll duration
+  (about 2.57 s per fling on Today, the 22-tile board, Sleep and Health; 0.92 s on Deep Timeline), no frame rate
+  or hitch ratio, so smoothness still needs the device pass. A swipe from the dials or a tile scrolls Today and
+  leaves the editor shut, also after a 0.3 s rest.
+- Measured defect: a vertical swipe that starts on the Deep Timeline chart moves the page 0 pt and leaves the
+  chart "Zoomed in" with Reset (the SwiftUI pan took every direction; the pan clamp spans three days, so even a
+  zero sideways move set the shown day as a zoom). Uncommitted fix in `OverviewHRChart.swift`: on iOS 18 the
+  pan is a UIKit recognizer that begins only for sideways movement. Verified on the simulator: the chart no
+  longer zooms; dial and tile swipes and the Deep Timeline fling unchanged. Still failing: the page does not
+  scroll from the chart. Remaining candidates are the chart's exclusive gestures, the hold-to-read scrub
+  (`LongPressGesture` sequenced before `DragGesture(minimumDistance: 0)`) and the pinch; the Today tile, which
+  mounts neither, scrolls. Not yet checked: horizontal pan, pinch, double-tap reset and scrub after the fix.
+- Stopped there: free disk fell to about 3 GB during the round (from 16 GB; DerivedData 7.7 GB, the simulator
+  4.1 GB, the rest not from this work), below the 15 GB rule. Next: free space, then try the Deep Timeline with
+  the scrub masked and with the pinch removed, fix the one that takes the swipe, check the chart gestures by
+  hand, commit, and repeat the trace. Device pass on the iPhone 13 Pro waits for the owner.
+- Tools Python tests: 18 failures, all present before this round: 17 need PyYAML, 1 is the strict i18n gate's
+  existing translation backlog. Doc comment lint passes. Compiled under Xcode 27.2, not the pinned Xcode 26.6.
+- Analysis migration required: no.
 
 ## Checkpoint 2026-12-16 (iPhone planning only)
 

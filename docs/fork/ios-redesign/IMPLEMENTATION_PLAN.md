@@ -1,6 +1,6 @@
 # NOOP Forge · iPhone performance, sleep and ASCII Horizon
 
-Planned 2026-12-16. Implementation has not started. Check a box only after verifying the result.
+Planned 2026-12-16. Implementation started 2026-12-16 (phases 0–2). Check a box only after verifying the result.
 Record evidence and remaining gaps in [STATE.md](../STATE.md). Track individual screens in the
 [inventory](INVENTORY.md).
 
@@ -13,9 +13,9 @@ icon for customization. Follow the [fork rules](../AGENT_RULES.md) for Apple pla
 
 ## 0. Local checkpoints before every change
 
-- [ ] Inspect staged, unstaged and untracked work on the current branch. Preserve existing work and
+- [x] Inspect staged, unstaged and untracked work on the current branch. Preserve existing work and
       identify unrelated changes before staging anything. Capture baseline screenshots and measurements.
-- [ ] **Before every UI or backend change, create a local checkpoint commit** and record its hash and
+- [x] **Before every UI or backend change, create a local checkpoint commit** and record its hash and
       scope. Repeat within a phase when starting another change. Keep UI and backend work separate.
 - [ ] After each change, run focused checks, inspect the diff and commit the verified result locally.
       Keep unrelated work out of feature commits. No push, release or tag is part of this plan.
