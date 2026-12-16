@@ -179,9 +179,11 @@ final class ScrollPerformanceTests: XCTestCase {
     }
 
     /// The first launch seeds the demo account and every launch reads the store: wait until the page has settled,
-    /// so a measurement is not of the first load.
+    /// so a measurement is not of the first load. 4 s, or `NOOP_SCROLL_SETTLE` seconds: a longer wait tells a page
+    /// still loading under the first fling from a first draw that costs on its own.
     private func settle() {
-        Thread.sleep(forTimeInterval: 4)
+        let seconds = ProcessInfo.processInfo.environment["NOOP_SCROLL_SETTLE"].flatMap(Double.init) ?? 4
+        Thread.sleep(forTimeInterval: seconds)
     }
 
     @MainActor private func measureFlings(in app: XCUIApplication, backToTop target: BackToTop) throws {
