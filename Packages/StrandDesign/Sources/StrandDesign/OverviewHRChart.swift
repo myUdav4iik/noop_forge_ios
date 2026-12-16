@@ -3,6 +3,9 @@
 // (none available on watchOS); the watch never shows it, so the whole file is excluded there.
 import SwiftUI
 import Charts
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - Overview HR Chart (§ Today — day-in-review)
 //
@@ -436,28 +439,37 @@ public struct OverviewHRChart: View {
     /// in practice the first micro-movement of a held finger, which is immediate; the engage haptic marks
     /// the mode switch the instant the hold lands. Drives the SAME `hoverX` the Mac pointer hover drives,
     /// so the readout (crosshair + dot + tooltip) is byte-identical across input methods.
+    /// On iOS 18 and later the same hold is a UIKit long press (`HoldToReadRecognizer`): this SwiftUI gesture kept
+    /// the touch even when the finger moved at once, so a vertical swipe from the Deep Timeline chart never scrolled
+    /// the page (ScrollPerformanceTests). Both drive `scrubMoved(to:)` and `scrubEnded()`.
     private var touchScrubGesture: some Gesture {
         LongPressGesture(minimumDuration: 0.25, maximumDistance: 8)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
             .onChanged { value in
                 guard case .second(true, let drag) = value else { return }
-                if !scrubEngaged {
-                    scrubEngaged = true
-                    StrandHaptic.selection.play()
-                }
-                if let drag {
-                    // Non-animating transaction, same reason as hover (TrendChart #104 flicker).
-                    var tx = Transaction()
-                    tx.disablesAnimations = true
-                    withTransaction(tx) { hoverX = drag.location.x }
-                }
+                if let drag { scrubMoved(to: drag.location.x) } else { scrubMoved(to: nil) }
             }
-            .onEnded { _ in
-                scrubEngaged = false
-                var tx = Transaction()
-                tx.disablesAnimations = true
-                withTransaction(tx) { hoverX = nil }
-            }
+            .onEnded { _ in scrubEnded() }
+    }
+
+    /// The held finger is at `x` (nil: held, not yet located). The first call engages the scrub with its haptic.
+    private func scrubMoved(to x: CGFloat?) {
+        if !scrubEngaged {
+            scrubEngaged = true
+            StrandHaptic.selection.play()
+        }
+        guard let x else { return }
+        // Non-animating transaction, same reason as hover (TrendChart #104 flicker).
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { hoverX = x }
+    }
+
+    private func scrubEnded() {
+        scrubEngaged = false
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) { hoverX = nil }
     }
     #endif
 
@@ -528,7 +540,8 @@ public struct OverviewHRChart: View {
                 // what keeps zoom/pan untouched: an immediate drag exceeds the hold's max distance and
                 // still pans (ZoomPanModifier), pinch still zooms, double-tap still resets. `.subviews`
                 // masks the gesture entirely on the call sites that don't opt in.
-                .gesture(touchScrubGesture, including: (touchScrub && showsHover) ? .all : .subviews)
+                .holdToRead(enabled: touchScrub && showsHover, legacy: touchScrubGesture,
+                            moved: { scrubMoved(to: $0) }, ended: { scrubEnded() })
                 #endif
             }
         }
@@ -795,6 +808,22 @@ private struct ZoomPanModifier: ViewModifier {
         // host's scroll modifier (it owns the NSEvent monitor); here we wire pan + the double-tap reset.
         return AnyView(measured.gesture(drag).simultaneousGesture(doubleTapReset))
         #else
+        if #available(iOS 18.0, *) {
+            // The pan begins only for a drag that starts sideways, so a vertical swipe from the chart scrolls
+            // the page around it. The SwiftUI drag took every direction: on the Deep Timeline a vertical swipe
+            // left the page where it was and, the pan clamp being three days, set the shown day as a zoom
+            // ("Zoomed in", Reset) (ScrollPerformanceTests). #1342 holds as before: no pan while a scrub is on.
+            return AnyView(measured.gesture(magnify)
+                .gesture(SidewaysPanRecognizer(
+                    isAllowed: { !scrubActive() },
+                    onChanged: { dx in
+                        let base = anchor ?? current()
+                        if anchor == nil { anchor = base }
+                        apply(pan(base, dx, plotWidth, bounds))
+                    },
+                    onEnded: { anchor = nil }))
+                .simultaneousGesture(doubleTapReset))
+        }
         // #1342: mask the pan off while a scrub is engaged so a horizontal scrub no longer ALSO slides
         // the window (the pan is `.simultaneous`, so it otherwise co-recognises alongside the scrub).
         return AnyView(measured.gesture(magnify)
@@ -803,6 +832,99 @@ private struct ZoomPanModifier: ViewModifier {
         #endif
     }
 }
+
+#if os(iOS)
+/// A one-finger pan that begins only when the finger moves more sideways than up or down, and never while
+/// `isAllowed` says no. A vertical drag fails it at once, so the scroll view around the chart takes it instead.
+/// It reports the horizontal translation in points, as the SwiftUI drag it replaces did.
+@available(iOS 18.0, *)
+private struct SidewaysPanRecognizer: UIGestureRecognizerRepresentable {
+    let isAllowed: () -> Bool
+    let onChanged: (CGFloat) -> Void
+    let onEnded: () -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> SidewaysPanDelegate { SidewaysPanDelegate() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.maximumNumberOfTouches = 1
+        recognizer.delegate = context.coordinator
+        context.coordinator.isAllowed = isAllowed
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.isAllowed = isAllowed
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed: onChanged(recognizer.translation(in: recognizer.view).x)
+        case .ended, .cancelled, .failed: onEnded()
+        default: break
+        }
+    }
+}
+
+private extension View {
+    /// The touch scrub: the UIKit long press on iOS 18 and later, which lets an immediate swipe go to the scroll
+    /// view; `legacy`, the SwiftUI gesture, before it. Disabled (`.subviews` before iOS 18) where a chart does not
+    /// opt in.
+    @ViewBuilder func holdToRead<G: Gesture>(enabled: Bool, legacy: G, moved: @escaping (CGFloat) -> Void,
+                                             ended: @escaping () -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            gesture(HoldToReadRecognizer(isEnabled: enabled, onMoved: moved, onEnded: ended))
+        } else {
+            gesture(legacy, including: enabled ? .all : .subviews)
+        }
+    }
+}
+
+/// Touch and hold 0.25 s within 8 pt, as the SwiftUI scrub: then every move reports the finger's x in the chart's
+/// own space until it lifts. A finger that moves sooner fails it, so a swipe scrolls the page and a sideways drag
+/// pans. Once it holds, it keeps the touch: the page does not scroll under a scrub.
+@available(iOS 18.0, *)
+private struct HoldToReadRecognizer: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    let onMoved: (CGFloat) -> Void
+    let onEnded: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0.25
+        recognizer.allowableMovement = 8
+        recognizer.isEnabled = isEnabled
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed: onMoved(context.converter.localLocation.x)
+        case .ended, .cancelled, .failed: onEnded()
+        default: break
+        }
+    }
+}
+
+/// Decides whether `SidewaysPanRecognizer` may begin: from the movement so far, or from the finger's velocity
+/// when it has not moved yet.
+@available(iOS 18.0, *)
+private final class SidewaysPanDelegate: NSObject, UIGestureRecognizerDelegate {
+    var isAllowed: () -> Bool = { true }
+
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        guard isAllowed(), let pan = recognizer as? UIPanGestureRecognizer else { return false }
+        let moved = pan.translation(in: pan.view)
+        if moved != .zero { return abs(moved.x) > abs(moved.y) }
+        let speed = pan.velocity(in: pan.view)
+        return abs(speed.x) > abs(speed.y)
+    }
+}
+#endif
 
 #if DEBUG
 #Preview("OverviewHRChart") {

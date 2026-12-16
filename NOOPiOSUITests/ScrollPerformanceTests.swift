@@ -111,6 +111,41 @@ final class ScrollPerformanceTests: XCTestCase {
                        "A vertical swipe from the chart zoomed it: the hint says it is zoomed in.")
     }
 
+    /// The chart's own gestures still work after the vertical swipe was handed to the page: a sideways drag pans
+    /// (Reset appears), Reset un-zooms, a pinch zooms and a double tap resets, and a hold followed by a vertical drag
+    /// reads the chart instead of scrolling the page. The readout itself is in the recording; the hold's check is that
+    /// it keeps the touch.
+    @MainActor func testDeepTimelineChartGesturesStillWork() throws {
+        let app = launch(["--demo-route", "fullday"])
+        let chart = element(in: app, labelContaining: "Heart rate, 24 hours")
+        settle()
+        if !chart.exists, element(in: app, labelContaining: "No heart rate here").exists {
+            throw XCTSkip("The Deep Timeline has no heart rate to draw for today in this store.")
+        }
+        XCTAssertTrue(chart.waitForExistence(timeout: 30), "The Deep Timeline chart did not appear.")
+        scrollToEnd(app)
+        let reset = app.buttons["Reset"]
+
+        let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -160, dy: 0)))
+        XCTAssertTrue(reset.waitForExistence(timeout: 3), "A sideways drag on the chart did not pan it.")
+        reset.tap()
+        XCTAssertFalse(reset.waitForExistence(timeout: 1), "Reset did not un-zoom the chart.")
+
+        chart.pinch(withScale: 2.5, velocity: 2)
+        XCTAssertTrue(reset.waitForExistence(timeout: 3), "A pinch on the chart did not zoom it.")
+        chart.doubleTap()
+        XCTAssertFalse(reset.waitForExistence(timeout: 1), "A double tap did not reset the zoom.")
+
+        let before = chart.frame.midY
+        let held = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        held.press(forDuration: 0.6, thenDragTo: held.withOffset(CGVector(dx: 0, dy: -200)),
+                   withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssertEqual(chart.frame.midY, before, accuracy: 4,
+                       "A hold then a vertical drag on the chart scrolled the page instead of reading the chart.")
+        XCTAssertFalse(reset.exists, "Holding to read the chart zoomed or panned it.")
+    }
+
     // MARK: - Helpers
 
     private enum BackToTop {
