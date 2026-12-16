@@ -1,6 +1,6 @@
 # NOOP Forge · iPhone performance, sleep and ASCII Horizon
 
-Planned 2026-12-16. Implementation started 2026-12-16 (phases 0–2). Check a box only after verifying the result.
+Planned 2026-12-16. Implementation started 2026-12-16 (phases 0–3). Check a box only after verifying the result.
 Record evidence and remaining gaps in [STATE.md](../STATE.md). Track individual screens in the
 [inventory](INVENTORY.md).
 
@@ -41,12 +41,12 @@ and under 200 ms to show cached details. Report measured results and remaining h
 A score above 80 was reported for a night that felt closer to 30. Start with the December 15,
 2026 report and confirm the local wake date. The actual night has not been inspected.
 
-- [ ] Trace the displayed value through `DashboardRestScore`. Identify the source, wake date, last
+- [x] Trace the displayed value through `DashboardRestScore`. Identify the source, wake date, last
       completed sync and whether the score was imported, calculated locally or carried from an earlier night.
-- [ ] Compare the detected start and end, time awake, gaps between sleep fragments, naps, missing
+- [x] Compare the detected start and end, time awake, gaps between sleep fragments, naps, missing
       measurements and corrections with the overnight timeline. Check whether quiet wakefulness was
       counted as sleep. Keep the investigation on device.
-- [ ] For local scores, reproduce the breakdown from the stored inputs used by `AnalyticsEngine.Rest`.
+- [x] For local scores, reproduce the breakdown from the stored inputs used by `AnalyticsEngine.Rest`.
       Current weights are duration versus need 50%, efficiency 20%, deep and REM contribution 20%,
       and consistency 10%. Do not apply this breakdown to an imported percentage.
 - [ ] Show the night, source and data coverage beside the score. Label older readings and pending sync.

@@ -71,6 +71,24 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline s
   (`@Observable`), written from the geometry callbacks and read only by the edges and the pinned bar. The
   simulator recording shows the bar and the top fade as before; the Today fling and dial checks pass. Not yet
   measured on the phone: the phone stayed locked. Next: Today before and after on the phone, back to back.
+- Phase 3, first pass (the reported night, read from a local copy of the phone's store, deleted afterwards; the
+  wearer's own figures are left out of this public file and were given to the owner in the session):
+  - Source: calculated locally (`AnalyticsEngine.Rest.composite` over the night's daily row), not imported and
+    not carried from an earlier night. The stored `sleep_performance` reproduces to 0.01 from the stored
+    inputs. Need was the 8 h cold start and regularity neutral (fewer than 7 earlier nights on this strap).
+  - The night itself holds: onset and wake agree with the 1 Hz heart rate and with the strap's own sleep state,
+    heart rate stayed low through every 15-minute block labelled asleep (no quiet wakefulness of note), no gaps,
+    no naps, no correction. It was short, and nothing else was wrong with it.
+  - Why it reads 80+: duration is the only term a short night loses, and it is half the score; efficiency and
+    restorative share (deep+REM over 50% earns full marks) gave full or near-full points, and a neutral
+    regularity gives 5 points to every early night. A night of about 6 h with good staging lands near 80 by design.
+  - The night is `stagingSparse` (as every night of this strap so far), so its Rest confidence is `.building`
+    (#345, #319: sparse motion with high efficiency and high restorative share is the signature). The classic
+    Sleep page captions that; `ForgeSleepView`, `ForgeTodayView` and `ForgeStageLanes` read neither the flag nor
+    the confidence, so the iPhone shows the score as fact. That is the display defect to fix (phase 3–4 items 4–5).
+  - Classification so far (phase 5 item 1): a difference between the estimate and the wearer's experience, made
+    larger by the score's weighting, plus the missing confidence display. Not detection, not source selection,
+    not a carried value. No formula change proposed: one night on a four-night strap is no evidence.
 - Disk stays the limit: about 2.7 GB free (my result bundles and the watch-simulator build removed; the two
   `Packages/*/.build` indexing folders, 1.2 GB, were left alone). Next: the Sleep first-fling hitches, Today's
   pinned-bar re-evaluation and `load()` main-thread work, measured on the phone.
