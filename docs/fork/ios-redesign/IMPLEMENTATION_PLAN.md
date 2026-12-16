@@ -77,7 +77,11 @@ the score's source, reads its score through `DashboardRestScore` like Today, and
 Phase 7: the date leads Today, Customize is the sliders icon, and calibration is said once under the Recovery
 dial with the explanation on the Recovery page (`0f421ae14`); repeated advice in the day card and feed is not yet
 checked. Phase 8: the compact Deep Timeline entry sits under the dials (`ac38cc494`) and the page has one name across
-Home, Health and search; keeping the selected date and scroll position on return is not yet checked.
+Home, Health and search; keeping the selected date and scroll position on return is not yet checked. Deep Timeline audit, first round (`4cfeeb0cc`): heart rate breaks at
+missing data on every pulse curve, zoom in/out, Night and Whole day buttons stand in for the gestures, meals
+have a lane, the day label and readout follow the app's language and clock, and a direct open no longer lands
+on an old day. Still open: synchronized inspection between the lanes and the chart, time-range presets beyond
+Night, and gaps on the sparse non-heart signals.
 
 ## 6. Shared ASCII components
 
