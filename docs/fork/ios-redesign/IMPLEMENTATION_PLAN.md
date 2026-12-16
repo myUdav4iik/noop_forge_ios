@@ -158,10 +158,48 @@ Your day
 - [x] Fade artwork into the canvas above the readings. Exclude decoration from hit testing and VoiceOver.
       Keep detail forms quiet. Check contrast in both themes. Done: photographed in dark and light on the phone;
       the header band is dimmed under a page sky, and light pages draw dense glyphs in the stronger blue.
+- [ ] Add a few more static backgrounds, original and drawn in code like the others, each checked in both
+      themes behind real cards. Candidates: Night sky (sparse stars, a thin moon, a faint constellation line),
+      Dunes (halftone ridges in sand tones), Contour (topographic lines, as Training's scene), Rain (slanted
+      ASCII strokes thinning toward the bottom), Aurora (soft halftone bands), Blueprint (a fine grid with
+      measured ticks). The ASCII scenes (Cloudscape, Ocean, Dot wave) already work as stills via Static.
+- [ ] Later, not now (owner, 2026-12-16): animated backgrounds that stay smooth. Findings so far:
+      - Drawing the ASCII scenes live (`ForgeAsciiSceneView`, 700–900 text glyphs a frame at 7–9 fps) costs
+        the main thread; Static feels clearly faster on the owner's phone. Pausing while scrolling and an
+        equatable scene view did not visibly fix it (unmeasured: the phone was warm and locked).
+      - Tried: rendering each scene into a 16 s seamless loop (crossfade over the first 2 s) as HEVC with
+        alpha, 2x, 15 fps, played by `AVQueuePlayer` + `AVPlayerLooper` (`Tools/ascii-backdrops/make.sh`,
+        parked on the local branch `wip/ascii-video-backdrops`, `90d4e1a6d`). About 2–3.5 MB a video, 16 MB
+        for three scenes in two themes. On the owner's iPhone the sky did not move: undiagnosed. Check first
+        whether the player ever reaches `play()` (the `onAppear` inside `ForgeBackground`, `scenePhase`), then
+        whether AVPlayerLayer shows HEVC alpha there at all.
+      - Other routes to weigh: fewer glyphs per frame with pre-resolved symbols, a short pre-rendered frame
+        loop in a `CALayer` (memory-bound), or motion limited to the cheap layer drift Clouds and Halftone use.
+      - Until one works, Background motion could default to Static.
 - [ ] Audit every circular graphic across Recovery, Sleep, Strain, Health, Training, Nutrition, goals,
       Day Reserve and widgets. Use the same dial conventions wherever the value represents progress.
 - [ ] Keep precise continuous heart-rate traces. Align ticks, units, labels and cursor behavior. Use
       segmented bars for load and progress, stage bands for sleep and compact histograms for weekly data.
+
+## 10a. The theme across the app and the other screens (current focus, owner 2026-12-16)
+
+Today has the date-led header, the ASCII dials, the picture and the drawn skies; the other tabs were redesigned
+in the 2026-12-14 section round ([PLAN.md](PLAN.md)) and have not been revisited since. Bring them to the same
+standard before more Today work. Track each page in the [inventory](INVENTORY.md) (`Design status`, `Verified`).
+
+- [ ] Photograph every tab and its main pages on the phone in dark and light, read-only with launch arguments,
+      and write one difference list against Today and the section directions in PLAN.md: page head, accent
+      use, card surface and radius, type (mono figures, title sizes), spacing, empty and loading states.
+- [ ] One overall theme: the same header pattern on every tab (title or date, one actions row), the same card
+      surface, chips, buttons and section titles from the shared kit (`ForgeTheme`, `ForgeKit`,
+      `ForgeComponents`), and no page with its own one-off colours or sizes. Check Increase Contrast and Reduce
+      Transparency.
+- [ ] Backgrounds beyond Today: decide whether the chosen sky or static background shows on the other tabs
+      too, quieter, or each section keeps its own scene (Sleep's night sky, Training's contour, Health's pulse).
+      Settings and detail forms stay without art.
+- [ ] Training, Sleep, Health, Nutrition, then You, Coach and Journal: fix the difference list one tab at a
+      time, one commit each, with a photo of every changed page in both themes.
+- [ ] Then the dial audit and chart consistency above, across the same pages.
 
 ## 11. Make the existing inactivity buzz easier to use
 

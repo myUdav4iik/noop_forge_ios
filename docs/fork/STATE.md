@@ -133,7 +133,10 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline s
   a taller compact Deep Timeline that reads "Today" from midnight. Photographed on the phone in both themes.
   Open: Today's scrolling with a drawn sky. Runs on a warm phone read 55-75 ms/s even with no drawn sky (2.0 that
   morning) and 140+ with Dot wave or Cloudscape; the pause-while-scrolling and equatable scene view landed after
-  them and are unmeasured. The owner skipped further measurement for now (2026-12-16). Next in plan 9-10: the
+  them and are unmeasured. The owner skipped further measurement for now (2026-12-16). Static feels clearly
+  faster on the phone. A video route (HEVC with alpha loops) was tried and parked on the local branch
+  `wip/ascii-video-backdrops` (`90d4e1a6d`): on the phone the sky did not move, undiagnosed. Next, by the owner's
+  choice: the theme across the app and the other screens (plan 10a), a few more static backgrounds, then the
   dial audit and chart consistency.
 
 ## Checkpoint 2026-12-16 (iPhone planning only)
