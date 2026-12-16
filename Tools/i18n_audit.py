@@ -2201,7 +2201,7 @@ def write_catalog(path: Path, catalog: dict) -> None:
 # The shared core (Q5): displayable English must go through the catalog
 # ---------------------------------------------------------------------------
 
-CORE_PACKAGES = ("StrandCore", "StrandAnalytics", "StrandTraining", "StrandImport", "NoopCoreJNI")
+CORE_PACKAGES = ("StrandCore", "StrandAnalytics", "StrandTraining", "StrandImport")
 CORE_BASELINE_PATH = ROOT / "Tools/i18n_core_baseline.json"
 #: A file whose literals never reach a screen: `// i18n: prompt` (model prompts), `developer` (errors and
 #: diagnostics for developers), `data` (input to match, not output), `table` (carries its own wording per
@@ -2222,8 +2222,8 @@ _SQL_START = re.compile(r"(?:SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|WITH|
 
 
 def core_source_files() -> list[Path]:
-    """The core packages' own Swift sources. NoopCoreJNI's `Shared/` files are symlinks into `Strand/`,
-    which the app scan already covers, so they are not counted twice."""
+    """The core packages' own Swift sources. A symlink into `Strand/` is skipped: the app scan already
+    covers it, so it is not counted twice."""
     out = []
     for package in CORE_PACKAGES:
         for path in sorted((ROOT / "Packages" / package / "Sources").rglob("*.swift")):
@@ -2327,7 +2327,7 @@ def write_core_baseline(sites: set[tuple[str, str]], path: Path | None = None) -
         by_file.setdefault(file, []).append(literal)
     about = [
         "English sentences in the shared core's own sources (Packages/StrandCore, StrandAnalytics,",
-        "StrandTraining, StrandImport, NoopCoreJNI) that are neither String(localized:) nor a catalog key",
+        "StrandTraining, StrandImport) that are neither String(localized:) nor a catalog key",
         "the UI translates. Keyed by file and literal text, never by line. May only SHRINK. Move a site",
         "to String(localized:) with every language, return a state the UI translates, or mark text that",
         "never reaches a screen with `// i18n: ignore <why>` (see docs/fork/i18n/README.md).",
@@ -2531,23 +2531,12 @@ def gate(base_ref: str | None, strict: bool, full: bool = False) -> int:
         base_ref = None
 
     # --- languages ----------------------------------------------------------------------------------
-    report.section("Offered languages (AppLanguageCatalog, AppLanguage.kt)")
+    report.section("Offered languages (AppLanguageCatalog)")
     if LANGUAGE_ERROR:
         report.fail(f"cannot read the offered languages from {_rel(LANGUAGE_CATALOG_PATH)}: {LANGUAGE_ERROR}. "
                     f"The gate reads them there instead of keeping its own list; fix the parser or the file.")
     else:
         report.ok(f"Apple: {len(LANGS)} languages, every one hard-checked: {', '.join(LANGS)}")
-        if (ROOT / "android").is_dir():
-            report.ok(f"Android: {len(ANDROID_LOCALE_DIRS)} languages offered by the picker: "
-                      f"{', '.join(f'{k} ({v})' for k, v in ANDROID_LOCALE_DIRS.items())}")
-            for lang in LANGS:
-                if lang not in ANDROID_LOCALE_DIRS:
-                    report.note(f"{lang} is offered on Apple only (AppLanguage.kt lists it as left out): "
-                                f"Android is not checked for it until a values folder exists")
-            for folder in shipped_android_locale_dirs():
-                if folder not in ANDROID_LOCALE_DIRS.values():
-                    report.note(f"res/{folder} exists but no picker offers it: not checked "
-                                f"(run Tools/gen_app_languages.py)")
     for path in audited_catalogs():
         if path.is_file():
             extra = sorted(shipped_apple_langs(cached_catalog(path)) - set(LANGS))
@@ -2564,37 +2553,6 @@ def gate(base_ref: str | None, strict: bool, full: bool = False) -> int:
                     f"reason:", allow.problems)
 
     baseline = load_baseline()
-
-    # --- Android ------------------------------------------------------------------------------------
-    if (ROOT / "android").is_dir():
-        report.section("Android: hardcoded UI copy, placeholders, edge whitespace")
-        android_literals = scan_android()
-        android_found = {(p, lit) for p, _line, lit in android_literals}
-        android_new = [f for f in android_literals if (f[0], f[2]) not in baseline["android"]]
-        if android_new:
-            report.fail(f"{len(android_new)} NEW hardcoded literal(s) in Compose UI: move each to "
-                        f"res/values/strings.xml with every offered language and read it with stringResource()",
-                        [f"{p}:{line}: {lit!r}" for p, line, lit in android_new])
-        else:
-            report.ok(f"no new hardcoded literals ({len(android_found)} pre-existing, tracked in the baseline)")
-        gone = baseline["android"] - android_found
-        if gone:
-            (report.fail if strict else report.note)(
-                f"{len(gone)} hardcoded-literal baseline entries no longer found: run "
-                f"`python3 Tools/i18n_audit.py --prune` to shrink {_rel(BASELINE_PATH)}")
-        for lang, keys in sorted(android_format_gaps().items()):
-            report.fail(f"{ANDROID_LOCALE_DIRS[lang]}: {len(keys)} string(s) whose placeholders differ from "
-                        f"English (a crash or a wrong number at run time); give the translation the same "
-                        f"%1$s/%1$d arguments", keys)
-        edge = android_edge_whitespace()
-        for locale_dir, keys in edge.items():
-            report.fail(f"{locale_dir}: {len(keys)} string(s) whose edge whitespace AAPT2 strips; keep the "
-                        f"joining space in code, or quote the resource", sorted(keys))
-        if not edge:
-            report.ok("no string resource leans on edge whitespace")
-    else:
-        report.section("Android")
-        report.note("no android/ tree in this checkout: skipped")
 
     # --- Apple --------------------------------------------------------------------------------------
     report.section("Apple: un-extracted UI copy, placeholders")

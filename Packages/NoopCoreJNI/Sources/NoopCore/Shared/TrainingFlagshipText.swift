@@ -1,1 +1,0 @@
-../../../../../Strand/Screens/TrainingFlagshipText.swift

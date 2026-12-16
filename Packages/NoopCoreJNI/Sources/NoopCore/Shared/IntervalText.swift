@@ -1,1 +1,0 @@
-../../../../../Strand/Screens/IntervalText.swift

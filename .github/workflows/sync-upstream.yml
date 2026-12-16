@@ -2,8 +2,8 @@ name: Sync upstream (ryanbr/noop)
 
 # NOOP Forge fork: pulls new commits from the canonical upstream project weekly and opens a PR against
 # main for review, instead of silently auto-merging: a bad upstream merge should never land on this
-# fork's public main branch unreviewed. Existing CI (app-build / swift-packages / android, all
-# path-filtered on pull_request) runs automatically on the PR this opens, giving free build/test
+# fork's public main branch unreviewed. Existing CI (app-build / core-linux / tools-python, the
+# filtered ones on their pull_request paths) runs automatically on the PR this opens, giving free build/test
 # coverage. On a merge conflict (most likely README.md, which has fully diverged from upstream's)
 # or a push failure, the run reports clearly via the Actions run summary + a failure annotation
 # instead of a GitHub Issue: Issues are disabled on this fork by default, and a summary/annotation
@@ -66,10 +66,20 @@ jobs:
         run: |
           branch="sync-upstream-$(date +%Y%m%d)"
           git checkout -b "$branch"
-          if git merge upstream/main --no-edit; then
+          merged=true
+          git merge upstream/main --no-edit || merged=false
+          # Upstream still carries the Android app this fork removed (Tools/fork_removed_paths.txt). Take the
+          # fork's removal for those paths, whether they conflict or merged back in cleanly; anything else
+          # left unmerged is a real conflict.
+          if python3 Tools/resolve-upstream-merge.py --apply; then
+            if [ "$merged" = false ]; then
+              git commit --no-edit
+            elif ! git diff --cached --quiet; then
+              git commit --amend --no-edit
+            fi
             echo "conflict=false" >> "$GITHUB_OUTPUT"
           else
-            git merge --abort
+            git merge --abort || true
             echo "conflict=true" >> "$GITHUB_OUTPUT"
           fi
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
@@ -88,6 +98,7 @@ jobs:
             echo "git fetch upstream"
             echo "git checkout main"
             echo "git merge upstream/main"
+            echo "Tools/resolve-upstream-merge.py --apply   # takes the fork's removal of the Android app"
             echo "# resolve conflicts (README.md is the most likely one, keep the version from this fork,"
             echo "# per the note in the README about staying in sync)"
             echo "git push origin main"
@@ -123,6 +134,7 @@ jobs:
             echo "git fetch upstream"
             echo "git checkout main"
             echo "git merge upstream/main"
+            echo "Tools/resolve-upstream-merge.py --apply   # takes the fork's removal of the Android app"
             echo "git push origin main"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -137,13 +149,12 @@ jobs:
             --base main \
             --head "${{ steps.merge.outputs.branch }}" \
             --title "Sync upstream: $(date +%Y-%m-%d)" \
-            --body "Automated sync from [ryanbr/noop](https://github.com/ryanbr/noop). This merged cleanly with no conflicts. Existing CI (app-build / swift-packages / android) runs automatically on this PR wherever the changed paths match. Review the diff and merge if it looks good."
+            --body "Automated sync from [ryanbr/noop](https://github.com/ryanbr/noop). This merged cleanly with no conflicts. Existing CI (app-build / core-linux / tools-python) runs automatically on this PR wherever the changed paths match. Review the diff and merge if it looks good."
 
 # ── Optional: full coverage including upstream's own workflow-file changes ────────────────────────
 #
 # Without any extra setup, this workflow syncs everything from upstream EXCEPT weeks where upstream
-# itself edited a file under .github/workflows/ (app-build.yml, swift-packages.yml, android.yml,
-# ...) — GitHub's default token can never push that kind of change, by design. Those weeks fail the
+# itself edited a file under .github/workflows/ (app-build.yml, swift-packages.yml, ...) — GitHub's default token can never push that kind of change, by design. Those weeks fail the
 # "Push sync branch" step and report clearly via the run summary + a failure annotation (see
 # "Report push failure" above) instead of silently doing nothing.
 #

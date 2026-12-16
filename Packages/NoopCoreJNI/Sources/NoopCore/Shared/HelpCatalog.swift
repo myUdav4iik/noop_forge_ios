@@ -1,1 +1,0 @@
-../../../../../Strand/Help/HelpCatalog.swift

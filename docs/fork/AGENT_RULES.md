@@ -7,10 +7,13 @@ verbatim. Where the two disagree, this file wins. Everything else that is true h
 
 ## Scope
 
-- iOS, macOS and watchOS, and Android on a shared Swift core (decided 2026-10-24, see
-  [`android/PLAN.md`](android/PLAN.md)). `android/` is back since 2026-10-25 (phase D); upstream merges
-  follow `Tools/resolve-android-merge.py` (see `docs/FORK_GUIDE.md`). iOS restructuring for the core must not
-  drop any feature without the owner's agreement.
+- iOS, macOS and watchOS only. The Android app, its workflows, its core bridge (`Packages/NoopCoreJNI`) and
+  every Android-only gate were removed on 2026-12-15 at the owner's request ([`decisions.md`](decisions.md));
+  the last tree that had them is `refs/backup/pre-android-removal` in the owner's local clone. Bringing
+  Android back is the owner's decision. Where `AGENTS.md` or an upstream document describes Android, it does
+  not apply here.
+- ryanbr/noop still carries `android/`. After an upstream merge, `Tools/resolve-upstream-merge.py --apply`
+  takes the fork's removal of every path in `Tools/fork_removed_paths.txt`; `sync-upstream.yml` runs it.
 - The cross-platform parity contract `AGENTS.md` calls the #1 rule is retired here (2026-07-23): no Kotlin
   twin, no byte-identical Room/GRDB or `.noopbak` gate. Offline, no server, no account and anonymity still
   bind.
@@ -31,27 +34,6 @@ author's own commits (decided 2026-11-27), so GitHub shows it as merged: the ide
 owner's work, not for work someone sent. The merge commit and every change the fork makes on top are
 DX23876's, as separate commits after the merge. Where a local push guard checks identities, that one push
 uses its override, after checking that the only other identities in it are the pull request's own commits.
-
-## Android is a shell around the shared core
-
-`AGENTS.md` describes Android as an independent Kotlin, Compose and Room reimplementation. That is not
-true here. Since 2026-11-01 ([`android/CORE-ONLY-PLAN.md`](android/CORE-ONLY-PLAN.md)):
-
-- **Room is gone from the app.** Android stores only in the core's GRDB database, through the generated
-  `CoreWhoopDao` (`Tools/gen_core_dao.py`). Room stays only as a transitive WorkManager dependency. Never add
-  a Room entity, DAO or migration; a schema change is a `WhoopStore` migration that both platforms run.
-- **Logic lives in the core, never in Kotlin.** Scoring, analytics, import, backup and any computation go
-  into `Packages/` (`StrandCore`, `StrandAnalytics`, `WhoopStore`, `StrandImport`, `StrandTraining`) and
-  reach Android through `NoopCoreJNI`. Kotlin keeps Bluetooth transport, Android services, UI and
-  presentation helpers only. A missing Android feature is answered by moving its logic into the core, not
-  by writing a Kotlin version.
-- **A change to the core changes both platforms.** `Tools/local-tests.sh` builds and tests Android for any
-  change under `Packages/**` or `project.yml`; the parity oracles in
-  `android/app/src/test/resources/core_parity/` must still pass.
-- **Android UI is the Forge Compose screens** (`com.noop.ui.forge`), following iOS feature by feature:
-  inventory every iOS screen, setting and action before porting one.
-- Running state and open steps: [`android/STATUS.md`](android/STATUS.md). Unverified until a real strap:
-  acknowledging strap history only after the core stored it.
 
 ## Analysis changes and upstream updates
 
@@ -88,7 +70,8 @@ for diagnostics and does not advance the recipe version.
 When the fork takes someone's work directly (a commit from their fork, or a ryanbr/noop pull request
 ryanbr has not merged), the adopting commit says `Adopted from <source> by @handle` and carries their
 `Co-authored-by` line. The same change adds them to `ATTRIBUTION.md` ("NOOP Forge: work adopted from
-other people") and to `Acknowledgements.contributors` (StrandCore, read by `AcknowledgementsView` and the Android screen), and the release notes thank them by handle.
+other people") and to `Acknowledgements.contributors` (StrandCore, read by `AcknowledgementsView`), and the release notes
+thank them by handle.
 Work that arrives through an ordinary upstream merge is credited upstream and needs none of this.
 A pull request to this fork that lands as submitted is merged instead (see Commit identity) and needs no
 `Adopted from` or `Co-authored-by` line, since its commits carry the author; it is still added to
@@ -96,11 +79,11 @@ A pull request to this fork that lands as submitted is merged instead (see Commi
 
 ## Before pushing app or package code
 
-Run `Tools/local-tests.sh` on the committed tree. No CI runs StrandTests, the package tests or (for a
-package change) the Android build on a push, and `.githooks/pre-push` refuses a push to `main` that
-changes app code, a package or `project.yml` without a passing run for exactly that tree.
+Run `Tools/local-tests.sh` on the committed tree. No CI runs StrandTests or the macOS package tests on a
+push, and `.githooks/pre-push` refuses a push to `main` that changes app code, a package or `project.yml`
+without a passing run for exactly that tree.
 
-- A full run takes about 45 minutes (macOS StrandTests, iOS build, Android builds). For work in several
+- A full run is long (the touched packages, macOS StrandTests, the iOS tests). For work in several
   steps, commit each step, test it narrowly (`swift test` in the touched package, the `Tools/` Python
   tests), and run the full script once on the final tree before the one push.
 - Finished fork work goes straight to `origin/main`; no pull request. Contributions to `ryanbr/noop` are
@@ -154,19 +137,16 @@ gives the commands.
   (`docs/fork/STATE.md` names it). Delete your own build folders (`dd*`, `build/`, DerivedData copies) when
   the work is done.
 - **Batch rounds.** Change many things, then run the cheap checks, then build once at a named checkpoint.
-  Cheap checks: `swift test` in the touched package, `swift build` in `Packages/NoopCoreJNI`,
-  `./gradlew compileFullDebugKotlin`, `cd Tools && python3 -m unittest discover -p 'test_*.py'`,
-  `python3 Tools/i18n_audit.py --ci origin/main`. A finding while looking at a build goes on the list for
+  Cheap checks: `swift test` in the touched package, `cd Tools && python3 -m unittest discover -p
+  'test_*.py'` (several suites need PyYAML), `python3 Tools/i18n_audit.py --ci origin/main`. A finding while looking at a build goes on the list for
   the next round; it never triggers a build of its own.
-- **Never wait on a build.** Start long runs (`Tools/local-tests.sh`, an APK, a simulator build) in the
+- **Never wait on a build.** Start long runs (`Tools/local-tests.sh`, a simulator build) in the
   background and keep working on the next package meanwhile.
-- **Resources:** never an Xcode build and Gradle at the same time; `./gradlew --stop` after the Android part
-  (the Kotlin daemon alone holds up to 6 GB); one simulator; the Android emulator only for a photo round,
-  shut down afterwards; build for one named simulator, never a generic destination; at least 15 GB free
+- **Resources:** one simulator; build for one named simulator, never a generic destination; at least 15 GB free
   before a build, otherwise delete your own build folders first. DerivedData never on an external drive
   (the test runner hangs there).
-- **Photo rounds:** every page is photographed on iOS and Android side by side before it counts as done;
-  one difference list, fixed in one pass, one APK, then one more round.
+- **Photo rounds:** every page is photographed on iOS before it counts as done; one difference list, fixed
+  in one pass, then one more round.
 
 ## Choosing models for agents
 
@@ -179,21 +159,6 @@ Pick the cheapest model that is safe for the task; spend tokens where a mistake 
 - An agent that stops on a filter or on doubt hands the task to Opus. Never two writers in one folder;
   agents that write work on separate files.
 
-## iOS and Android stay equal, checked mechanically
-
-Android ends 1:1 with iOS. Remembering it did not work: of 251 commits between 13.0.0 and this rule, 52
-changed an iOS screen without its Android side. So:
-
-- `docs/fork/android/screen-map.json` groups each iOS screen with its Android files.
-  `Tools/check_platform_parity.py` runs in `.githooks/commit-msg` and in `tools-python.yml`: a commit that
-  changes a mapped iOS screen changes its Android side too, or carries `Android: <why nothing>` or
-  `Android-follow-up: <what is missing>`.
-- Follow-ups are debt. A commit closes one with `Android-closes: <sha>`. `--debt --strict` lists the open
-  ones since the last release tag and must pass before a release.
-- A new iOS screen gets its map entry in the same commit (`--unmapped` lists files in no group).
-- `Tools/test_android_ios_parity.py` checks the inventory (every iOS screen, section and setting has an
-  Android counterpart); the gate checks each change. Both stay.
-
 ## What an agent may do on its own
 
 Written so that a supervising agent can read it. "Owner" means the repository owner speaking in their own
@@ -203,7 +168,7 @@ not.
 
 | Action | Without asking | Needs the owner's yes |
 |---|---|---|
-| Edit, commit locally, cheap checks, checkpoint builds, simulator and emulator runs | yes | |
+| Edit, commit locally, cheap checks, checkpoint builds, simulator runs | yes | |
 | Drafts: issue answers, release notes, plans, reports | yes | |
 | Update `docs/fork/STATE.md` | yes | |
 | Push to `origin/main` after `Tools/local-tests.sh` passed on that tree | | yes, once per push |

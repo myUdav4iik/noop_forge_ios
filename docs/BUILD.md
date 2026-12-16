@@ -22,11 +22,10 @@ cd noop_forge
 
 ## Repository layout
 
-The codebase is split into reusable Swift packages plus Apple app targets and an Android app. The
+The codebase is split into reusable Swift packages plus Apple app targets. The
 **macOS app is the reference implementation**; iOS/iPadOS ships as an unsigned IPA and as the `NOOPiOS`
-Xcode target; the optional Watch companion ships inside the Full IPA. The Android app under `android/`
-is a Kotlin shell (Bluetooth, Android services, Compose screens) around the same Swift core, compiled
-for Android from `Packages/NoopCoreJNI`; it is in testing (see [Android](#android) below).
+Xcode target; the optional Watch companion ships inside the Full IPA. There is no Android app since
+2026-12-15 (see [Android](#android) below).
 [`ARCHITECTURE.md`](ARCHITECTURE.md#2-repository-layout) describes the folders in more detail.
 
 ```
@@ -46,7 +45,6 @@ for Android from `Packages/NoopCoreJNI`; it is in testing (see [Android](#androi
 ├── NOOPWatch/                  # watchOS app
 ├── NOOPWatchComplications/     # watchOS complications extension
 ├── Vendor/Nomic/               # gitignored; llama.xcframework + embedding model for NOOPiOS (see below)
-├── android/                    # Android app (Gradle); swift-core/ builds the shared core for it
 ├── Packages/
 │   ├── WhoopProtocol/          # BLE frame parsing, CRC, command/event/packet decode
 │   ├── WhoopStore/             # GRDB/SQLite persistence (migrations, streams, caches)
@@ -59,9 +57,8 @@ for Android from `Packages/NoopCoreJNI`; it is in testing (see [Android](#androi
 │   ├── OuraProtocol/           # Oura BLE protocol/decode
 │   ├── PolarProtocol/          # Polar protocol/decode
 │   ├── SemanticMemory/         # local Coach memory index
-│   ├── NoopLocalAccess/        # optional read-only macOS local-access CLI
-│   └── NoopCoreJNI/            # JNI bridge that exposes the shared core to Android (libNoopCore.so)
-├── Tools/                      # local-tests.sh, gen_core_dao.py, i18n_audit.py, release scripts, tests;
+│   └── NoopLocalAccess/        # optional read-only macOS local-access CLI
+├── Tools/                      # local-tests.sh, i18n_audit.py, release scripts, tests;
 │                               # Swift tools (Backfill, SleepBench, SleepPSG, EnergyBench, …)
 └── docs/                       # documentation (docs/fork/ holds the fork's guides and release notes)
 ```
@@ -84,10 +81,9 @@ target support from this summary alone.
 | `PolarProtocol`  | macOS 13+, iOS 16+       | none                                      | Polar model identification and PMD decode |
 | `SemanticMemory` | macOS 13+, iOS 17+       | `GRDB.swift`                              | local semantic Coach index |
 | `NoopLocalAccess`| macOS 13+                 | `GRDB.swift`                              | optional read-only local-access CLI/core |
-| `StrandCore`     | macOS 13+, iOS 16+ (also built for Android) | `WhoopProtocol`, `WhoopStore`, `StrandAnalytics`, `StrandTraining`, `StrandImport`, `GRDB.swift`, `ZIPFoundation`, `swift-crypto` (4.5.2, exact) | shared app core: daily analysis and `AnalysisRecipe`, backup archive, energy, Hevy sync, exercise media |
+| `StrandCore`     | macOS 13+, iOS 16+             | `WhoopProtocol`, `WhoopStore`, `StrandAnalytics`, `StrandTraining`, `StrandImport`, `GRDB.swift`, `ZIPFoundation`, `swift-crypto` (4.5.2, exact) | shared app core: daily analysis and `AnalysisRecipe`, backup archive, energy, Hevy sync, exercise media |
 | `StrandTraining` | iOS 16+, macOS 13+       | none                                      | training models, exercise catalogue, routine import, workout engine |
 | `MuscleMap`      | iOS 17+, macOS 13+       | none                                      | body-map rendering for training views |
-| `NoopCoreJNI`    | macOS 13+ for its tests; Android arm64 | `StrandCore`, `SemanticMemory` and the packages above | `NoopCore` dynamic library and JNI bridge for Android; also compiles linked app sources under `Sources/NoopCore/Shared` |
 
 The Apple app targets also use `MarkdownUI` (2.4.1, exact) and `ZIPFoundation` directly, as declared in
 `project.yml`.
@@ -114,12 +110,11 @@ brew install xcodegen
 ```
 
 The packages themselves only need a Swift toolchain (swift-tools-version 5.9 or newer) — they build and
-test with plain `swift build` / `swift test`, no Xcode project required. Building the Android app has its
-own toolchain list in [Android](#android).
+test with plain `swift build` / `swift test`, no Xcode project required.
 
 ### Swift package tests on Linux
 
-Install Swift 6 or newer (CI uses the 6.4.1 toolchain `android.yml` builds the Android core with) plus a C
+Install Swift 6 or newer (CI uses the 6.4.1 toolchain) plus a C
 compiler, `curl`, and `unzip`, then run every package test that runs on Linux with one command:
 
 ```bash
@@ -128,8 +123,8 @@ Tools/core-linux.sh WhoopStore       # or only the packages named
 ```
 
 The same script is the `core-linux.yml` workflow, which runs on Ubuntu for every pull request and push to
-`main` that changes a package, the app sources and tests linked into `NoopCoreJNI`, or a file outside
-`Packages/` the package tests read (the workflow lists them). It runs `swift test` in each package, prints
+`main` that changes a package or a file outside `Packages/` the package tests read (the workflow lists
+them). It runs `swift test` in each package, prints
 per package how many tests ran, failed and were skipped, and fails on a build failure, a failed test, or a
 package that ran no test at all. A package that cannot run on Linux is excluded only by name, with its
 reason, in the script's `EXCLUDED` list; any other package, a new one included, runs.
@@ -158,7 +153,6 @@ Status on 2026-12-08 (x86-64, Swift 6.4.1), from `Tools/core-linux.sh`:
 
 | Package | Result | Tests run | Failed | Skipped |
 |---|---|---:|---:|---:|
-| NoopCoreJNI | passed | 557 | 0 | 1 |
 | NoopLocalAccess | passed | 15 | 0 | 0 |
 | OuraProtocol | passed | 267 | 0 | 0 |
 | PolarProtocol | passed | 25 | 0 | 0 |
@@ -177,11 +171,9 @@ Status on 2026-12-08 (x86-64, Swift 6.4.1), from `Tools/core-linux.sh`:
 `StrandDesign` needs SwiftUI, Charts and UIKit/AppKit, and `MuscleMap` (vendored) is SwiftUI views; neither
 exists off Apple platforms.
 
-`NoopCoreJNI` is the Android core: on Linux it compiles the same `String(localized:)` stand-in as on Android
-(`AndroidLocalizationShim.swift`), which yields the English source unless a test loads a language table. Four of
-the five skips are tests that run only against a real data set named by an environment variable
-(`NOOP_REALDATA_DB`, `NOOP_ENERGY_REAL_DB`, `XIAOMI_REAL_DB`, `WHOOP_R20_CORPUS`); the fifth checks iOS file
-data protection.
+The table predates the removal of the Android core (`NoopCoreJNI`, 557 tests on that date). Most skips are
+tests that run only against a real data set named by an environment variable (`NOOP_REALDATA_DB`,
+`NOOP_ENERGY_REAL_DB`, `XIAOMI_REAL_DB`, `WHOOP_R20_CORPUS`).
 
 The Compression-backed raw outbox is Darwin-only, so the tests that drive it (`RawOutboxTests`,
 `PruneTests`, and the raw half of `ReadTests.testStorageStats`) compile out off Darwin. Everything they
@@ -385,10 +377,9 @@ Actions tab (`workflow_dispatch`); none runs on an ordinary push.
 
 | Workflow | Produces | Notes |
 |---|---|---|
-| `publish-ios-release.yml` ("Publish unsigned iOS release") | The public release `v<VERSION>-dx`: two IPAs, a universal macOS zip, the Android APK, checksums and attestations | The release path. Input: the numeric version, already committed to `project.yml`. Dispatch from `main`. |
-| `fork-release.yml` ("Release build (fork)") | A non-prerelease `v<VERSION>` release with a macOS zip and IPAs | Inputs: `bump` (patch, minor, major, none) and an optional explicit version. It commits the version bump to the dispatched branch. It does not build the Android APK and does not write checksum files or attestations. |
-| `fork-testing-build.yml` ("Testing build (fork)") | The rolling prerelease `testing-latest` with `NOOP-testing-macos-v<VERSION>.zip`, the two `NOOP-testing-ios-…-v<VERSION>.ipa` files and `NOOP-testing-android-v<VERSION>.apk` | Input: a one or two sentence summary. Recreates the single `testing-latest` release on every run, so a failed leg leaves it without that artifact. |
-| `android-release.yml` ("Android release APK") | The signed APK attached to a release (`NOOP-android-v<VERSION>-dx.apk`, or `NOOP-testing-android-v<VERSION>.apk` for the testing channel) | Called by the two workflows above after the release exists; can be run by hand (`dry_run` builds and checks the signature only, `tag` attaches to an existing release). Needs the release keystore secrets. |
+| `publish-ios-release.yml` ("Publish unsigned iOS release") | The public release `v<VERSION>-dx`: two IPAs, a universal macOS zip, checksums and attestations | The release path. Input: the numeric version, already committed to `project.yml`. Dispatch from `main`. |
+| `fork-release.yml` ("Release build (fork)") | A non-prerelease `v<VERSION>` release with a macOS zip and IPAs | Inputs: `bump` (patch, minor, major, none) and an optional explicit version. It commits the version bump to the dispatched branch. It does not write checksum files or attestations. |
+| `fork-testing-build.yml` ("Testing build (fork)") | The rolling prerelease `testing-latest` with `NOOP-testing-macos-v<VERSION>.zip`, and the two `NOOP-testing-ios-…-v<VERSION>.ipa` files | Input: a one or two sentence summary. Recreates the single `testing-latest` release on every run, so a failed leg leaves it without that artifact. |
 
 ### Publish an unsigned Apple release
 
@@ -408,20 +399,19 @@ two artifacts:
   people who can provision the complete bundle with their own developer team.
 
 The release is created as a prerelease while those assets build. A separate macOS job attaches a
-universal, ad-hoc-signed `NOOP-macos-v<VERSION>-dx.zip`, and the Android job attaches the signed APK;
+universal, ad-hoc-signed `NOOP-macos-v<VERSION>-dx.zip`;
 only after both Apple platforms succeed does the final job promote `v<VERSION>-dx` to the latest public
 release. The publishing job also prepends the actual IPA URL and size to `altstore-source.json` and
 commits that manifest-only change to `main`.
 
 The workflow needs repository Actions permissions set to **Read and write** and permission for the
 GitHub Actions bot to push its manifest-only commit to `main`. It never receives an Apple certificate,
-provisioning profile, or personal developer name. The Android job uses the release keystore from
-repository secrets.
+provisioning profile, or personal developer name.
 
 ### Checksums and build provenance
 
 Release and testing builds attach a SHA-256 file next to their artifacts
-(`NOOP-ios-v<VERSION>-dx.sha256`, `NOOP-macos-v<VERSION>-dx.sha256`, the APK's `.sha256`; the testing
+(`NOOP-ios-v<VERSION>-dx.sha256`, `NOOP-macos-v<VERSION>-dx.sha256`; the testing
 build names them `NOOP-testing-…-v<VERSION>.sha256`). Each attached file also receives a signed GitHub
 build provenance attestation (`actions/attest-build-provenance`) that ties it to this repository, the commit
 and the workflow run. To check a download:
@@ -431,57 +421,14 @@ shasum -a 256 -c NOOP-ios-v<VERSION>-dx.sha256            # in the folder with t
 gh attestation verify <file> --repo DX23876/noop_forge
 ```
 
-The attestations come from `publish-ios-release.yml`, `fork-testing-build.yml` and `android-release.yml`
+The attestations come from `publish-ios-release.yml` and `fork-testing-build.yml`
 (which request `id-token` and `attestations` write permission); `fork-release.yml` does not produce them.
 
 ---
 
 ## Android
 
-The Android app (`android/`, applicationId `io.github.dx23876.noop`, Android 8.0+ / minSdk 26) is in
-testing (see [`fork/android/TESTING.md`](fork/android/TESTING.md) and
-[`fork/android/STATUS.md`](fork/android/STATUS.md)). Its store and its scoring are the shared Swift
-core's; Kotlin keeps Bluetooth, Android services and the screens. Every build compiles the shared Swift
-core from `Packages/NoopCoreJNI` into `libNoopCore.so` (arm64) and packs it with the Swift runtime into the
-APK. The `versionName` is read from `MARKETING_VERSION` in `project.yml`.
-
-Prerequisites, as pinned in `.github/workflows/android.yml` and `android/swift-core/build-swift-core.sh`:
-
-| Tool | Version | Notes |
-|---|---|---|
-| JDK | 17 | `jvmTarget` in `android/app/build.gradle.kts` |
-| Gradle | 8.7 | provisioned by `android/gradlew`; no system Gradle needed |
-| Android SDK | `compileSdk` 35 | via `$ANDROID_HOME` or `android/local.properties` (`sdk.dir=…`) |
-| Android NDK | r30 (`30.0.16248370`) | `$ANDROID_NDK_HOME`, or `$ANDROID_HOME/ndk/30.0.16248370` |
-| Swift toolchain | 6.4.1 (swift.org) | must match the Swift SDK; on macOS the script looks under `~/Library/Developer/Toolchains`, `NOOP_SWIFT` overrides it |
-| Swift SDK for Android | `swift-6.4.1-RELEASE_android` | `swift sdk install <artifactbundle>`, then its `setup-android-sdk.sh` |
-
-The app has no Room entities, DAOs or migrations: its data access is `com.noop.data.CoreWhoopDao`,
-generated from the annotated DAO declarations by `Tools/gen_core_dao.py`, and every statement runs in the
-core's GRDB database. After editing `WhoopDao.kt`, `DeviceRegistryDao.kt` or the entity classes, run
-`python3 Tools/gen_core_dao.py` to rewrite it (`--check` fails when it is out of date). Room stays only as a
-transitive dependency of WorkManager.
-
-The Gradle task `buildSwiftCore` runs `android/swift-core/build-swift-core.sh` before every build. The
-script downloads and checks the same snapshot-enabled SQLite amalgamation as the Linux package build
-above, patches GRDB and ZIPFoundation for Android (`patch_dependencies.py`) and copies every shared
-library `libNoopCore.so` needs into the APK.
-
-```bash
-cd android
-./gradlew assembleFullDebug assembleDemoDebug assembleFullDebugAndroidTest
-python3 swift-core/check-apk-resources.py app/build/outputs/apk/full/debug/*.apk app/build/outputs/apk/demo/debug/*.apk
-./gradlew testFullDebugUnitTest
-```
-
-These are the commands `android.yml` and `Tools/local-tests.sh` run (the latter for any change under
-`android/`, `Packages/`, `project.yml` or `Tools/parity_cases/`). The unit tests include the parity
-oracles in `android/app/src/test/resources/core_parity/`. `Full` is the real app; `Demo` installs beside it with a
-DEMO badge so every screen can be explored without a strap.
-
-A release APK is built and signed only by `.github/workflows/android-release.yml` (release key from
-repository secrets), which the Apple release workflow calls after it has created the release; it
-attaches `NOOP-android-v<VERSION>-dx.apk`; 13.0.0 was the first release with one.
+This fork has no Android app since 2026-12-15 ([`ANDROID.md`](ANDROID.md)); nothing here builds an APK.
 
 ---
 
@@ -501,11 +448,9 @@ cd Packages/NoopLocalAccess && swift test
 cd Packages/StrandCore && swift test
 cd Packages/StrandTraining && swift test
 cd Packages/MuscleMap && swift test
-cd Packages/NoopCoreJNI && swift test
 
-# On macOS, on a committed tree: the app, package and Android legs that the changes since origin/main
-# need (an optional argument names another base), recorded for .githooks/pre-push
-# (a full run takes about 45 minutes):
+# On macOS, on a committed tree: the app and package legs that the changes since origin/main
+# need (an optional argument names another base), recorded for .githooks/pre-push:
 Tools/local-tests.sh
 
 # Tools Python tests (the same discovery tools-python.yml runs):

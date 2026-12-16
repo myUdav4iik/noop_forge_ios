@@ -7,7 +7,7 @@
 <p align="center">
   <b>Your strap. Your numbers. No subscription.</b><br>
   A complete recovery, sleep and training app for WHOOP 4.0, 5.0 and MG straps.<br>
-  One shared core for iPhone, iPad, Mac, Apple Watch and Android. No account, no cloud.
+  One shared core for iPhone, iPad, Mac and Apple Watch. No account, no cloud.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 <p align="center">
   <a href="https://github.com/DX23876/noop_forge/releases/latest"><img alt="Release 13.0" src="https://img.shields.io/badge/release-13.0-C8902F?style=for-the-badge"></a>
-  <img alt="iPhone, iPad, Mac, Apple Watch and Android" src="https://img.shields.io/badge/iPhone%20%C2%B7%20iPad%20%C2%B7%20Mac%20%C2%B7%20Watch%20%C2%B7%20Android-234F9E?style=for-the-badge">
+  <img alt="iPhone, iPad, Mac and Apple Watch" src="https://img.shields.io/badge/iPhone%20%C2%B7%20iPad%20%C2%B7%20Mac%20%C2%B7%20Watch-234F9E?style=for-the-badge">
   <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20NC-6B737B?style=for-the-badge"></a>
   <a href="https://ko-fi.com/dx23876"><img alt="Support NOOP Forge on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support%20Forge-FF7FA8?style=for-the-badge&logo=kofi&logoColor=white"></a>
   <a href="https://discord.com/invite/wKgyqVdjrP"><img alt="Discord: Noop Community" src="https://img.shields.io/badge/Discord-Noop%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
@@ -56,7 +56,7 @@ More than 500 features, checked against the code. The main areas:
 |---|---|
 | **Today** | Living Charge, Effort and Rest rings, a board of 26 measure and about 20 card tiles you arrange yourself, a timeline of the day, one Log sheet for everything |
 | **Scores** | Every factor with your own range and its effect, a scoring guide, history pages, the whole history rescored once when a formula changes |
-| **Sleep** | Stages against your typical night, sleep debt, a bedtime for full recovery, editing and adding nights, a silent strap alarm per weekday, a wind-down reminder; a phone smart alarm on Android |
+| **Sleep** | Stages against your typical night, sleep debt, a bedtime for full recovery, editing and adding nights, a silent strap alarm per weekday, a wind-down reminder |
 | **Health** | Vitals in your own range, six focus areas, about 55 metrics in Explore, a per-second Deep Timeline, a 60-second HRV reading, Trends, Compare, a weekly report |
 | **Stress and mind** | Hourly stress, stress check-ins with a buzz, 22 breathing patterns, resonance pace, journal, What works, mood, caffeine, water, cycle awareness |
 | **Training** | Strength logger with last time's sets and progression hints, rest timer on the Lock Screen, supersets, plate calculator, 1,324 exercises, routines, plans and plan builder |
@@ -66,7 +66,7 @@ More than 500 features, checked against the code. The main areas:
 | **Body, energy, nutrition** | Weight trend and forecast, tape and body fat, progress photos, three estimates of what you burn, a food log with barcode and label reading, a nutrition score, a diet plan with twelve ways of eating |
 | **ECG** | 30-second readings on the WHOOP MG with analysis and an Apple Watch comparison |
 | **AI coach** | Optional, your own key or server, 40 data tools, morning brief, plan book, memory you control, ten data permissions |
-| **Everywhere** | Home and Lock Screen widgets, Live Activities, Siri, an Apple Watch app, a Mac app with a menu bar, Android with Health Connect |
+| **Everywhere** | Home and Lock Screen widgets, Live Activities, Siri, an Apple Watch app, a Mac app with a menu bar |
 | **Your data** | Imports from WHOOP, Apple Health, Health Connect, Hevy, Strong, FitNotes, Liftosaur, Oura, Fitbit, Garmin, Mi Fitness and workout files; one backup file, saved daily to a folder you choose |
 
 Every area explained, with pictures: [dx23876.github.io/forge/features](https://dx23876.github.io/forge/features/).
@@ -77,7 +77,7 @@ The full reference: [Feature guide](docs/FEATURES.md).
 There are four free apps for a WHOOP strap: [ryanbr/noop](https://github.com/ryanbr/noop), Aura,
 OpenStrap Edge and NOOP Forge. Forge is the one to pick if you want:
 
-- **every Apple device and Android on one core**, so each device shows the same numbers;
+- **every Apple device on one core**, so each device shows the same numbers;
 - **the deepest training tools**, from the gym notebook to the muscle map;
 - **every number explained**, with formula changes applied to your whole history in one controlled step;
 - **the complete source in the open**, and releases built by GitHub from it with a SHA-256 checksum and a signed provenance record for every file;
@@ -93,7 +93,7 @@ The others are ahead in places, and the comparison says where:
 | **iPhone and iPad** (iOS 17+) | Add `https://raw.githubusercontent.com/DX23876/noop_forge/main/altstore-source.json` in [AltStore](https://altstore.io) or [SideStore](https://sidestore.io), then install NOOP Forge |
 | **Mac** (macOS 13+) | Download the zip from the [latest release](https://github.com/DX23876/noop_forge/releases/latest), move NOOP to Applications, right click and Open |
 | **Apple Watch** | The `full` IPA from the release page, signed with the [Forge Signer](https://dx23876.github.io/forge/sign/) |
-| **Android** (8+) | The APK from the [latest release](https://github.com/DX23876/noop_forge/releases/latest) |
+| **Android** | No longer built by NOOP Forge (removed 2026-12-15); earlier releases keep their APK. [ryanbr/noop](https://github.com/ryanbr/noop) has an Android app |
 
 Step by step, Feather and Apple Health, checking a download and moving from another app:
 [install guide](https://dx23876.github.io/forge/install/). Backups from ryanbr/noop open in Forge.
@@ -113,7 +113,7 @@ Details: [Privacy and security](docs/PRIVACY_SECURITY.md).
 |---|---|
 | How every score is calculated, with sources | [Analytics](docs/ANALYTICS.md) · [FAQ](docs/FAQ.md) |
 | Every feature in detail | [Feature guide](docs/FEATURES.md) |
-| One core, several platforms | [Cross-platform](docs/CROSS_PLATFORM.md) · [Android](docs/ANDROID.md) · [Android status](docs/fork/android/STATUS.md) |
+| One core, several Apple platforms | [Cross-platform](docs/CROSS_PLATFORM.md) |
 | The AI coach | [Coach guide](docs/fork/COACH.md) |
 | How the app talks to the strap | [Protocol](docs/PROTOCOL.md) |
 | Code, building, contributing | [Architecture](docs/ARCHITECTURE.md) · [Build](docs/BUILD.md) · [Fork guide](docs/FORK_GUIDE.md) · [Contributing](docs/CONTRIBUTING.md) |
@@ -123,14 +123,12 @@ Details: [Privacy and security](docs/PRIVACY_SECURITY.md).
 <summary><b>How the code is built</b></summary>
 
 All logic lives in Swift packages that run without the app, without a strap and without Bluetooth. The
-apps for iPhone, Mac and Watch are thin layers on top, and so is Android: its Kotlin code handles
-Bluetooth, Android services and the screens and asks the same Swift core for every number.
+apps for iPhone, Mac and Watch are thin layers on top.
 
 ```
- Apps        iPhone · iPad · Mac · widgets · Apple Watch     Android (Kotlin, Compose)
+ Apps        iPhone · iPad · Mac · widgets · Apple Watch
  Coach       chat, AI providers, tools, goals, permissions
  ─────────────────────────────────────────────────────────────
- Bridge      NoopCoreJNI           the shared core for Android
  Core        StrandCore            daily analysis, rebuilds, backups, energy, food, sync
  Design      StrandDesign          colours, components, charts (Apple only)
  Training    StrandTraining        routines, exercises, set maths

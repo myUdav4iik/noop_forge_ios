@@ -83,7 +83,7 @@ packages:
     path: Packages/WhoopStore
   StrandAnalytics:
     path: Packages/StrandAnalytics
-  # Platform-neutral core shared with Android (docs/fork/android/PLAN.md, phase B).
+  # Platform-neutral app core (fork).
   StrandCore:
     path: Packages/StrandCore
   StrandTraining:

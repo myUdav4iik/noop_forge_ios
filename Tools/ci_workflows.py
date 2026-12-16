@@ -3,8 +3,8 @@
 
 Three tools need the same facts about the workflows and must not each keep their own copy:
 
-- `Tools/local_tests_select.py` reads the Android and app path lists, so `Tools/local-tests.sh` runs the
-  Android leg for exactly the paths `android.yml` names (it once kept its own list and lost `Strand/**`);
+- `Tools/local_tests_select.py` reads the app path list, so `Tools/local-tests.sh` runs the app leg for
+  exactly the paths `app-build.yml` names (a list of its own once drifted and lost `Strand/**`);
 - `Tools/pre_push_ci.py` works out which workflows a push to `main` must have started;
 - `Tools/test_inventory.py` finds which job runs which test suite.
 

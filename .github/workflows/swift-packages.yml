@@ -20,11 +20,8 @@ concurrency:
 
 jobs:
   test:
-    # NoopCoreJNI on macos-26: it compiles 208 app files from Strand/ (linked into
-    # Sources/NoopCore/Shared), and the app's own sources are known to build only with the macos-26
-    # toolchain (macos-15's Xcode 16.4 crashes on the Strand module, see app-build.yml). The other
-    # packages stay on macos-15 as the older-toolchain check this job was kept for.
-    runs-on: ${{ matrix.package == 'NoopCoreJNI' && 'macos-26' || 'macos-15' }}
+    # macos-15: the older-toolchain check this job was kept for.
+    runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
@@ -45,10 +42,6 @@ jobs:
           - NoopLocalAccess
           # Fork-only: the coach's on-device semantic index. It shipped with tests that no CI ran.
           - SemanticMemory
-          # Fork-only: the Android core (StrandCore plus the app files Android runs unchanged), 554 tests
-          # that no CI ran (I18N_CI_PLAN T1). Its Linux run is core-linux.yml; this leg runs it against
-          # Apple's Foundation, which some of its tests take as the reference.
-          - NoopCoreJNI
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -92,11 +85,8 @@ jobs:
           - Backfill
           - MemoryBench
           - EcgPpgReference
-          # Build-only, like Backfill: neither has a test target yet, and neither was built by anything
-          # (I18N_CI_PLAN T13). ChartStyleOracle prints Android's chart style table from the Swift
-          # palette, so it has to keep compiling against StrandDesign; EnergyBench is the yardstick for
-          # the energy model in StrandAnalytics.
-          - ChartStyleOracle
+          # Build-only, like Backfill: no test target yet, and nothing built it (I18N_CI_PLAN T13).
+          # EnergyBench is the yardstick for the energy model in StrandAnalytics.
           - EnergyBench
     steps:
       - name: Checkout

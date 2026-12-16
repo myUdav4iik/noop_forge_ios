@@ -4,11 +4,10 @@ import WhoopProtocol
 import WhoopStore
 @testable import StrandAnalytics
 
-/// Fork (DX23876), Android without Room (`docs/fork/android/CORE-ONLY-PLAN.md`): synthetic cross-checks of the Kotlin
-/// copies Android's screens still run against the Swift code iOS runs. Each oracle holds generated inputs and the
-/// Swift answers, under `android/app/src/test/resources/core_parity/`; `CoreParityTest.kt` runs the Kotlin copy over
-/// the same inputs and compares. This test fails when Swift no longer gives the committed answers, so a change on
-/// either side breaks one of the two. Rewrite the oracles with `NOOP_WRITE_PARITY=1 swift test --filter CoreParity`.
+/// Golden answers of the shared core: each oracle holds generated inputs and the Swift answers, under
+/// `Packages/StrandAnalytics/Tests/Oracles/core_parity/`. They were the cross-check for the Kotlin copies the Android
+/// app ran until it was removed (2026-12-15); they stay as a regression pin, so this test fails when Swift no longer
+/// gives the committed answers. Rewrite the oracles with `NOOP_WRITE_PARITY=1 swift test --filter CoreParity`.
 final class CoreParityOracleTests: XCTestCase {
     /// SplitMix64: the same numbers on every run.
     struct Rand {
@@ -39,7 +38,7 @@ final class CoreParityOracleTests: XCTestCase {
     static let dir = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("android/app/src/test/resources/core_parity", isDirectory: true)
+        .appendingPathComponent("Packages/StrandAnalytics/Tests/Oracles/core_parity", isDirectory: true)
 
     static func day(_ epochDay: Int) -> String {
         let date = Date(timeIntervalSince1970: TimeInterval(epochDay) * 86_400)

@@ -145,7 +145,7 @@ class GitTreeTests(unittest.TestCase):
 class RealWorkflowsTests(unittest.TestCase):
     def test_every_workflow_in_the_repository_parses(self):
         flows = cw.load_workflows(cw.Tree(ROOT))
-        self.assertIn(".github/workflows/android.yml", flows)
+        self.assertIn(".github/workflows/app-build.yml", flows)
         for path, wf in flows.items():
             with self.subTest(path=path):
                 self.assertTrue(wf.jobs, f"{path} has no jobs")

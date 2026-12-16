@@ -1,9 +1,8 @@
 """The help source keeps its wording in every language (onboarding round 7, owner 2026-11-28: the texts must stay
 good in other languages too).
 
-Every title, text and label `HelpCatalog` and `CoreHelp` can show must be translated into all nine app languages,
-differ from the English source and carry no dashes. Android reads the same sentences through the core, so this
-guards both apps.
+Every title, text and label `HelpCatalog` can show must be translated into all nine app languages,
+differ from the English source and carry no dashes.
 """
 
 import json
@@ -12,9 +11,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCES = [ROOT / "Strand/Help/HelpCatalog.swift", ROOT / "Packages/NoopCoreJNI/Sources/NoopCore/CoreHelp.swift",
-           ROOT / "Strand/Data/FirstWeekLine.swift", ROOT / "Strand/Onboarding/OnboardingPackage.swift",
-           ROOT / "Packages/NoopCoreJNI/Sources/NoopCore/CoreOnboarding.swift", ROOT / "Strand/Forge/ForgeLook.swift",
+SOURCES = [ROOT / "Strand/Help/HelpCatalog.swift", ROOT / "Strand/Data/FirstWeekLine.swift",
+           ROOT / "Strand/Onboarding/OnboardingPackage.swift", ROOT / "Strand/Forge/ForgeLook.swift",
            ROOT / "Strand/Help/HelpTour.swift"]
 CATALOG = ROOT / "Strand/Resources/Localizable.xcstrings"
 LANGUAGES = ["de", "es", "fr", "it", "pl", "pt-PT", "ru", "zh-Hans", "zh-Hant"]

@@ -71,6 +71,6 @@ the phone: it is an on-device store, and no network request is involved (see
   data page only); NOOP does not read its own meals back.
 
 The two integrations are separate code: Apple Health has live observers, hourly background delivery and an
-anchor-based import in Swift, while Health Connect is Kotlin that stores into the shared core. Neither
-Android path was exercised against a real phone for this page; it stays unverified until a strap and a
-Health Connect store are available (see [`android/STATUS.md`](android/STATUS.md)).
+anchor-based import in Swift, while Health Connect was Kotlin that stored into the shared core. The
+Android app, and with it the Health Connect paths above, was removed on 2026-12-15
+([`../ANDROID.md`](../ANDROID.md)); those paths were never exercised against a real phone for this page.

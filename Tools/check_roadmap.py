@@ -2,14 +2,11 @@
 """Validate docs/roadmap.json, the hand-written roadmap the in-app Roadmap page renders.
 
 The file is the owner's own text, edited by hand (and by an agent on request), so the gate here is not
-"is this JSON" but "can the screen still draw it, and did a vote lose its anchor". Three classes:
+"is this JSON" but "can the screen still draw it, and did a vote lose its anchor". Two classes:
 
 1. Shape — unknown fields, unknown phase/area, missing or duplicate ids, over-long title/line, control
    characters, markdown or URLs in text that the screen renders as plain text.
-2. Android reachability — every `icon` must appear in the Android icon map, because iOS SF Symbol names
-   mean nothing to Compose. Without this, an icon added here renders as a blank square on Android and
-   nobody notices until someone looks at a phone. This is the invalidator the gate has to observe.
-3. Lost anchors — an `id` that existed in the previous revision and is gone now. Votes hang on ids, so
+2. Lost anchors — an `id` that existed in the previous revision and is gone now. Votes hang on ids, so
    removal has to be deliberate rather than a side effect of rewriting a line.
 
 Usage:
@@ -29,7 +26,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ROADMAP = ROOT / "docs" / "roadmap.json"
-ANDROID_ICON_MAP = ROOT / "android/app/src/main/java/com/noop/ui/forge/ForgeRoadmap.kt"
 
 PHASES = ("now", "next", "later")
 AREAS = ("sleep", "cardio", "strength", "body", "app")
@@ -52,18 +48,6 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def android_icons() -> set[str] | None:
-    """The SF Symbol names the Android screen knows, read from its `"name" to Icons…` map.
-
-    Returns None when the Android screen does not exist yet, so this check can be built before its twin
-    without failing closed on a file that is about to appear.
-    """
-    if not ANDROID_ICON_MAP.exists():
-        return None
-    source = ANDROID_ICON_MAP.read_text(encoding="utf-8")
-    return set(re.findall(r'"([a-z0-9][a-z0-9.]*)"\s+to\s+', source))
-
-
 def text_findings(kind: str, item_id: str, value: str, limit: int) -> list[str]:
     out = []
     if not value.strip():
@@ -79,8 +63,7 @@ def text_findings(kind: str, item_id: str, value: str, limit: int) -> list[str]:
     return out
 
 
-def check(data: dict, previous_ids: set[str] | None = None, allow_removals: bool = False,
-          icons: set[str] | None = None) -> list[str]:
+def check(data: dict, previous_ids: set[str] | None = None, allow_removals: bool = False) -> list[str]:
     findings: list[str] = []
     if data.get("schema") != 1:
         findings.append(f"schema is {data.get('schema')!r}, this checker and the app read 1")
@@ -130,10 +113,6 @@ def check(data: dict, previous_ids: set[str] | None = None, allow_removals: bool
         if isinstance(icon, str):
             if not ICON_RE.match(icon):
                 findings.append(f"{item_id}: icon {icon!r} is not a symbol name")
-            elif icons is not None and icon not in icons:
-                findings.append(
-                    f"{item_id}: icon {icon!r} has no Android counterpart. Add it to the map in "
-                    f"{ANDROID_ICON_MAP.relative_to(ROOT)}, or the card draws nothing on Android.")
         elif "icon" in item:
             findings.append(f"{item_id}: icon is not a string")
 
@@ -196,8 +175,7 @@ def main() -> int:
         if previous is None:
             print(f"NOTE {args.base}: no readable roadmap there, skipping the lost-id check")
 
-    findings = check(data, previous_ids=previous, allow_removals=args.allow_removals,
-                     icons=android_icons())
+    findings = check(data, previous_ids=previous, allow_removals=args.allow_removals)
     for finding in findings:
         print(f"FAIL {finding}")
     if findings:

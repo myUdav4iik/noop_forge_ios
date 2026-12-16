@@ -1,7 +1,6 @@
-# The Swift packages' tests on Linux, the Android core (NoopCoreJNI) among them, on every change to them.
+# The Swift packages' tests on Linux, on every change to them.
 #
-# The package tests used to run only on macOS (`swift-packages.yml`, on demand) or in a local run, and
-# NoopCoreJNI's in neither CI: the code Android runs was checked by nothing between releases. On Ubuntu
+# The package tests used to run only on macOS (`swift-packages.yml`, on demand) or in a local run. On Ubuntu
 # they cost little, so they run here on each push. `Tools/core-linux.sh` is the same command a person runs
 # locally; it lists the packages that cannot run on Linux, with the reason, and fails on a build failure,
 # a failed test, or a package that ran no test. The Darwin-only parts stay with the macOS run.
@@ -14,19 +13,10 @@ on:
   pull_request:
     branches: [main]
     paths:
-      # The packages, their manifests, sources, tests and fixtures.
+      # The packages, their manifests, sources, tests and fixtures (the parity oracles among them).
       - 'Packages/**'
-      # App sources linked into Packages/NoopCoreJNI/Sources/NoopCore/Shared and compiled into the core,
-      # and the string catalogues a core test reads (Strand/Resources/*.xcstrings).
-      - 'Strand/**'
-      # App tests linked into Packages/NoopCoreJNI/Tests/NoopCoreTests and run there.
-      - 'StrandTests/**'
-      # The parity cases the Android core's oracles are written from (Android CI lists them for the same reason).
-      - 'Tools/parity_cases/**'
-      # Files outside Packages/ the package tests read: the Kotlin oracles and fixtures, the generated
-      # Android DAO the store checks its columns against, and the feeds and sheet the package tests parse.
-      - 'android/app/src/test/resources/**'
-      - 'android/app/src/main/java/com/noop/data/CoreWhoopDao.kt'
+      # Files outside Packages/ the package tests read: the feeds and sheet the package tests parse.
+      # (StrandDesign's tests read Strand/, but StrandDesign does not run on Linux.)
       - 'docs/roadmap.json'
       - 'docs/app-feed.json'
       - 'docs/lift-log-program-template.xlsx'
@@ -37,19 +27,10 @@ on:
     branches: [main]
     # The same list as above; keep the two in step.
     paths:
-      # The packages, their manifests, sources, tests and fixtures.
+      # The packages, their manifests, sources, tests and fixtures (the parity oracles among them).
       - 'Packages/**'
-      # App sources linked into Packages/NoopCoreJNI/Sources/NoopCore/Shared and compiled into the core,
-      # and the string catalogues a core test reads (Strand/Resources/*.xcstrings).
-      - 'Strand/**'
-      # App tests linked into Packages/NoopCoreJNI/Tests/NoopCoreTests and run there.
-      - 'StrandTests/**'
-      # The parity cases the Android core's oracles are written from (Android CI lists them for the same reason).
-      - 'Tools/parity_cases/**'
-      # Files outside Packages/ the package tests read: the Kotlin oracles and fixtures, the generated
-      # Android DAO the store checks its columns against, and the feeds and sheet the package tests parse.
-      - 'android/app/src/test/resources/**'
-      - 'android/app/src/main/java/com/noop/data/CoreWhoopDao.kt'
+      # Files outside Packages/ the package tests read: the feeds and sheet the package tests parse.
+      # (StrandDesign's tests read Strand/, but StrandDesign does not run on Linux.)
       - 'docs/roadmap.json'
       - 'docs/app-feed.json'
       - 'docs/lift-log-program-template.xlsx'
@@ -67,7 +48,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The toolchain android.yml builds the Android core with, so both compile the core with one compiler.
+  # A pinned toolchain, so every run compiles the packages with one compiler.
   SWIFT_TOOLCHAIN_URL: https://download.swift.org/swift-6.4.1-release/ubuntu2404/swift-6.4.1-RELEASE/swift-6.4.1-RELEASE-ubuntu24.04.tar.gz
 
 jobs:

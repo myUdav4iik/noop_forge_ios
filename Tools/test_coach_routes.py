@@ -38,15 +38,13 @@ class CoachRoutesTests(unittest.TestCase):
                 for text in [texts] if isinstance(texts, str) else texts:
                     self.assertNotIn(text, anchors)
 
-    def test_the_weights_belong_to_the_model_both_phones_download(self):
+    def test_the_weights_belong_to_the_model_the_app_downloads(self):
         weights = pinned("Strand/AI/CoachRouteWeights.swift", r'modelSHA256 = "([0-9a-f]{64})"')
         self.assertEqual(weights, pinned("StrandiOS/AI/CoachMemoryModelDownload.swift", r'sha256 = "([0-9a-f]{64})"'))
-        self.assertEqual(weights, pinned("android/app/src/main/java/com/noop/ai/CoachMemoryModel.kt",
-                                         r'SHA256 = "([0-9a-f]{64})"'))
         self.assertEqual(weights, pinned("Tools/bootstrap-nomic.sh", r'NOMIC_SHA256="([0-9a-f]{64})"'))
 
     def test_the_generated_checks_match_the_held_out_questions(self):
-        generated = (ROOT / "Packages/NoopCoreJNI/Tests/NoopCoreTests/CoachRouteChecks.swift").read_text(
+        generated = (ROOT / "StrandTests/CoachRouteChecks.swift").read_text(
             encoding="utf-8")
         count = sum(1 if isinstance(t, str) else len(t) for langs in ROUTES["tests"].values() for t in langs.values())
         self.assertEqual(generated.count('\n        ("'), count, "rerun build_route_vectors.py")

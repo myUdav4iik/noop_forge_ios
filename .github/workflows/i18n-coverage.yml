@@ -2,13 +2,13 @@
 # were all the same recurring pattern: new UI text lands without its translation, or a Kotlin
 # literal never gets wired to stringResource() at all since Compose has no Xcode-style
 # auto-extraction). Tools/i18n_audit.py --ci is a whole-tree gate over every language the pickers
-# offer (AppLanguageCatalog for Apple, AppLanguage.kt for Android): a missing translation, a
+# offer (AppLanguageCatalog): a missing translation, a
 # translation that reads exactly as its English value, a hardcoded or un-extracted literal, a stale
 # catalog entry nothing spells, and an English sentence in the shared core all fail it. Today's
 # debt is listed per key in ratchet files that may only shrink (Tools/i18n_backlog.json,
 # Tools/i18n_core_baseline.json, Tools/i18n_audit_baseline.json); docs/fork/i18n/README.md has the
 # rules and the commands.
-# Pure Python + git, no Xcode/Gradle: runs in well under a minute on ubuntu-latest.
+# Pure Python + git, no Xcode: runs in well under a minute on ubuntu-latest.
 name: i18n Coverage
 
 on:

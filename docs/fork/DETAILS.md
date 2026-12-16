@@ -48,10 +48,10 @@ coach engine. It needs to iterate quickly, for one person. So rather than push u
   formally retired for this fork. Dropping Android parity is also what unblocked iOS-only system
   surface this fork wouldn't otherwise have bothered with — a home-screen widget and a Siri
   "How's my recovery?" intent, for instance, that would have needed an Android twin before.
-  **Update (2026-10-24/25):** Android came back, but not as a twin: it is a Kotlin shell around
-  the shared Swift core (`Packages/StrandCore` through `Packages/NoopCoreJNI`), restored on
-  2026-10-25 and in testing; the parity contract stays retired. See
-  [`android/STATUS.md`](android/STATUS.md).
+  **Update (2026-10-24/25):** Android came back, but not as a twin: it was a Kotlin shell around
+  the shared Swift core (`Packages/StrandCore` through `Packages/NoopCoreJNI`); the parity contract
+  stayed retired. **Update (2026-12-15):** the Android app and its bridge were removed again
+  ([`../ANDROID.md`](../ANDROID.md)).
 - **Additive only.** Everything this fork adds lives in its own new files under `Strand/AI/`. No
   upstream logic is rewritten in place. Nothing touches BLE, protocol decoding, or the analytics
   math — the parts that genuinely benefit from cross-platform parity are left completely alone.
@@ -132,7 +132,7 @@ design, not this fork's:
 | **Import** | `Packages/StrandImport` | WHOOP CSV, Apple Health, Strong, Hevy, FitNotes, Liftosaur, Oura, Fitbit and Garmin exports. |
 | **Training** 🆕 | `Packages/StrandTraining`, `Packages/MuscleMap` | Routines, the offline exercise catalogue, set maths, muscle taxonomy and body maps. |
 | **Memory** 🆕 | `Packages/SemanticMemory` | On-device embeddings and retrieval for the coach. |
-| **Shared core** 🆕 | `Packages/StrandCore`, `Packages/NoopCoreJNI` | The platform-neutral app core (daily analysis, `AnalysisRecipe`, collection and backfill, backup, metric resolver, energy, Hevy sync) and its JNI bridge, so Android runs the same Swift code. |
+| **Shared core** 🆕 | `Packages/StrandCore` | The platform-neutral app core (daily analysis, `AnalysisRecipe`, collection and backfill, backup, metric resolver, energy, Hevy sync). |
 | **Design system** | `Packages/StrandDesign` | Palette, components, charts. UI uses tokens only, no hardcoded colours. |
 | **App** | `Strand/`, `StrandiOS/`, `StrandiOSWidgets/`, `NOOPWatch*` | CoreBluetooth, the Repository, the screens, `RootTabView`, widgets and the watch. |
 | **Android** 🆕 | `android/` | Kotlin: Bluetooth transport, Android services, the Forge Compose screens and presentation; logic comes from the shared core. |
@@ -173,10 +173,9 @@ AltStore errors.
 ## Relationship to upstream today
 
 **This fork diverges freely.** The cross-platform parity contract is retired (2026-07-23). The
-Android tree was removed on 2026-08-14 and restored on 2026-10-25 (phase D of
-[`android/PLAN.md`](android/PLAN.md)) as a shell around the shared Swift core rather than a Kotlin
-twin; since 2026-11-01 Room is gone from the app ([`android/CORE-ONLY-PLAN.md`](android/CORE-ONLY-PLAN.md)).
-Android is in testing and not yet a release download ([`android/TESTING.md`](android/TESTING.md)).
+Android tree was removed on 2026-08-14, restored on 2026-10-25 as a shell around the shared Swift core
+rather than a Kotlin twin, shipped from 13.0, and removed again on 2026-12-15
+([`../ANDROID.md`](../ANDROID.md)).
 What still binds, and is unrelated to that retirement: the app stays offline, on-device, with no
 server, no account, no cloud sync, no telemetry, and the project stays anonymous (see
 [`AGENT_RULES.md`](AGENT_RULES.md)).

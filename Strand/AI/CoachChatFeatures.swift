@@ -5,7 +5,7 @@ import FoundationNetworking
 
 // The chat's own functions (COACH_CHAT_PLAN.md, part B): topics, per-chat reply length, private chats,
 // branching from an older question, earlier versions of a reply, ratings, the question queue, photos and
-// voice messages. Engine code, so the iOS chat and the Android shell (through `NoopCoreJNI`) share it.
+// voice messages. Engine code, kept out of the chat's views.
 
 // MARK: - Topic
 

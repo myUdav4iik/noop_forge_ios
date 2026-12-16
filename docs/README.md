@@ -14,10 +14,7 @@ website, [dx23876.github.io/forge](https://dx23876.github.io/forge/), has the
 - [Project website](https://dx23876.github.io/forge/) — install guide, features, comparison with the other
   apps and the firmware page.
 - [iOS installation](IOS.md) — AltStore/SideStore, Full IPA, and source builds.
-- [Android status](ANDROID.md) — the released Android app, how it sits on the shared core, and where its
-  plans live.
-- [Reporting a problem on Android](fork/android/TESTING.md) — what a useful report contains, and where to
-  send it.
+- [Android](ANDROID.md) — the Android app was removed on 2026-12-15; what that means for its users.
 - [Build and release](BUILD.md) — XcodeGen, package/app builds, and publication.
 - [Features](FEATURES.md) — current product surfaces.
 - [FAQ](FAQ.md) — common score, privacy, firmware and calibration questions.
@@ -65,16 +62,6 @@ website, [dx23876.github.io/forge](https://dx23876.github.io/forge/), has the
   the [feature guide](FEATURES.md#training).
 - [Exercise content and media](fork/EXERCISE_CONTENT_AND_MEDIA.md) and
   [third-party notices](fork/THIRD_PARTY_NOTICES.md).
-
-## Android on the shared core
-
-- [Plan](fork/android/PLAN.md) — Android on a shared Swift core (decided 2026-10-24), with the
-  [parity continuation](fork/android/PARITY-PLAN.md) and the
-  [core-only plan](fork/android/CORE-ONLY-PLAN.md) that removed Room from the app.
-- [Status](fork/android/STATUS.md) — running state and open steps.
-- [Inventory](fork/android/INVENTORY.md) — the iOS screens, settings and actions the Android screens
-  follow.
-- [`android/README.md`](../android/README.md) — Gradle prerequisites (upstream's file with a fork note).
 
 ## Protocol and device references
 

@@ -3,10 +3,9 @@ import StrandAnalytics
 import StrandCore
 import WhoopStore
 
-// MARK: - The cycle, shared by iOS and the Android core
+// MARK: - The cycle
 //
-// Everything the cycle page knows, in one place both platforms compile: the iPhone app builds this file, and the
-// Android core links it through `Packages/NoopCoreJNI/Sources/NoopCore/Shared`. What a wearer logs is stored here
+// Everything the cycle page knows, in one place. What a wearer logs is stored here
 // (period starts and the day log under the isolated `noop-cycle` source), the nights are read into the phase engine
 // here, and the page's snapshot, the fertile-days estimate and the training pattern are worked out here. The screens
 // only word and draw it. Awareness only; none of it changes a score. The nights are fused and classified in the core

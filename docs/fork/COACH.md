@@ -86,17 +86,9 @@ Strand/Screens/
 `.environmentObject(model.coach)`. It owns the conversation list, the active conversation, streaming
 state, and every setting.
 
-**Android runs the same engine.** `Packages/NoopCoreJNI/Sources/NoopCore/Shared` links the
-`Strand/AI/` sources into the shared core, and the Android chat calls it through `coach.configure`,
-`coach.send` and `coach.state` (`android/…/core/CoreCoach.kt`): Kotlin hands in the settings and the key
-from its encrypted store, the core keeps the key in memory only, and the conversation history and plan
-book come from the same `CoachPlanStore`. Streaming goes through `streamedBytes(for:)` in `StrandCore`,
-because Android's Foundation has no `URLSession.bytes(for:)`. Android offers chat, conversation history,
-the plan book, goal and routine drafts, and Hevy drafts, through the Forge Compose screens
-(`ForgeCoach*.kt`, `ForgePlans.kt`). Its provider list is Anthropic, OpenAI, Google Gemini and a custom
-OpenAI-compatible server; **OpenRouter is not offered on Android**. There is no semantic Coach memory
-there: the on-device Nomic model ships in the iPhone app only (see the iOS Nomic runtime below), and
-Android retrieves by keyword. Running state: [`android/STATUS.md`](android/STATUS.md).
+**Android ran the same engine** until the Android app was removed on 2026-12-15: the bridge linked the
+`Strand/AI/` sources into the shared core. Streaming on platforms without `URLSession.bytes(for:)` goes
+through `streamedBytes(for:)` in `StrandCore`.
 
 ### The request path
 

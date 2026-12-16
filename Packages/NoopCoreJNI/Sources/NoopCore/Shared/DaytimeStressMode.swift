@@ -1,1 +1,0 @@
-../../../../../Strand/Data/DaytimeStressMode.swift

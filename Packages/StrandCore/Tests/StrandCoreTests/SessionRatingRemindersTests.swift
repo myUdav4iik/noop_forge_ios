@@ -55,7 +55,7 @@ final class SessionRatingRemindersTests: XCTestCase {
         XCTAssertEqual(candidate.fireTs, 10_800)
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<5 { root.deleteLastPathComponent() }
-        let file = root.appendingPathComponent("android/app/src/test/resources/training/rating-reminders.json")
+        let file = root.appendingPathComponent("Packages/StrandCore/Tests/Fixtures/training/rating-reminders.json")
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(pending)
         if ProcessInfo.processInfo.environment["NOOP_UPDATE_TRAINING_FIXTURES"] == "1" { try data.write(to: file) }

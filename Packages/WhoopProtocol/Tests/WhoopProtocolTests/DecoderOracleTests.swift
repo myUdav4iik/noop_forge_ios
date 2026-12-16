@@ -4,11 +4,9 @@ import XCTest
 /// GOLDEN DECODER ORACLE (lane-4 A8) , the Swift half of a shared Swift<->Kotlin drift guard.
 ///
 /// `Resources/decoder_oracle.json` is a fixture of REAL captured WHOOP type-47 HISTORICAL_DATA frames
-/// plus their expected decode. The IDENTICAL file is committed at
-/// `android/app/src/test/resources/decoder_oracle.json`, and `DecoderOracleTest.kt` runs the same
-/// assertions through the Kotlin `decodeHistorical`. Because both decoders are independent
-/// reimplementations of the same byte layout, decoding the same fixture and asserting the same output
-/// is what catches a one-sided edit (a moved offset / changed scaling on one platform only).
+/// plus their expected decode. Until 2026-12-15 an identical copy was asserted through the Kotlin
+/// `decodeHistorical` in the Android app; with that app removed, the fixture pins the Swift decoder alone, so a
+/// moved offset or a changed scaling fails here.
 ///
 /// The fixture was seeded from existing in-repo test vectors (Whoop4HistoricalV24HardwareTests,
 /// Whoop4HistoricalV25Tests, Whoop5HistoricalTests and their Kotlin twins), so every expected value is
@@ -342,32 +340,5 @@ final class DecoderOracleTests: XCTestCase {
             if ch.isUppercase { out.append("_"); out.append(Character(ch.lowercased())) } else { out.append(ch) }
         }
         return out
-    }
-
-    /// The Swift and Android copies of the oracle MUST be byte-identical, so neither platform can edit
-    /// its fixture without the other. Compares the bundled Swift resource against the Android source
-    /// copy (located relative to this test file). Skips gracefully if the Android tree isn't present
-    /// (e.g. a Swift-only checkout) rather than failing for the wrong reason.
-    func testOracleCopiesAreIdentical() throws {
-        let swiftURL = try XCTUnwrap(Bundle.module.url(forResource: "decoder_oracle", withExtension: "json"))
-        let swiftData = try Data(contentsOf: swiftURL)
-
-        // .../Packages/WhoopProtocol/Tests/WhoopProtocolTests/DecoderOracleTests.swift -> repo root
-        let here = URL(fileURLWithPath: #filePath)
-        let repoRoot = here
-            .deletingLastPathComponent()  // WhoopProtocolTests
-            .deletingLastPathComponent()  // Tests
-            .deletingLastPathComponent()  // WhoopProtocol
-            .deletingLastPathComponent()  // Packages
-            .deletingLastPathComponent()  // repo root
-        let androidURL = repoRoot
-            .appendingPathComponent("android/app/src/test/resources/decoder_oracle.json")
-
-        guard FileManager.default.fileExists(atPath: androidURL.path) else {
-            throw XCTSkip("android oracle copy not present at \(androidURL.path)")
-        }
-        let androidData = try Data(contentsOf: androidURL)
-        XCTAssertEqual(swiftData, androidData,
-                       "decoder_oracle.json copies differ , keep the Swift and Android copies in lockstep")
     }
 }

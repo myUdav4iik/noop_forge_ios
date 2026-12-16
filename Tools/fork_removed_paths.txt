@@ -1,0 +1,12 @@
+# Paths this fork removed on purpose that ryanbr/noop still carries. After `git merge upstream/main`,
+# `Tools/resolve-upstream-merge.py --apply` takes the fork's removal for every path listed here, whether
+# upstream modified it (a delete/modify conflict) or added a file beneath it. One path per line; a line
+# ending in / covers everything under that directory. Add a line in the same commit that removes the path.
+
+# The Android app and everything that existed only for it (removed 2026-12-15, docs/fork/decisions.md).
+android/
+.github/workflows/android.yml
+.github/workflows/android-release.yml
+.github/workflows/android-screens.yml
+.github/workflows/android-signing-check.yml
+Packages/NoopCoreJNI/

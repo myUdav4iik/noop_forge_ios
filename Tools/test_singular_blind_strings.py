@@ -5,9 +5,8 @@ What it looks like on screen: "Best series so far: 1 weeks" on the weekly-goal p
 build (2026-11-18). The string is "Best series so far: %lld weeks" with no plural form, so the only
 wording it has is the plural one, whatever the number says.
 
-Both platforms have the machinery and use it elsewhere: Android `<plurals>` and the String Catalog's
-`variations.plural`. This counts the places that do not, per platform, against a baseline that may
-only shrink.
+The String Catalog has the machinery and uses it elsewhere (`variations.plural`). This counts the
+places that do not, against a baseline that may only shrink.
 
 Counted only where the noun is governed by the string's ONLY number. "%lld of %lld days" is not a
 fault however small the first number gets: the noun belongs to the second one, and "1 of 4 nights"
@@ -28,11 +27,9 @@ from __future__ import annotations
 import json
 import re
 import unittest
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RES = ROOT / "android/app/src/main/res/values/strings.xml"
 CATALOGS = ("Strand/Resources/Localizable.xcstrings",
             "StrandiOSWidgets/Localizable.xcstrings",
             "Packages/StrandDesign/Sources/StrandDesign/Resources/Localizable.xcstrings")
@@ -49,17 +46,6 @@ NUMBER = re.compile(r"%(?:\d+\$)?(?:lld|llu|d|u)\b")
 def singular_blind(text: str) -> bool:
     """True when a count stands against a plural noun AND is the only number in the line."""
     return bool(COUNT.search(text)) and len(NUMBER.findall(text)) == 1
-
-
-def android_singular_blind() -> list[str]:
-    root = ET.parse(RES).getroot()
-    out = []
-    for el in root:
-        if el.tag != "string" or not el.get("name"):
-            continue
-        if singular_blind("".join(el.itertext())):
-            out.append(el.get("name"))
-    return sorted(out)
 
 
 def apple_singular_blind() -> list[str]:
@@ -89,32 +75,22 @@ def baseline() -> dict[str, int]:
 
 
 class SingularBlindTests(unittest.TestCase):
-    def test_neither_platform_grows_its_count(self):
+    def test_the_count_does_not_grow(self):
         allowed = baseline()
-        for name, found in (("android", android_singular_blind()), ("apple", apple_singular_blind())):
-            with self.subTest(platform=name):
-                self.assertIn(name, allowed, f"{name} has no baseline entry")
-                example = f" e.g. {found[0]}" if found else ""
-                self.assertLessEqual(
-                    len(found), allowed[name],
-                    f"{name}: {len(found)} string(s) put a count beside a plural noun with no "
-                    f"singular, allowance is {allowed[name]}.{example}")
+        found = apple_singular_blind()
+        self.assertIn("apple", allowed, "apple has no baseline entry")
+        example = f" e.g. {found[0]}" if found else ""
+        self.assertLessEqual(
+            len(found), allowed["apple"],
+            f"{len(found)} string(s) put a count beside a plural noun with no singular, allowance is "
+            f"{allowed['apple']}.{example}")
 
     def test_the_baseline_does_not_sit_above_what_is_there(self):
-        """An allowance left high after a repair stops the gate from guarding that platform."""
-        allowed = baseline()
-        self.assertEqual(len(android_singular_blind()), allowed["android"],
-                         "android: lower the baseline to what is left")
-        self.assertEqual(len(apple_singular_blind()), allowed["apple"],
-                         "apple: lower the baseline to what is left")
+        """An allowance left high after a repair stops the gate from guarding."""
+        self.assertEqual(len(apple_singular_blind()), baseline()["apple"], "lower the baseline to what is left")
 
     def test_the_repaired_streak_lines_stay_repaired(self):
         """The ones that were seen saying "1 weeks" on screen are a zero-tolerance set."""
-        android = set(android_singular_blind())
-        for name in ("forge_goals_best_weeks", "forge_goals_streak_weeks",
-                     "forge_goals_best_months", "forge_goals_streak_months"):
-            with self.subTest(name=name):
-                self.assertNotIn(name, android, f"{name} went back to a plain string")
         apple = set(apple_singular_blind())
         for key in ("Resources:Best series so far: %lld weeks", "Resources:%lld weeks in a row"):
             with self.subTest(key=key):

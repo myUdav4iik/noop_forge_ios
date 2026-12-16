@@ -102,10 +102,8 @@ still the best way to avoid wasted work — it's just not an enforced gate.
 
 The codebase is split into reusable Swift packages plus Apple app targets. The **macOS app is the
 reference implementation**; iOS/iPadOS ships as an unsigned IPA and source target; the optional
-Watch companion ships in the Full IPA. Android (restored in this fork on 2026-10-25, in testing) is a
-Kotlin/Compose shell under `android/` around the same Swift core, reached through
-`Packages/NoopCoreJNI`; see [`fork/android/STATUS.md`](fork/android/STATUS.md) and
-[`fork/AGENT_RULES.md`](fork/AGENT_RULES.md).
+Watch companion ships in the Full IPA. This fork has no Android app since 2026-12-15 (see
+[`ANDROID.md`](ANDROID.md) and [`fork/AGENT_RULES.md`](fork/AGENT_RULES.md)).
 
 ```
 Strand/
@@ -133,7 +131,6 @@ Strand/
 │   ├── PolarProtocol/          # Polar protocol/decode
 │   ├── StrandTraining/         # training catalogue, plans, workout engine
 │   ├── StrandCore/             # fork: shared app core (daily analysis, AnalysisRecipe, backup, …)
-│   ├── NoopCoreJNI/            # fork: Android JNI bridge (libNoopCore.so)
 │   ├── MuscleMap/              # SwiftUI muscle map (third-party, MIT)
 │   ├── SemanticMemory/         # local Coach memory index
 │   └── NoopLocalAccess/        # read-only local access (macOS)
@@ -714,9 +711,7 @@ Contributions toward these are welcome — open an issue to coordinate first.
   `WhoopProtocol/Resources/whoop_protocol.json` and the framing/CRC rules are language-agnostic, so
   the wire behavior is portable; the work is a Windows BLE stack + UI re-implementation that matches
   the shared packages' behavior.
-- **Android (testing).** A Kotlin/Compose shell around the shared Swift core (`Packages/StrandCore`
-  through `Packages/NoopCoreJNI`), restored 2026-10-25; Room is gone from the app since 2026-11-01. See
-  [`fork/android/STATUS.md`](fork/android/STATUS.md) and [`fork/android/TESTING.md`](fork/android/TESTING.md).
+- **Android (removed).** This fork's Android app was removed on 2026-12-15; see [`ANDROID.md`](ANDROID.md).
 - **iOS (unsigned release).** iOS is a first-class target — the `NOOPiOS` and
   `NOOPiOSWidgets` schemes (app target plus widgets, a Live Activity, and HealthKit), built against
   current code in Xcode. The fork publishes an intentionally unsigned IPA for AltStore and SideStore:

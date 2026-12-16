@@ -9,8 +9,8 @@ import FoundationNetworking
 // `docs/app-feed.json`, generated from the issues by `Tools/build_app_feed.py`. Nothing about the
 // reader is sent, there is no account, and the read happens when the page is opened, never on its own.
 //
-// Everything here is shared: Android reaches it through NoopCoreJNI, the Apple apps call it directly, so
-// the two platforms cannot disagree about what a status word means or how a title is clamped.
+// Everything here lives in the core, so every Apple app reads the same rules: what a status word means and
+// how a title is clamped.
 //
 // The file arrives over the network, and an installed app may read a file written by a much later
 // version of the generator, so this layer trusts nothing: unknown phases, areas and statuses drop the

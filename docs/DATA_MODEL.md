@@ -20,11 +20,8 @@ The persistence layer is the `WhoopStore` Swift package
 declares both platforms — `.iOS(.v16)` and `.macOS(.v13)`
 (`Packages/WhoopStore/Package.swift`) — and is UI-framework agnostic, so the same schema and
 storage code back both the released macOS app and iOS app (see
-`docs/IOS.md`). In this fork the Android app (in testing) uses the same store: since 2026-11-01 it
-keeps everything in the core's GRDB database (`<filesDir>/core/noop-core.sqlite`, opened in
-`android/…/core/SwiftCore.kt`) through the generated `CoreWhoopDao` (`Tools/gen_core_dao.py`), and
-Room is gone from the app, so every migration below runs on both platforms (see
-[`fork/android/CORE-ONLY-PLAN.md`](fork/android/CORE-ONLY-PLAN.md)).
+`docs/IOS.md`). (From 2026-11-01 until its removal on 2026-12-15, this fork's Android app used the same
+store through the shared core.)
 
 The macOS app target opens the database at a fixed, per-user location
 (`Strand/Collect/StorePaths.swift`):

@@ -10,8 +10,8 @@
 # CI at all, because the test target no longer compiled.
 #
 # (1) Local tests. No CI runs StrandTests or the package tests on a push (decisions 2026-09-30 and
-#     2026-10-10), and a red Android CI on main lands on whoever pushes next (Android plan D-7). Which legs
-#     a push needs (packages and every package built on them, the Apple apps, Android) is decided by
+#     2026-10-10). Which legs a push needs (packages and every package built on them, the Apple apps) is
+#     decided by
 #     Tools/local_tests_select.py, the same resolver local-tests.sh runs, so the two cannot disagree; the
 #     stamp must name each of those legs for the pushed tree.
 #
@@ -27,7 +27,7 @@
 #   Local-tests: skipped (<why the local run is not needed or not possible>)
 #   Main-CI: overridden (<why this push goes onto main as it is, e.g. it is the fix>)
 #
-#   git commit --amend --trailer "Main-CI: overridden (fixes the red Android CI of abc1234)"
+#   git commit --amend --trailer "Main-CI: overridden (fixes the red Swift Packages CI of abc1234)"
 #
 # The variables NOOP_SKIP_LOCAL_TESTS=1 and NOOP_ALLOW_RED_MAIN=1 used to do this silently; on their
 # own they now only explain how to leave the trace.

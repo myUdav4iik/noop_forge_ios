@@ -1,1 +1,0 @@
-../../../../../Strand/Screens/DataBasisWording.swift

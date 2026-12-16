@@ -174,8 +174,7 @@ if [ "$BAD" -ne 0 ]; then
   cat >&2 <<'EOF'
 
 core-linux: FAILED. core-linux.yml runs only for the paths it lists, and the package tests also read files
-outside Packages/ (Strand/ and StrandTests/ sources linked into NoopCoreJNI, the oracles under
-android/app/src/test/resources, docs/*.json). A failure in code this change did not touch can come from an
+outside Packages/ (docs/*.json, docs/*.xlsx). A failure in code this change did not touch can come from an
 earlier change to one of those that did not trigger the workflow: check their recent history before
 assuming it is this one.
 EOF

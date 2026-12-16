@@ -32,8 +32,8 @@ let package = Package(
         .testTarget(
             name: "WhoopStoreTests",
             dependencies: ["WhoopStore", "WhoopProtocol", "OuraProtocol"],
-            // schema_oracle.json — the shared Room<->GRDB schema fixture (#775). Byte-identical twin at
-            // android/app/src/test/resources/schema_oracle.json; SchemaOracleTests asserts they match.
+            // schema_oracle.json — the GRDB schema fixture (#775), once shared with Android's Room schema;
+            // SchemaOracleTests asserts the migrated schema against it.
             resources: [.process("Resources")]
         ),
     ]

@@ -6,7 +6,7 @@ embeds a question ("search_query: " prefix, mean pooling, first 256 dimensions, 
 `NomicEmbeddingContract` and `SemanticVector.normalizedTruncated`). A small softmax classifier over the five routes is
 trained on them, deterministically (zero start, fixed steps), and its weights go to
 Strand/AI/CoachRouteWeights.swift. The held-out questions under "tests" never train anything: their vectors go to
-Packages/NoopCoreJNI/Tests/NoopCoreTests/CoachRouteChecks.swift, where the tests route them.
+StrandTests/CoachRouteChecks.swift, where the tests route them.
 
 Needs a llama-embedding binary built from the pinned llama.cpp tag (Tools/bootstrap-nomic.sh) and the model file:
 
@@ -17,7 +17,7 @@ import argparse, base64, hashlib, json, math, pathlib, struct, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ROUTES = ROOT / "Tools/coach_routes/routes.json"
 WEIGHTS_OUT = ROOT / "Strand/AI/CoachRouteWeights.swift"
-CHECKS_OUT = ROOT / "Packages/NoopCoreJNI/Tests/NoopCoreTests/CoachRouteChecks.swift"
+CHECKS_OUT = ROOT / "StrandTests/CoachRouteChecks.swift"
 DIMS = 256
 SEP = "<#noop-sep#>"
 ROUTE_ORDER = ["history", "workouts", "catalog", "logs", "none"]

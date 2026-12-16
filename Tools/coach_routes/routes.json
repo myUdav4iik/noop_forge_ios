@@ -1,5 +1,5 @@
 {
-  "_comment": "Questions for the coach's meaning-based question routing (plan 2026-12-12, package 3), in every app language. 'anchors' train the classifier, 'tests' are held out and never train it. Tools/coach_routes/build_route_vectors.py embeds both with the shipped Nomic model and writes Strand/AI/CoachRouteWeights.swift and Packages/NoopCoreJNI/Tests/NoopCoreTests/CoachRouteChecks.swift.",
+  "_comment": "Questions for the coach's meaning-based question routing (plan 2026-12-12, package 3), in every app language. 'anchors' train the classifier, 'tests' are held out and never train it. Tools/coach_routes/build_route_vectors.py embeds both with the shipped Nomic model and writes Strand/AI/CoachRouteWeights.swift and StrandTests/CoachRouteChecks.swift.",
   "anchors": {
     "history": {
       "en": [

@@ -6,9 +6,9 @@ import XCTest
 ///
 /// `Resources/frame_integrity_oracle.json` holds one line per frame with the three values the two
 /// platforms must agree on: the verifier's FULL verdict, the rejection reason, and the historical
-/// metadata classification. The IDENTICAL file is committed at
-/// `android/app/src/test/resources/frame_integrity_oracle.json`, where `FrameIntegrityOracleTest.kt`
-/// asserts the same lines through the Kotlin `Framing.parseFrame` / `classifyHistoricalMeta`.
+/// metadata classification. An identical copy used to sit in the Android app, where `FrameIntegrityOracleTest.kt`
+/// asserted the same lines through Kotlin; the Android app and its Kotlin twin of this test were removed on 2026-12-15, so the fixture now pins the Swift
+/// verifier alone.
 ///
 /// Why a shared file rather than two per-platform suites: both platforms already had their own
 /// integrity tests, and both were green while the Kotlin ECG payload path still applied the older,
@@ -60,7 +60,6 @@ final class FrameIntegrityOracleTests: XCTestCase {
     }
 
     private static let oracleResource = "frame_integrity_oracle"
-    private static let androidCopy = "android/app/src/test/resources/frame_integrity_oracle.json"
 
     private func loadOracle() throws -> Oracle {
         let url = try XCTUnwrap(Bundle.module.url(forResource: Self.oracleResource, withExtension: "json"),
@@ -174,24 +173,5 @@ final class FrameIntegrityOracleTests: XCTestCase {
         XCTAssertTrue(metas.contains("complete"))
         XCTAssertTrue(metas.contains("other"))
         XCTAssertTrue(metas.contains { $0.hasPrefix("end(") })
-    }
-
-    func testOracleCopiesAreIdentical() throws {
-        let swiftURL = try XCTUnwrap(Bundle.module.url(forResource: Self.oracleResource, withExtension: "json"))
-        let swiftData = try Data(contentsOf: swiftURL)
-
-        // .../Packages/WhoopProtocol/Tests/WhoopProtocolTests/FrameIntegrityOracleTests.swift -> repo root
-        let repoRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()  // WhoopProtocolTests
-            .deletingLastPathComponent()  // Tests
-            .deletingLastPathComponent()  // WhoopProtocol
-            .deletingLastPathComponent()  // Packages
-            .deletingLastPathComponent()  // repo root
-        let androidURL = repoRoot.appendingPathComponent(Self.androidCopy)
-        guard FileManager.default.fileExists(atPath: androidURL.path) else {
-            throw XCTSkip("android oracle copy not present at \(androidURL.path)")
-        }
-        XCTAssertEqual(swiftData, try Data(contentsOf: androidURL),
-                       "frame_integrity_oracle.json copies differ — keep the Swift and Android copies in lockstep")
     }
 }

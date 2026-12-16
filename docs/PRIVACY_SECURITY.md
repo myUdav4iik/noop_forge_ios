@@ -40,7 +40,8 @@ biometric streams, and none of it needs an account:
 - **Hevy** (§1.1d): reads with your own key; writes a routine or workout only after you press a send button
   on a draft.
 - **Oura history import** (§1.1b): not compiled into a default build.
-- **Self-hosted push** (§1.5, Android only, Experimental): off by default, to an HTTPS endpoint you own.
+- **Self-hosted push** (§1.5, the removed Android app only, Experimental): off by default, to an HTTPS
+  endpoint you own.
 - **Apple Health and Health Connect** (§1.3): on-device hand-offs, not network paths.
 
 The AI Coach is off until you turn it on with your own API key; when you ask it a question it sends a
@@ -66,7 +67,7 @@ Coach, press a send button (a report, a wish, a donation, a Hevy draft), export 
 | Votes, wishes, problem reports, raw-motion donation (§1.1g; master switch on by default) | HTTPS POST to the service address the roadmap feed names | Only what you wrote or pressed send on; nothing without a press; no address in the feed means no request |
 | Open Food Facts and food packs (opt-in, §1.1h) | HTTPS GET to `world.openfoodfacts.org`, `search.openfoodfacts.org` or the fork's `food-packs` GitHub release | Barcode or country pack request; nothing about you |
 | Hevy (opt-in, §1.1d) | HTTPS REST, `api.hevyapp.com` | Your own Hevy workouts, exercises and routines in; a routine or workout draft out only after you press send on it |
-| Self-hosted push (Android only, Experimental, §1.5) | HTTPS to an endpoint you configure | One-way export of the record kinds you enabled; Wi-Fi only by default |
+| Self-hosted push (the removed Android app only, Experimental, §1.5) | HTTPS to an endpoint you configure | One-way export of the record kinds you enabled; Wi-Fi only by default |
 | Health Connect (Android, §1.3) | On-device | Android's Health Connect store ↔ NOOP, on the phone only |
 | Exercise media pack and ExerciseDB source (on request, §1.1e) | HTTPS download / GET | Public media archive or exercise definitions → device; no health payload |
 | Optional local access CLI (§1.4) | Local MCP over standard input/output | Bounded, read-only summaries from SQLite → the local client you launch |
@@ -90,16 +91,14 @@ media download (`Strand/Data/ExerciseMediaDownloader.swift`), the food pack down
 (`StrandiOS/Forge/Food/FoodPacksModel.swift`), and the release reader
 (`Strand/System/UpdateChecker.swift` and `Strand/System/UpdateAvailability.swift`). The Roadmap page's
 reads and writes are the exception to that list: they sit in `StrandCore` (`ProjectFeed.swift`,
-`ProjectService.swift`, `ProjectReport.swift`, `RawDonation.swift`), because Android runs the same code
-rather than reimplementing it. The Hevy lane
+`ProjectService.swift`, `ProjectReport.swift`, `RawDonation.swift`), because the Android app ran the same
+code until its removal (2026-12-15). The Hevy lane
 follows the same split as Oura: its HTTP lives in the app target, and `StrandImport` gained only a pure,
 network-free parser for Hevy's payload shapes.
-Two packages that the list above leaves out do hold network code, both shared with the Android app:
-`StrandCore` has the ExerciseDB request client (`ExerciseDBProviderClient`), the Roadmap page's file
-reader (`ProjectPageStore`) and writer (`ProjectService`), the Open Food Facts client (`FoodOnline.swift`)
-and `streamedBytes(for:)`, the
-data-task stand-in the Coach providers stream through on Android; `NoopCoreJNI` has Android's read-only
-Hevy client (`CoreHevyClient`) and compiles the `Strand/AI/` Coach sources for Android.
+One package that the list above leaves out does hold network code: `StrandCore` has the ExerciseDB request
+client (`ExerciseDBProviderClient`), the Roadmap page's file reader (`ProjectPageStore`) and writer
+(`ProjectService`), the Open Food Facts client (`FoodOnline.swift`) and `streamedBytes(for:)`, a data-task
+stand-in for platforms without `bytes(for:)` that the Apple apps do not use.
 The package manifests reference dependency *download* URLs that Swift Package Manager
 resolves at build time, never at runtime:
 
@@ -397,9 +396,10 @@ The returned summaries are personal health information. Once a local client rece
 client's storage, model, network, and retention behavior are outside NOOP's control. Only configure
 the CLI with a client you trust.
 
-### 1.5 The Android app (testing)
+### 1.5 The Android app (removed 2026-12-15)
 
-NOOP Forge for Android holds the `INTERNET` permission for the paths below and opens no other connection. The
+This section describes the Android APKs attached to releases before the Android app was removed. No new
+Android build is made. NOOP Forge for Android holds the `INTERNET` permission for the paths below and opens no other connection. The
 Forge screens and the shared Swift core they read (`Packages/NoopCoreJNI`, `Packages/StrandCore`) talk to the
 strap over Bluetooth and to the store on the phone; the core's network code is the Coach, Hevy, ExerciseDB, Roadmap and food requests listed here.
 
@@ -415,7 +415,7 @@ strap over Bluetooth and to the store on the phone; the core's network code is t
 | Self-hosted push (`com.noop.push`, Experimental) | Off by default; only to an HTTPS endpoint the wearer owns and configures (#1314), on Wi-Fi only unless the wearer allows other networks | One-way export of the record kinds the wearer enabled (heart-rate and R-R samples, events, battery, SpO₂, skin temperature, respiration, gravity, daily metrics, sleep sessions, workouts, journal) with a bearer token held in encrypted storage; nothing is read back and no receiver ships in this repository |
 
 Data at rest stays in the app's private storage: the shared core's store (`files/core/noop-core.sqlite`) and the
-strap log (`files/strap-log`). Since the core-only change (`docs/fork/android/CORE-ONLY-PLAN.md`) the app keeps
+strap log (`files/strap-log`). Since the core-only change (2026-11-01) the app keeps
 no Room database of its own; an older install's Room file is handed to the core once, then kept under a new name
 until the wearer deletes it in Settings or, at the latest, 30 days later. A `.noopbak` export goes only where the
 wearer saves it through the system picker. No analytics, crash reporting or telemetry is built in.

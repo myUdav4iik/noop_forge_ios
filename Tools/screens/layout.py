@@ -1,15 +1,15 @@
 """The artifact layout every capture writes and every reader (the scan, the screen-review skill) reads.
 
     artifacts/screens/<run>/
-        manifest.json                         # the run: every page x language x platform, and the iOS/Android pairs
+        manifest.json                         # the run: every page x language x platform
         <platform>/<lang>/<page folder>/
             texts.json                        # what the page showed: per appearance, per viewport, with bounds
             light-01.png, light-02.png, ...   # one per viewport (absent for text-only languages)
             dark-01.png, ...
 
-<platform> is ios or android; <lang> is the AppLanguageCatalog tag (zh is Simplified on both platforms), or a
-pseudo-locale (en-XA on Android, en-pseudo on iOS); <page folder> is the registry id with ':' replaced
-(`registry.dir_name`). Both platforms write the same texts.json, so the scan and the review read one format.
+<platform> is ios (runs from before the Android app was removed may also hold android); <lang> is the
+AppLanguageCatalog tag (zh is Simplified Chinese), or the pseudo-locale en-pseudo; <page folder> is the registry id
+with ':' replaced (`registry.dir_name`). The scan and the review read texts.json in one format.
 
     python3 -m screens.layout --manifest artifacts/screens/<run>    # rebuild manifest.json from the folders
 """
@@ -29,8 +29,7 @@ from . import registry  # noqa: E402
 
 SCHEMA = 1
 ARTIFACTS = registry.ROOT / "artifacts" / "screens"
-PRIVACY_NOTE = ("Captured from the demo seed (iOS --demo-data, the Android demo flavour): synthetic data, "
-                "no personal data.")
+PRIVACY_NOTE = ("Captured from the demo seed (iOS --demo-data): synthetic data, no personal data.")
 
 
 def page_dir(run_dir: Path, platform: str, lang: str, page_id: str) -> Path:

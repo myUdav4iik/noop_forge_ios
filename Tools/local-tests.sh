@@ -13,11 +13,9 @@
 # What runs is decided by Tools/local_tests_select.py (the same resolver the pre-push hook asks), from
 # the files that define it rather than from a list kept here:
 #   packages   `swift test` in every changed package AND every package that depends on it (read from the
-#              Package.swift files), including Tools/ packages with tests. Packages/NoopCoreJNI also runs
-#              when an app file linked into it (Sources/NoopCore/Shared, its StrandTests links) changes.
+#              Package.swift files), including Tools/ packages with tests.
 #   app        macOS `Strand` StrandTests + iOS `NOOPiOS` NOOPiOSTests on one named simulator, for the
 #              paths app-build.yml watches (a package change counts when the apps link that package).
-#   android    Gradle debug builds of both flavours + unit tests, for the paths android.yml watches.
 # `Tools/local_tests_select.py --base <base> --format explain` prints the selection and why.
 #
 # The iOS simulator is named, never generic (docs/fork/AGENT_RULES.md): NOOP_IOS_SIMULATOR, default
@@ -39,12 +37,12 @@ fi
 
 TREE="$(git rev-parse 'HEAD^{tree}')"
 
-# Sets APP=0|1, ANDROID=0|1 and the PACKAGES array (repo-relative package folders, dependencies first).
+# Sets APP=0|1 and the PACKAGES array (repo-relative package folders, dependencies first).
 SELECTION="$(python3 Tools/local_tests_select.py --base "$BASE" --head HEAD --format shell)"
 eval "$SELECTION"
 python3 Tools/local_tests_select.py --base "$BASE" --head HEAD --format explain | sed 's/^/local-tests: /'
 
-if [ "$APP" = 0 ] && [ "$ANDROID" = 0 ] && [ "${#PACKAGES[@]}" = 0 ]; then
+if [ "$APP" = 0 ] && [ "${#PACKAGES[@]}" = 0 ]; then
   echo "local-tests: no stamp needed since $BASE."
   exit 0
 fi
@@ -90,22 +88,6 @@ if [ "$APP" = 1 ]; then
     exit 1
   fi
   RAN+=("app")
-fi
-
-if [ "$ANDROID" = 1 ]; then
-  echo "local-tests: Android full and demo debug builds + unit tests"
-  export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}"
-  export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
-  # Two invocations, as in android.yml: in one, the unit-test task can be configured before the Room schema
-  # snapshot it reads exists on a fresh build directory. `--stop` afterwards, whatever the outcome: the
-  # Kotlin daemon alone holds up to 6 GB (AGENT_RULES, resources).
-  status=0
-  (cd android && ./gradlew --quiet assembleFullDebug assembleDemoDebug assembleFullDebugAndroidTest &&
-    python3 swift-core/check-apk-resources.py app/build/outputs/apk/full/debug/*.apk app/build/outputs/apk/demo/debug/*.apk &&
-    ./gradlew --quiet testFullDebugUnitTest) || status=$?
-  (cd android && ./gradlew --quiet --stop) || true
-  [ "$status" = 0 ] || exit "$status"
-  RAN+=("android")
 fi
 
 # Builds rewrite the String Catalogs; a stamp over a tree the build itself changed would be a lie.

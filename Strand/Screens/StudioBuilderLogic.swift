@@ -2,10 +2,9 @@ import Foundation
 import StrandCore
 import StrandTraining
 
-// The rules of the Training Studio's "Build it yourself" path and of the cards it shows, shared by the iPhone and
-// Android (2026-12-11): which card follows, when Next may be pressed, what the solver is asked, which way is chosen,
-// what is checked and what is stored. Moved out of the iPhone's builder views so Android's builder (NoopCoreJNI
-// `CoreStudioBuilder`, `CoreStudioGoals`) runs the same rules instead of a second copy. The views keep only drawing.
+// The rules of the Training Studio's "Build it yourself" path and of the cards it shows (2026-12-11): which card
+// follows, when Next may be pressed, what the solver is asked, which way is chosen, what is checked and what is
+// stored. Moved out of the iPhone's builder views, which keep only drawing.
 //
 // Analysis migration required: no. The builder carries the wearer's input; nothing derived changes.
 

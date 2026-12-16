@@ -5,11 +5,10 @@ import GRDB
 /// SHARED Room<->GRDB SCHEMA ORACLE — the Swift half of a cross-platform schema drift guard (#775).
 ///
 /// `Resources/schema_oracle.json` pins, for every table, the columns **in order** with their SQLite
-/// type affinity / NOT NULL / DEFAULT, the primary-key composition, and the explicit indices. The
-/// IDENTICAL file is committed at `android/app/src/test/resources/schema_oracle.json`, and
-/// `SchemaOracleTest.kt` asserts Room's generated schema against it. This half runs the real GRDB
-/// migrator into an in-memory database and asserts `PRAGMA table_info` / `index_list` against the
-/// same fixture.
+/// type affinity / NOT NULL / DEFAULT, the primary-key composition, and the explicit indices. Until the
+/// Android app was removed (2026-12-15) an identical copy was asserted against Room by `SchemaOracleTest.kt`;
+/// the `android*` fields below are what that side read. This test runs the real GRDB migrator into an
+/// in-memory database and asserts `PRAGMA table_info` / `index_list` against the fixture.
 ///
 /// Room and GRDB are independent reimplementations of one schema, so a migration added on one side
 /// can diverge until someone notices by hand — which already happened once (rrInterval's key was

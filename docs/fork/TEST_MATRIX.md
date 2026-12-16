@@ -2,7 +2,7 @@
 
 # Test matrix
 
-Which test suite runs where, read from the Package.swift manifests, `project.yml`, the Android source sets, the Python test files, `.github/workflows/*.yml` and `Tools/local-tests.sh`. `Tools/test_inventory.py` runs on every push (`tools-python.yml`) and fails when a suite runs nowhere, when an entry points at nothing, when an Android exclusion names no test, or when this file is stale.
+Which test suite runs where, read from the Package.swift manifests, `project.yml`, the Python test files, `.github/workflows/*.yml` and `Tools/local-tests.sh`. `Tools/test_inventory.py` runs on every push (`tools-python.yml`) and fails when a suite runs nowhere, when an entry points at nothing, or when this file is stale.
 
 A suite counts as running when push/PR CI, a `local-tests.sh` leg (required by `.githooks/pre-push` for a push to main) or a release gate runs it unfiltered. `local-tests.sh` runs a leg only when the change needs it (`Tools/local_tests_select.py`).
 
@@ -10,8 +10,6 @@ A suite counts as running when push/PR CI, a `local-tests.sh` leg (required by `
 
 | Suite | Kind | Push / PR CI | `local-tests.sh` (pre-push) | Release / testing build | Dispatch or schedule only |
 |---|---|---|---|---|---|
-| `android/app/src/androidTest` | Gradle device tests | – | – | – | **manual only** |
-| `android/app/src/test` | Gradle JVM unit tests | `android.yml` › build-and-test (DemoDebug, push main · PR, path-filtered)<br>`android.yml` › build-and-test (FullDebug, push main · PR, path-filtered) | `local-tests.sh` (FullDebug, for the paths android.yml watches) | `fork-release.yml` → `android.yml` › build-and-test (DemoDebug)<br>`fork-release.yml` → `android.yml` › build-and-test (FullDebug)<br>`fork-testing-build.yml` → `android.yml` › build-and-test (DemoDebug)<br>`fork-testing-build.yml` → `android.yml` › build-and-test (FullDebug) | – |
 | `Tools` | Python unittest | `tools-python.yml` › linux-capture (push main · PR) | – | `fork-release.yml` › checks<br>`fork-testing-build.yml` › checks | `prune-stale-branches.yml` › prune (filtered: named modules) |
 | `Tools/EcgPpgReference` | Python unittest | `tools-python.yml` › ecg-ppg-reference (push main · PR) | – | – | – |
 | `Tools/PatPressure` | Python unittest | – | – | – | **manual only** |
@@ -21,7 +19,6 @@ A suite counts as running when push/PR CI, a `local-tests.sh` leg (required by `
 | `Tools/test-workout-recording.sh` | shell harness | – | – | – | **manual only** |
 | `Tools/test-workout-speed-display.sh` | shell harness | – | – | – | **manual only** |
 | `Packages/MuscleMap` | swift test (MuscleMapTests) | – | `local-tests.sh` (when it or a package it depends on changes) | `publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
-| `Packages/NoopCoreJNI` | swift test (NoopCoreTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
 | `Packages/NoopLocalAccess` | swift test (NoopLocalAccessCoreTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
 | `Packages/OuraProtocol` | swift test (OuraProtocolTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
 | `Packages/PolarProtocol` | swift test (PolarProtocolTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
@@ -49,7 +46,6 @@ Allowed in `MANUAL_ONLY` of `Tools/test_inventory.py`, each with its reason.
 
 | Suite | Reason |
 |---|---|
-| `android/app/src/androidTest` | Needs an emulator or a device. Every Android leg builds it (assembleFullDebugAndroidTest), none can run it; `Tools/android-core-replay.sh` does, by hand. An emulator job is planned (I18N_CI_PLAN §5 item 5, owner decision E3); .github/workflows/android-screens.yml runs it on dispatch until its first runs are green. |
 | `Tools/PatPressure` | Research tooling for the PAT and blood-pressure feasibility question, no app code and no stored value depends on it; run by hand with `python3 Tools/PatPressure/run_tests.py` while that research is open. |
 | `Tools/test-gps-recorder.sh` | Fast standalone loop (swiftc + XCTest, macOS) over app files and a StrandTests file that the Strand scheme runs anyway (local-tests.sh, app-build.yml). |
 | `Tools/test-gps-route.sh` | Fast standalone loop over GpsRouteMathTests, which the Strand scheme runs anyway. |
@@ -63,51 +59,27 @@ Allowed in `MANUAL_ONLY` of `Tools/test_inventory.py`, each with its reason.
 
 | Workflow | File | Push path filter |
 |---|---|---|
-| Android CI | `android.yml` | `android/**`, `.github/workflows/android.yml`, `project.yml`, `Packages/**`, `Strand/**`, `Tools/parity_cases/**` |
-| Core Linux | `core-linux.yml` | `Packages/**`, `Strand/**`, `StrandTests/**`, `Tools/parity_cases/**`, `android/app/src/test/resources/**`, `android/app/src/main/java/com/noop/data/CoreWhoopDao.kt`, `docs/roadmap.json`, `docs/app-feed.json`, `docs/lift-log-program-template.xlsx`, `Tools/core-linux.sh`, `.github/workflows/core-linux.yml` |
+| Core Linux | `core-linux.yml` | `Packages/**`, `docs/roadmap.json`, `docs/app-feed.json`, `docs/lift-log-program-template.xlsx`, `Tools/core-linux.sh`, `.github/workflows/core-linux.yml` |
 | i18n Coverage | `i18n-coverage.yml` | every push |
 | Source Hygiene | `source-hygiene.yml` | every push |
 | Tools Python CI (Windows) | `tools-python-windows.yml` | `Tools/linux-capture/**`, `.github/workflows/tools-python-windows.yml` |
 | Tools Python CI | `tools-python.yml` | every push |
 
-## Android test exclusions
-
-Read from `android/app/build.gradle.kts` (every list passed to `excludeTestsMatching`).
-
-| List | Entry | Status |
-|---|---|---|
-| `forkAppleSiliconUlpTests` | `com.noop.analytics.RecoveryDriversTest.driverPointRoundingUsesNearestWithHalfTiesAwayFromZero` | ok |
-| `forkAppleSiliconUlpTests` | `com.noop.analytics.RecoveryDriversTest.issue51NegativeHalfTieUsesDefaultArg8WithoutChangingScoreOrDriverFields` | ok |
-| `forkRetiredParityTests` | `com.noop.ui.CoachStaleTranscriptSurfaceTest.ios retires the stale transcript between the restore and the brief` | ok |
-| `forkRetiredParityTests` | `com.noop.ui.CoachStaleTranscriptSurfaceTest.the ios scheduled brief dates the transcript it creates` | ok |
-| `forkRetiredParityTests` | `com.noop.ui.StressPersonalBaselineSurfaceTest.Apple detail and both Today implementations share the selected lens` | ok |
-| `forkRetiredParityTests` | `com.noop.ui.Spo2MissingCaptionTest.captionsMatchTheSwiftCatalogueWordForWord` | ok |
-| `forkRetiredParityTests` | `com.noop.ble.OuraInterruptedDrainCursorTest.swift commits an interrupted drain cursor at both teardowns` | ok |
-| `forkRetiredParityTests` | `com.noop.ble.OuraInterruptedDrainCursorTest.swift commits after the hypnogram flush, never before it` | ok |
-| `forkRetiredParityTests` | `com.noop.ble.OuraInterruptedDrainCursorTest.swift commits before the driver is torn down` | ok |
-| `forkRetiredParityTests` | `com.noop.ble.OuraInterruptedDrainCursorTest.swift helper commits only mid-drain and only with banked progress` | ok |
-| `forkRetiredParityTests` | `com.noop.widget.StressWidgetStoredGateTest.theAppleProducerUsesTheUnionWitness` | ok |
-
 ## Skips
 
-Calls that skip a test at run time (`XCTSkip`, Kotlin `assume…`/`@Ignore`, Python `skip…`), per file. A new one changes this file, so it shows in review.
+Calls that skip a test at run time (`XCTSkip`, Python `skip…`), per file. A new one changes this file, so it shows in review.
 
 | File | Count |
 |---|---|
-| `Packages/NoopCoreJNI/Tests/NoopCoreTests/CoreAcknowledgementsTests.swift` | 1 |
-| `Packages/NoopCoreJNI/Tests/NoopCoreTests/RealDataLabPassTests.swift` | 1 |
 | `Packages/StrandCore/Tests/StrandCoreTests/EnergyRealDataComparisonTests.swift` | 1 |
 | `Packages/StrandCore/Tests/StrandCoreTests/ProjectFeedTests.swift` | 1 |
 | `Packages/StrandCore/Tests/StrandCoreTests/RawHistoryArchiveReplayTests.swift` | 2 |
 | `Packages/StrandImport/Tests/StrandImportTests/XiaomiBandImporterTests.swift` | 1 |
-| `Packages/WhoopProtocol/Tests/WhoopProtocolTests/DecoderOracleTests.swift` | 1 |
-| `Packages/WhoopProtocol/Tests/WhoopProtocolTests/FrameIntegrityOracleTests.swift` | 2 |
-| `Packages/WhoopProtocol/Tests/WhoopProtocolTests/Whoop5RawOpticalTests.swift` | 2 |
-| `Packages/WhoopStore/Tests/WhoopStoreTests/AndroidDaoColumnsTests.swift` | 1 |
+| `Packages/WhoopProtocol/Tests/WhoopProtocolTests/FrameIntegrityOracleTests.swift` | 1 |
+| `Packages/WhoopProtocol/Tests/WhoopProtocolTests/Whoop5RawOpticalTests.swift` | 1 |
 | `Packages/WhoopStore/Tests/WhoopStoreTests/BackupSettingsTests.swift` | 1 |
 | `Packages/WhoopStore/Tests/WhoopStoreTests/CompactPushedStreamsBenchTests.swift` | 1 |
 | `Packages/WhoopStore/Tests/WhoopStoreTests/CompactSampleLayoutBenchTests.swift` | 1 |
-| `Packages/WhoopStore/Tests/WhoopStoreTests/HostWriteTrackerTests.swift` | 1 |
 | `StrandTests/AlarmWakeTimeLabellingTests.swift` | 1 |
 | `StrandTests/EnergyRefreshWindowTests.swift` | 3 |
 | `StrandTests/ImportInboxCleanupTests.swift` | 1 |
@@ -118,20 +90,4 @@ Calls that skip a test at run time (`XCTSkip`, Kotlin `assume…`/`@Ignore`, Pyt
 | `StrandiOSTests/NomicTextEmbeddingProviderTests.swift` | 1 |
 | `Tools/MemoryBench/Tests/memorybenchTests/SplitTests.swift` | 1 |
 | `Tools/test_compare_analysis_snapshots.py` | 2 |
-| `Tools/test_home_i18n.py` | 1 |
-| `Tools/test_i18n_audit.py` | 1 |
-| `Tools/test_project_limits.py` | 2 |
-| `Tools/test_roadmap_feed.py` | 1 |
-| `android/app/src/test/java/com/noop/BuildIdentityTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/analytics/agreement/HrvFreqAgreementTest.kt` | 2 |
-| `android/app/src/test/java/com/noop/analytics/agreement/HrvGoldAgreementTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/analytics/agreement/HrvOpticalRobustnessTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/analytics/agreement/RealDataRundownTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/analytics/agreement/RecoveryAgreementTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/protocol/CommandCatalogueTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/protocol/DecoderOracleTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/protocol/EventCatalogueTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/protocol/FrameIntegrityOracleTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/protocol/Whoop5RawOpticalTest.kt` | 1 |
-| `android/app/src/test/java/com/noop/ui/GermanLocalizationTest.kt` | 2 |
-| `android/app/src/test/java/com/noop/ui/ResolvedSeriesCallSiteAuditTest.kt` | 1 |
+| `Tools/test_project_limits.py` | 1 |

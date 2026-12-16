@@ -95,14 +95,10 @@ switching between forks, and restore with the same or a newer build of the same 
 
 ## Is there an Android version?
 
-Yes, since 13.0 (28 November 2026). The Android app runs on the same shared Swift core as the iPhone and
-Mac apps (scores, analysis, imports and backup are computed by the same code), with Android's own Bluetooth
-layer and screens. It needs Android 8.0 or later; the APK is attached to each
-[release](https://github.com/DX23876/noop_forge/releases). It is the youngest platform and has met far fewer
-phones than the Apple apps, so a problem report with the strap log helps a lot:
-[docs/fork/android/TESTING.md](fork/android/TESTING.md). What is still unverified on a real strap:
-[docs/fork/android/STATUS.md](fork/android/STATUS.md). Android has Health Connect instead of Apple Health,
-and a **Classic screens** row in Settings → About that switches back to the earlier screens.
+Not any more. NOOP Forge shipped an Android app from 13.0 (28 November 2026) and removed it on 2026-12-15;
+new releases carry no APK, and the APKs attached to earlier releases receive no fixes. For an Android app
+for WHOOP straps, see [RyanBR's upstream NOOP](https://github.com/ryanbr/noop). Details:
+[ANDROID.md](ANDROID.md).
 
 ## Should I update my WHOOP 5.0 or MG firmware?
 

@@ -4,10 +4,9 @@ import StrandAnalytics
 // AppMessages.swift — the app's one list of messages (backlog plan "Nachrichtenseite", step A). Every message the
 // app raises by itself, on either phone, is one `AppMessageKind` with one priority, one lifetime and one place it
 // leads to; the words are written here, once, so the iPhone and Android say the same thing; the list a phone keeps
-// is one `AppMessageInbox`, stored as JSON under `AppMessageInbox.key` (UserDefaults, SharedPreferences).
+// is one `AppMessageInbox`, stored as JSON under `AppMessageInbox.key` (UserDefaults).
 //
-// Shared with the core (`NoopCoreJNI/Sources/NoopCore/Shared`), so it holds no app type: destinations are the plain
-// route keys both shells already know.
+// It holds no app type: destinations are plain route keys.
 
 /// How much a message asks of the wearer, which decides whether it may become a notification at all.
 enum AppMessagePriority: String, Codable, CaseIterable, Sendable {

@@ -13,8 +13,7 @@ import WhoopStore
 // The Training Studio's one app-side model: it loads the active plan and the athlete profile, asks the core for
 // strategies, validation, the audit and the forecast, and stores and activates plans. Every decision is the core's
 // (`PlanSolver`, `PlanValidator`, `PlanAudit`, `PlanSimulation`, `StudioPlanSync`); this file only carries values
-// between the store and the screens. It is shared: the iPhone's Studio pages hold one, and Android's shell reaches the
-// same one through `CoreStudio` (NoopCoreJNI), with the core's reader answering `StudioRepository` (2026-12-11).
+// between the store and the screens. The iPhone's Studio pages hold one (2026-12-11).
 //
 // Analysis migration required: no.
 

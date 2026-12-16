@@ -2,13 +2,12 @@
 """Find English on screens that should show another language (docs/fork/I18N_CI_PLAN.md §3.3), and text that
 skipped every translation table in a pseudo-locale run (§3.2).
 
-Reads the visible texts a capture wrote (Tools/screens: artifacts/screens/<run>/<platform>/<lang>/<page>/texts.json,
-the same format from Android and iOS) and compares them with every English source the app has:
+Reads the visible texts a capture wrote (Tools/screens: artifacts/screens/<run>/<platform>/<lang>/<page>/texts.json)
+and compares them with every English source the app has:
 
-- Android resources (`res/values/*.xml`) and their translations (`values-<qualifier>/`);
 - every String Catalog (`*.xcstrings`), English values and translations;
-- the core's keys (`String(localized:)` in the shared Swift packages), which Android shows through the core's
-  tables built from the catalogs, so a catalog text whose key the core uses is reported with origin `core`.
+- the core's keys (`String(localized:)` in the shared Swift packages), so a catalog text whose key the core uses
+  is reported with origin `core`.
 
 A visible text in language X is a finding when
 
@@ -16,17 +15,17 @@ A visible text in language X is a finding when
   "%lld days left") and is not also a translation into X of some other string;
 - english-words: it contains a word of the English sources that no translation into X uses (so X says it
   differently), e.g. a composed sentence or a hard-coded literal;
-- not-pseudo (en-XA on Android, en-pseudo on iOS): a word the pseudo-locale did not transform, which therefore
+- not-pseudo (en-pseudo): a word the pseudo-locale did not transform, which therefore
   came from no table: hard-coded, composed in code, or from the core without a table.
 
 Exempt: words and texts the glossary keeps in English for X (docs/fork/i18n/glossary.json), echoes allowed
-per key in Tools/i18n_allow.json, the screen-specific exemptions in Tools/screens/scan_allow.json, resources
-marked translatable="false" and catalog entries with shouldTranslate=false, and text without letters.
+per key in Tools/i18n_allow.json, the screen-specific exemptions in Tools/screens/scan_allow.json, catalog
+entries with shouldTranslate=false, and text without letters.
 The glossary and the allowlist are read tolerantly: when one is missing or unreadable the scan says so and
 runs with what it has.
 
     python3 Tools/i18n_screen_scan.py artifacts/screens/<run>                 # every platform and language
-    python3 Tools/i18n_screen_scan.py artifacts/screens/<run> --platform android --langs "de ru" --fail
+    python3 Tools/i18n_screen_scan.py artifacts/screens/<run> --platform ios --langs "de ru" --fail
     python3 Tools/i18n_screen_scan.py <run> --out report.json --suggest-allow  # entries to triage into scan_allow
 
 Exit 1 with --fail when a finding is not covered by an exemption.
@@ -47,11 +46,10 @@ sys.path.insert(0, str(ROOT / "Tools"))
 
 from screens import languages, layout  # noqa: E402
 
-ANDROID_CATALOG = "android/app/src/main/res"     # the catalog name Tools/i18n_audit.py gives Android
 GLOSSARY = Path("docs/fork/i18n/glossary.json")
 I18N_ALLOW = Path("Tools/i18n_allow.json")
 SCAN_ALLOW = Path("Tools/screens/scan_allow.json")
-CORE_PACKAGES = ("StrandCore", "StrandAnalytics", "StrandTraining", "StrandImport", "WhoopStore", "NoopCoreJNI")
+CORE_PACKAGES = ("StrandCore", "StrandAnalytics", "StrandTraining", "StrandImport", "WhoopStore")
 SKIP_DIRS = {".build", "build", "DerivedData", "artifacts", "node_modules", ".git", ".gradle"}
 
 # printf placeholders on both platforms, String Catalog substitutions, App Intents parameters (as the audit).
@@ -97,7 +95,7 @@ def skeleton(text: str) -> str:
 
 @dataclass(frozen=True)
 class Source:
-    origin: str        # android, catalog or core
+    origin: str        # catalog or core
     catalog: str       # ANDROID_CATALOG or the catalog's repo-relative path
     key: str
     english: str
@@ -199,78 +197,6 @@ class Sources:
 
 # --- reading the sources --------------------------------------------------------------------------------------
 
-_ANDROID_UNESCAPES = {"n": "\n", "t": "\t", "'": "'", '"': '"', "@": "@", "?": "?", "\\": "\\"}
-
-
-def android_unescape(raw: str) -> str:
-    text = raw.strip()
-    if len(text) >= 2 and text.startswith('"') and text.endswith('"'):
-        text = text[1:-1]
-    out, i = [], 0
-    while i < len(text):
-        ch = text[i]
-        if ch == "\\" and i + 1 < len(text):
-            nxt = text[i + 1]
-            if nxt == "u" and re.fullmatch(r"[0-9A-Fa-f]{4}", text[i + 2:i + 6] or ""):
-                out.append(chr(int(text[i + 2:i + 6], 16)))
-                i += 6
-                continue
-            out.append(_ANDROID_UNESCAPES.get(nxt, nxt))
-            i += 2
-            continue
-        out.append(ch)
-        i += 1
-    return "".join(out)
-
-
-def android_folder(folder: Path) -> tuple[dict[str, list[str]], set[str]]:
-    """{resource name: displayed forms} of every string, plural and array in one values folder, and the names
-    marked translatable="false"."""
-    forms: dict[str, list[str]] = {}
-    fixed: set[str] = set()
-    for path in sorted(folder.glob("*.xml")):
-        try:
-            root = ET.parse(path).getroot()
-        except ET.ParseError:
-            continue
-        for el in root:
-            name = el.get("name")
-            if not name or el.tag not in ("string", "plurals", "string-array"):
-                continue
-            if el.get("translatable") == "false":
-                fixed.add(name)
-            if el.tag == "string":
-                values = ["".join(el.itertext())]
-            else:
-                values = ["".join(item.itertext()) for item in el.findall("item")]
-            forms[name] = [android_unescape(v) for v in values]
-    return forms, fixed
-
-
-def load_android(sources: Sources, res: Path, rel: str, qualifiers: dict[str, str]) -> None:
-    if not (res / "values").is_dir():
-        sources.notes.append(f"no Android resources at {res}")
-        return
-    base, fixed = android_folder(res / "values")
-    for name, values in base.items():
-        if name in fixed:
-            sources.fixed.update(fold(v) for v in values)
-            continue
-        for v in values:
-            sources.add_english(Source("android", rel, name, v))
-    for lang, qualifier in qualifiers.items():
-        folder = res / f"values-{qualifier}"
-        if not folder.is_dir():
-            continue
-        translated, _ = android_folder(folder)
-        for name, values in translated.items():
-            english = base.get(name)
-            if not english or name in fixed:
-                continue
-            for i, v in enumerate(values):
-                sources.add_translation(lang, english[min(i, len(english) - 1)], v)
-
-
 def leaf_units(node, path: tuple[str, ...] = ()):
     if not isinstance(node, dict):
         return
@@ -342,9 +268,7 @@ def load_sources(root: Path = ROOT) -> Sources:
     sources = Sources()
     offered = languages.offered((root / languages.CATALOG.relative_to(languages.routes.ROOT)).read_text(encoding="utf-8"))
     apple_langs = [l.apple_code for l in offered if l.tag != "en"]
-    qualifiers = {l.apple_code: l.android_qualifier for l in offered if l.tag != "en" and l.android_qualifier}
     sources.core_skeletons = core_keys(root / "Packages")
-    load_android(sources, root / ANDROID_CATALOG, ANDROID_CATALOG, qualifiers)
     for path in catalogs(root):
         load_catalog(sources, path, path.relative_to(root).as_posix(), apple_langs)
     return sources
@@ -458,7 +382,7 @@ def load_exemptions(root: Path, sources: Sources, apple_langs: list[str]) -> Exe
             ex.echo.setdefault(lang, set()).update(fold(t) for t in texts)
     scan = _read_json(root / SCAN_ALLOW, "screen-scan exemptions", ex.notes) or {}
     for raw in scan.get("words") or []:
-        # scan_allow names languages as the reports do (zh, en-XA); the kept words are keyed by catalog code.
+        # scan_allow names languages as the reports do (zh, en-pseudo); the kept words are keyed by catalog code.
         for lang in (_langs_of(raw.get("lang", "*")) or {"*"}):
             ex.keep.setdefault(lang if lang == "*" else table_lang(lang), set()).add(raw["word"])
     for raw in scan.get("texts") or []:
@@ -492,8 +416,6 @@ def guess_origin(platform: str, srcs: list[Source]) -> str:
     origins = {s.origin for s in srcs}
     if not origins:
         return "runtime"
-    if platform == "android":
-        return "android" if "android" in origins else "core"
     if "core" in origins:
         return "core"
     return "catalog" if "catalog" in origins else "runtime"
@@ -531,11 +453,11 @@ def check_text(text: str, lang: str, platform: str, sources: Sources, ex: Exempt
 
 
 def check_pseudo(shown: str, lang: str, platform: str, sources: Sources, ex: Exemptions) -> dict | None:
-    """In a pseudo-locale every table text is transformed (bracketed and accented on Android; doubled and
-    accented on iOS). A plain ASCII word outside the brackets came from no table."""
+    """In the pseudo-locale every table text is transformed (doubled and accented). A plain ASCII word outside
+    the brackets came from no table."""
     rest = PSEUDO_BRACKETS.sub(" ", shown)
     rest = ex.strip_kept(rest, lang)
-    plain = [w for w in dict.fromkeys(ASCII_WORD.findall(rest)) if len(w) >= (2 if platform == "android" else MIN_WORD)]
+    plain = [w for w in dict.fromkeys(ASCII_WORD.findall(rest)) if len(w) >= MIN_WORD]
     if not plain:
         return None
     srcs = sources.english.get(fold(rest), []) or [p.source for p in match_patterns(norm(rest), sources.patterns) if p.source]
@@ -623,8 +545,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="+", type=Path, help="run folders (artifacts/screens/<run>) or texts.json files")
     ap.add_argument("--root", type=Path, default=ROOT, help="repository whose sources and exemptions to read")
-    ap.add_argument("--platform", choices=("ios", "android"), action="append", help="only this platform (repeatable)")
-    ap.add_argument("--langs", default="", help="only these languages, e.g. 'de ru en-XA'")
+    ap.add_argument("--platform", choices=("ios",), action="append", help="only this platform (repeatable)")
+    ap.add_argument("--langs", default="", help="only these languages, e.g. 'de ru en-pseudo'")
     ap.add_argument("--out", type=Path, help="write the report as JSON here")
     ap.add_argument("--fail", action="store_true", help="exit 1 when a finding is not exempt")
     ap.add_argument("--max-print", type=int, default=60, help="findings printed per platform/language")

@@ -4,8 +4,8 @@ The review is done by cheap subagents, each looking at a few pages' screenshots 
 module decides what each one sees and checks what each one returns, so the model only judges pictures.
 
     python3 -m screens.review batches artifacts/screens/<run> [--langs "de ru pl zh"] [--max-images 24]
-        -> <run>/review/batches.json: per batch, the pages (one page x language, iOS and Android side by side)
-           with the absolute paths of their screenshots
+        -> <run>/review/batches.json: per batch, the pages (one page x language) with the absolute paths of their
+           screenshots
     python3 -m screens.review merge artifacts/screens/<run>
         -> reads <run>/review/batch-NN.json (each subagent's answer, saved as returned), checks it against the
            schema and the batch it was given, and writes <run>/review/review.json: every finding by page id
@@ -14,8 +14,8 @@ A subagent's answer (FINDINGS_SCHEMA in the skill):
 
     {"batch": "batch-01",
      "pages": [{"page": "tab:today", "lang": "de",
-                "findings": [{"check": "truncated", "severity": "major", "platform": "android",
-                              "image": "android/de/tab_today/light-02.png", "where": "second card, title",
+                "findings": [{"check": "truncated", "severity": "major", "platform": "ios",
+                              "image": "ios/de/tab_today/light-02.png", "where": "second card, title",
                               "text": "Erholungsverl...", "description": "title cut off with an ellipsis"}]}]}
 
 English words on a translated screen are not a check here: Tools/i18n_screen_scan.py finds them from the texts.
@@ -45,11 +45,9 @@ CHECKS = {
               "text that cannot be read against its background",
     "wrong-language-look": "the page as a whole does not look like the run's language: another script, a block "
                            "in another language (single English words are the text scan's job, not this one)",
-    "platform-diff": "iOS and Android show the same page differently: a section, card, control or value one "
-                     "has and the other lacks, or a different order",
 }
 SEVERITIES = ("major", "minor")
-PLATFORMS = ("ios", "android", "both")
+PLATFORMS = ("ios",)
 DEFAULT_LANGS = "de ru pl zh"
 
 
@@ -197,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("batches", help="split a run's screenshots into review batches")
     b.add_argument("run", type=Path)
     b.add_argument("--langs", default=DEFAULT_LANGS, help="languages to review ('all' for every one)")
-    b.add_argument("--platforms", default="ios android")
+    b.add_argument("--platforms", default="ios")
     b.add_argument("--max-images", type=int, default=24)
     m = sub.add_parser("merge", help="check and merge the subagents' answers")
     m.add_argument("run", type=Path)

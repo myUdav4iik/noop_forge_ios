@@ -20,8 +20,8 @@
 # that is green because it did not run.
 #
 # That paragraph was already here, and a `Tools/**` filter was reinstated underneath it anyway, on the
-# Windows runner's cost. It cost the same thing a second time on 2026-09-24: an Android-only commit
-# changed a padding `test_home_i18n.py` asserts on, this job did not run, and main carried a red suite
+# Windows runner's cost. It cost the same thing a second time on 2026-09-24: a commit outside Tools/
+# (then to the Android app, since removed) changed a padding `test_home_i18n.py` asserts on, this job did not run, and main carried a red suite
 # through nine merges until a commit that happened to touch Tools/ finally tripped it. One of those
 # merges was an outside contributor's.
 #
@@ -65,36 +65,6 @@ jobs:
         # all invalidate it. The runner requires the exact roster and no skips.
         # This does not validate sensor hardware or the optional Swift HR control;
         # PpgHr itself is covered by the separate Swift package test workflow.
-
-  # Per-commit iOS/Android gate (docs/fork/AGENT_RULES.md, "iOS and Android stay equal"). The commit-msg
-  # hook runs the same check locally; this catches a clone without hooks. It reads only paths and
-  # messages, so it needs the full history of the pushed range, not the app sources.
-  platform-parity:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Check that pushed iOS screen changes carry their Android side
-        env:
-          BEFORE: ${{ github.event.before }}
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          if [ -n "$BASE_REF" ]; then
-            range="origin/$BASE_REF..HEAD"
-          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            range="$BEFORE..HEAD"
-          else
-            # A dispatch, or a push whose old tip is unknown: check the last commit only and say so.
-            echo "::notice::no known base for this run; checking HEAD only"
-            range="HEAD~1..HEAD"
-          fi
-          python3 Tools/check_platform_parity.py --check-map
-          python3 Tools/check_platform_parity.py --range "$range"
-          python3 Tools/check_platform_parity.py --debt
 
   linux-capture:
     runs-on: ubuntu-latest

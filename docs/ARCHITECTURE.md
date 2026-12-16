@@ -113,8 +113,7 @@ StrandTests/, StrandiOSTests/   unit tests for the macOS and iOS app targets
 
 Packages/                       Swift packages (section 3)
 
-android/                        Kotlin/Compose shell over the shared Swift core (section 2.1)
-Tools/                          Python and shell tooling (local-tests.sh, gen_core_dao.py, i18n_audit.py, …)
+Tools/                          Python and shell tooling (local-tests.sh, i18n_audit.py, …)
                                 and Swift tools: Backfill, SleepBench, SleepPSG, EnergyBench, ActivityBench, …
 docs/                           documentation; docs/fork/ holds fork-only guides, decisions and release notes
 ```
@@ -135,36 +134,16 @@ Schemes: `Strand`, `NOOPiOS`, `NOOPWatch`. `BUNDLE_ID_PREFIX` defaults to `com.n
 `Config/BundleId.xcconfig` and is overridden in the gitignored `Config/BundleIdSecrets.xcconfig`.
 The app targets link the local packages `WhoopProtocol`, `WhoopStore`, `StrandAnalytics`, `StrandCore`,
 `StrandTraining`, `MuscleMap`, `StrandImport`, `StrandDesign`, `SemanticMemory`, `OuraProtocol` and
-`PolarProtocol`, plus the exact-pinned `MarkdownUI` and `ZIPFoundation`. `NoopLocalAccess` and
-`NoopCoreJNI` are not linked into any Apple app target.
+`PolarProtocol`, plus the exact-pinned `MarkdownUI` and `ZIPFoundation`. `NoopLocalAccess` is not linked
+into any Apple app target.
 
 The released iOS/iPadOS app is `NOOPiOS` with its widget extension and the optional Watch companion. Package
 manifests declare their real platform floors individually.
 
 ### 2.2 Android
 
-Android in this fork is a Kotlin shell around the same Swift core, not an independent reimplementation.
-`android/swift-core/build-swift-core.sh` cross-compiles `Packages/NoopCoreJNI` (with `StrandCore` and
-the packages below it) into `libNoopCore.so` using the Swift SDK for Android, and the app calls it
-through JNI (`com.noop.core`: `SwiftCore.kt` and the `Core*` facades).
-
-- **Storage.** Android stores only in the core's GRDB database
-  (`<filesDir>/core/noop-core.sqlite`), through `com.noop.data.CoreWhoopDao`, which
-  `Tools/gen_core_dao.py` generates from the annotated DAO declarations (`WhoopDao.kt`,
-  `DeviceRegistryDao.kt`). The `@Entity`/`@Dao` annotations in `DaoAnnotations.kt` are the app's own and
-  are read only by that script; there are no Room entities, DAOs or migrations. Room remains only as a
-  transitive dependency of WorkManager. A schema change is a `WhoopStore` migration that both platforms run.
-- **What stays in Kotlin.** The Bluetooth transport and its frame decoding, Android services (alarms,
-  notifications, widgets, location, push), the Compose UI (`com.noop.ui`, with the Forge screens in
-  `com.noop.ui.forge`) and presentation helpers. Scoring, analytics, import, backup and any other
-  computation belong in the packages and reach Android through `NoopCoreJNI`.
-- **Kotlin source layout** (`android/app/src/main/java/com/noop/`): `ble`, `core` (the JNI facades),
-  `data`, `ingest`, `analytics`, `protocol`, `ui`, `widget`, `alarm`, `notif`, `location`, `oura`, `polar`,
-  `push`, `ai`, `testcentre`, `update`. The directory names say where code sits, not which of it still
-  computes in Kotlin; [`fork/android/STATUS.md`](fork/android/STATUS.md) records what moved into the core.
-
-See [`fork/android/STATUS.md`](fork/android/STATUS.md) and
-[`fork/android/CORE-ONLY-PLAN.md`](fork/android/CORE-ONLY-PLAN.md).
+This fork has no Android app since 2026-12-15 ([`ANDROID.md`](ANDROID.md)). Upstream's Android app is an
+independent Kotlin implementation in ryanbr/noop.
 
 ---
 
@@ -186,9 +165,7 @@ StrandAnalytics ────▶ WhoopProtocol + WhoopStore
 StrandImport ───────▶ WhoopProtocol + WhoopStore + ZIPFoundation + GRDB.swift
    ▲
 StrandCore ─────────▶ WhoopProtocol + WhoopStore + StrandAnalytics + StrandTraining + StrandImport
-   ▲                  (+ GRDB.swift, ZIPFoundation, swift-crypto)
-   │
-NoopCoreJNI ────────▶ StrandCore + SemanticMemory (+ the packages above); dynamic library `NoopCore`
+                      (+ GRDB.swift, ZIPFoundation, swift-crypto)
 ```
 
 | Package | Responsibility | Key types / functions | Notable boundary |
@@ -204,8 +181,7 @@ NoopCoreJNI ────────▶ StrandCore + SemanticMemory (+ the packa
 | **MuscleMap** | SwiftUI muscle-map rendering for training views (third-party, MIT). | `MuscleMap` library | Presentation only; linked by the Apple app targets, not by the core. |
 | **SemanticMemory** | The local Coach memory index: stored embeddings, ranking and the index store. | `SemanticIndexStore`, `SemanticRanking` | Depends on GRDB only. The embedding provider (Nomic) lives in the iOS app target. |
 | **NoopLocalAccess** | `noop-local-access`: bounded, read-only access to NOOP health data over MCP (stdio) or one-shot JSON queries. | `NoopLocalAccessCore`, `noop-local-access` | macOS only; GRDB only; no network or write path; no NOOP package dependencies. |
-| **StrandCore** (fork) | The platform-neutral app core shared by the Apple apps and Android: the daily analysis pass and its host, `AnalysisRecipe` (the rebuild lineage), raw collection and backfill, backup archive, metric resolver, energy, Hevy sync, exercise media, score provenance. | `AnalysisHost`, `DailyAnalysis`, `AnalysisRecipe`, `Collector`, `Backfiller`, `BackupArchive`, `MetricResolver` | No SwiftUI, Combine or StrandDesign: everything must also build for Android. |
-| **NoopCoreJNI** (fork) | Android's door into the core: a dynamic `NoopCore` library whose JNI entry points call plain Swift functions in `Bridge.swift`; `Sources/NoopCore/Shared` links app sources Android needs unchanged. | `Bridge.swift`, `JNIExports.swift`, `CoreCall`, `Core*` facades | `CJNI` (jni.h) is used only on Android; the bridge functions are tested on macOS. |
+| **StrandCore** (fork) | The platform-neutral app core shared by the Apple apps: the daily analysis pass and its host, `AnalysisRecipe` (the rebuild lineage), raw collection and backfill, backup archive, metric resolver, energy, Hevy sync, exercise media, score provenance. | `AnalysisHost`, `DailyAnalysis`, `AnalysisRecipe`, `Collector`, `Backfiller`, `BackupArchive`, `MetricResolver` | No SwiftUI, Combine or StrandDesign: everything must also build for Android. |
 
 ### Multi-generation protocol support
 
@@ -494,7 +470,7 @@ backfilled streams, or imported data interchangeably. **All derived values are a
 
 The analyzers are driven by the daily analysis pass in `StrandCore` (`AnalysisHost`, `DailyAnalysis`), which
 reads the stored inputs, scores each day, writes the derived rows back and publishes the screens' snapshot.
-That pass runs identically on the Apple apps and, through `NoopCoreJNI`, on Android. When a change makes
+That pass runs identically on every Apple app. When a change makes
 existing derived values stale it bumps `AnalysisRecipe.currentVersion`, and the next launch rebuilds them
 from the stored inputs (section 7).
 

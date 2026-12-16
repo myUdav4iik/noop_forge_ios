@@ -44,9 +44,8 @@ The subject matter is not the target — only authorship. "Anthropic" is a real 
 integrates (`Strand/AI/AIProvider.swift`), so a message may freely say "add Anthropic streaming".
 
 **Versioning.** `MARKETING_VERSION` in `project.yml` is the single source of truth: the release
-workflow, the in-app update check and Android's `versionName` (`forkMarketingVersion` in
-`android/app/build.gradle.kts`, Android plan D-2) all read it, so `AGENTS.md`'s "bump both together" is
-one edit here; build numbers are independent counters. The fork's
+workflow and the in-app update check read it, so `AGENTS.md`'s "bump both together" is one edit here (there
+is no Android `versionName`); build numbers are independent counters. The fork's
 release identity is plain `X.Y.Z` — the numeric version stays numeric everywhere Apple reads it
 (`CFBundleShortVersionString`), and the tag and asset filenames carry a `-dx` marker (`vX.Y.Z-dx`,
 `NOOP-ios-unsigned-vX.Y.Z-dx.ipa`).
@@ -64,19 +63,17 @@ prereleases, and the in-app update check reads exactly that endpoint).
 
 ## Where this fork diverges from upstream
 
-### The cross-platform parity contract is RETIRED (2026-07-23); Android is back on a shared core (2026-10-25)
+### The cross-platform parity contract is RETIRED (2026-07-23); the Android app is removed (2026-12-15)
 
-Android returns on a shared Swift core ([`fork/android/PLAN.md`](fork/android/PLAN.md)). Phase D restored
-`android/` from the upstream merge base on 2026-10-25 and wired the core into every build (D-5). Since
-2026-11-01 Room is gone from the app ([`fork/android/CORE-ONLY-PLAN.md`](fork/android/CORE-ONLY-PLAN.md)):
-Android stores only in the core's GRDB database through the generated `CoreWhoopDao`, adopts an old Room
-file once on first start, restores every Room backup, and keeps Kotlin for Bluetooth transport, Android
-services and the Forge Compose UI. The binding rules are in
-[`fork/AGENT_RULES.md`](fork/AGENT_RULES.md) ("Android is a shell around the shared core"); the running
-state is [`fork/android/STATUS.md`](fork/android/STATUS.md).
+This fork is Apple-only: iOS, macOS and watchOS. The Android app (`android/`), its workflows, its Swift core
+bridge (`Packages/NoopCoreJNI`) and every Android-only gate and tool were removed on 2026-12-15 at the
+owner's request ([`fork/decisions.md`](fork/decisions.md)). Between 2026-10-25 and that date Android ran as
+a shell around a shared Swift core; the plans and running state of that period were in `docs/fork/android/`,
+which went with it, and the last tree that had all of it is `refs/backup/pre-android-removal` in the
+owner's local clone.
 
 Upstream's `AGENTS.md` calls parity the #1 rule. **It does not bind here**: there is no Kotlin twin to keep
-byte-identical, because the shared core is one Swift codebase. Byte-identical analytics, platform-neutral
+byte-identical. Byte-identical analytics, platform-neutral
 FNV-1a hashing, the `.noopbak` byte-identical whitelist and Room/GRDB schema agreement are **no longer
 gates** on a change.
 
@@ -85,10 +82,9 @@ databases forward (`UpstreamStoreUpgradeTests` open upstream 11.5 and 11.7 store
 `MigrationTests.testV40DatabaseRemainsReadableByRyanbrV37Migrator` pins the older backwards-reader case.
 Going back from a current Forge backup (v77) to current upstream (v47) is not tested, because some
 upstream migrations were renumbered when merged. What was retired is the promise that every future
-fork change must remain byte-identical to a Kotlin/Room implementation; the fork's Android app now reads
-and writes the same GRDB store as Apple.
+fork change must remain byte-identical to a Kotlin/Room implementation.
 
-History (superseded by the return above): the tree was removed on 2026-08-14: `android/` (899 files), `.github/workflows/android.yml`,
+Earlier history: the tree was first removed on 2026-08-14 (and restored on 2026-10-25): `android/` (899 files), `.github/workflows/android.yml`,
 and the Android jobs in both release workflows. Nobody here develops it, and a tree nobody builds
 only rots — it was still absorbing upstream churn on every sync while never being compiled.
 
@@ -101,20 +97,21 @@ entry, so a missing `android/` would have silently stopped the in-app "What's Ne
 the Android arms are gone. `Tools/i18n_audit_baseline.json`'s 238 Android entries were dropped
 (the iOS section is untouched).
 
-#### Syncing upstream with android/ back (Android plan D-6)
+#### Syncing upstream without android/
 
-`android/` merges like any other directory. The paths the fork deleted on purpose are listed in
-`Tools/android_fork_deleted_paths.txt`; a merge can bring them back as a delete/modify conflict or as a new
-upstream file beneath a deleted directory, and the resolver takes the fork's deletion for both:
+ryanbr/noop still carries `android/` and its workflows. The paths the fork removed on purpose are listed in
+`Tools/fork_removed_paths.txt`; a merge can bring them back as a delete/modify conflict or as a new
+upstream file beneath a removed directory, and the resolver takes the fork's removal for both:
 
 ```bash
 git merge upstream/main                     # conflicts as usual
-Tools/resolve-android-merge.py              # dry run: what it would remove, which android/ conflicts remain
-Tools/resolve-android-merge.py --apply
-# resolve the remaining conflicts (Swift, Kotlin the fork edited, docs, workflows) normally, then commit
+Tools/resolve-upstream-merge.py             # dry run: what it would remove, which conflicts remain
+Tools/resolve-upstream-merge.py --apply
+# resolve the remaining conflicts (Swift, docs, workflows) normally, then commit
 ```
 
-A commit that deletes a path under `android/` adds it to the list in the same commit.
+`sync-upstream.yml` runs the resolver after its weekly merge. A commit that removes another upstream path
+on purpose adds it to the list in the same commit.
 
 **A new upstream migration needs a bridge pair.** When the merge brings a `registerMigration` the fork
 renumbers (upstream `v48-ecg-waveform` runs here as `v81-ecg-waveform`), add the pair to
@@ -147,7 +144,7 @@ surface: [`fork/COACH.md`](fork/COACH.md).
 
 Fork-only since 13.1 (2026-12-07); upstream keys every answer by its question text. Here every habit is one
 entry with a fixed id, a category and a name in each app language, recorded as events with an amount, a time
-or a duration. All of it lives in the shared core, so iPhone, Mac and Android behave alike:
+or a duration. All of it lives in the shared core, so iPhone and Mac behave alike:
 
 - **Catalogue and wordings** (`Packages/StrandCore/Sources/StrandCore/Journal/`): `JournalBehaviourCatalog`
   holds the entries, `JournalBehaviourNames` their names, `JournalWordingTable` maps imported WHOOP question
@@ -167,8 +164,6 @@ or a duration. All of it lives in the shared core, so iPhone, Mac and Android be
   and the breathing exercise are still answered by hand.
 - **Coach**: `JournalCleanupReviewer` (strong model) proposes how to sort unknown wordings and fills the own-entry
   assistant from one sentence; only wordings leave the device, never answers or private entries.
-- **Android** reaches all of it through the `journal.*` ops in `Packages/NoopCoreJNI/Sources/NoopCore/CoreJournal.swift`
-  (`android/.../core/CoreJournal.kt`); Kotlin draws the screens only.
 
 ### CI actually runs here
 
@@ -176,21 +171,17 @@ The fork runs the macOS workflows only around a release, which changes what vali
 
 | Workflow | Covers | Trigger |
 |---|---|---|
-| `swift-packages.yml` | `swift test` for `Packages/**` on macOS (incl. the fork-only `SemanticMemory` and, since 2026-12-08, the Android core `NoopCoreJNI`) | dispatch; called by `publish-ios-release.yml` before it publishes. **Not on PR or push** (since 2026-10-10): `core-linux.yml` covers push and PR |
-| `core-linux.yml` | `Tools/core-linux.sh`: `swift test` on Ubuntu for the 13 Linux-capable packages, the Android core `NoopCoreJNI` included (StrandDesign and MuscleMap need SwiftUI) | PR + push touching `Packages/**`, `Strand/**` and `StrandTests/**` (both linked into the core), `Tools/parity_cases/**`; dispatch; called by the release and testing builds |
+| `swift-packages.yml` | `swift test` for `Packages/**` on macOS (incl. the fork-only `SemanticMemory`) | dispatch; called by `publish-ios-release.yml` before it publishes. **Not on PR or push** (since 2026-10-10): `core-linux.yml` covers push and PR |
+| `core-linux.yml` | `Tools/core-linux.sh`: `swift test` on Ubuntu for the Linux-capable packages (StrandDesign and MuscleMap need SwiftUI) | PR + push touching `Packages/**` or the docs files package tests read; dispatch; called by the release and testing builds |
 | `app-build.yml` | Compile of `Strand` (macOS) + `NOOPiOS` (iOS), **plus `StrandTests` on the macOS leg only** | PR touching `Strand/**`, `StrandiOS*/**`, `Packages/**`, `project.yml`; dispatch; called by `fork-release.yml` before it publishes. **Not on push to `main`** (since 2026-09-30) |
 | `tools-python.yml` | The `Tools/` suites (they read product source) + the `Tools/linux-capture` suite with a test-count floor | every PR and push to `main`, no path filter |
 | `tools-python-windows.yml` | The `Tools/linux-capture` tests again under Windows console encodings | PR + push touching `Tools/linux-capture/**` |
 | `source-hygiene.yml` | Detached doc comments + **commit attribution** (above) | every PR and push to `main` |
 | `i18n-coverage.yml` | `Tools/i18n_audit.py --ci`: every offered language complete, no translation that reads English unless the glossary, the allowlist or the shrinking backlog names it, core keys catalogued (see "Localization" below) | every PR and push to `main` |
-| `android-screens.yml` | The core's device tests on an emulator, then every page of `docs/fork/pages.json` in every language, scanned for visible English (`Tools/i18n_screen_scan.py`) | dispatch only until its first runs are green; then push with a path filter (the list is in the file) |
-| `android.yml` | Gradle debug builds of the full and demo flavours with the shared Swift core (toolchain, Swift SDK for Android and NDK r30 installed first) + the JVM unit tests | PR + push touching `android/**`, `project.yml` (the version name), `Packages/**` (the core), `Strand/**` (app sources linked into `NoopCoreJNI`, the string catalogue) or `Tools/parity_cases/**` (Android plan D-5, D-7) |
-| `android-release.yml` | Signed, minified release APK | dispatch; called by `publish-ios-release.yml` |
-| `android-signing-check.yml` | Opens the Android release keystore with its password secret, prints the public fingerprint | dispatch only |
-| `fork-testing-build.yml` | Testing build (`testing-latest`) for testers; waits for `core-linux` and Android CI before it recreates the release | dispatch only |
-| `fork-release.yml` | Older release path: bumps the version in source, gates on `app-build.yml`, `core-linux`, Android CI and `i18n_audit.py --strict`, publishes `v<VERSION>` | dispatch only |
-| `publish-ios-release.yml` | Cuts a release: unsigned IPA + universal macOS zip + the Android APK, updates the AltStore source, marks it latest | `workflow_dispatch` |
-| `sync-upstream.yml` | Opens a sync PR from `ryanbr/noop` | weekly cron + dispatch |
+| `fork-testing-build.yml` | Testing build (`testing-latest`) for testers; waits for `core-linux` before it recreates the release | dispatch only |
+| `fork-release.yml` | Older release path: bumps the version in source, gates on `app-build.yml`, `core-linux` and `i18n_audit.py --strict`, publishes `v<VERSION>` | dispatch only |
+| `publish-ios-release.yml` | Cuts a release: unsigned IPA + universal macOS zip, updates the AltStore source, marks it latest | `workflow_dispatch` |
+| `sync-upstream.yml` | Opens a sync PR from `ryanbr/noop`, after `Tools/resolve-upstream-merge.py` takes the fork's removal of `android/` | weekly cron + dispatch |
 | `prune-stale-branches.yml` | Deletes branches whose PR merged or closed | weekly cron + dispatch |
 
 **From 2026-11-02 no workflow started on this repository**, because GitHub disabled the workflows on this
@@ -207,9 +198,8 @@ red `main` is not a background condition to work around.
 **`Tools/local-tests.sh` is that local run, and `.githooks/pre-push` enforces it** (since 2026-10-10). It
 diffs against `origin/main` (or a base given as its argument); `Tools/local_tests_select.py` decides the legs:
 `swift test` in every changed package **and every package built on it** (read from the `Package.swift`
-files), `NoopCoreJNI` whenever a dependency or a `Strand/` or `StrandTests/` file linked into it changes, for
-any app or package change the macOS `StrandTests` and the iOS `NOOPiOSTests` on a named simulator, and for a
-change to what `android.yml` watches, the Gradle builds and unit tests. On a clean tree that passes, it
+files), and for any app or package change the macOS `StrandTests` and the iOS `NOOPiOSTests` on a named
+simulator. On a clean tree that passes, it
 records the tree hash and the legs in the git dir. A push to `main` is refused unless every leg the push
 needs is recorded for exactly that tree, and unless CI on the commit it builds on is complete, green and
 stable: no runs, queued or approval-parked runs are findings, not passes (`Tools/pre_push_ci.py`). A
@@ -219,8 +209,7 @@ only print how.
 
 **Every test suite has a run.** `Tools/test_inventory.py` lists each suite and where it runs (CI job,
 `local-tests.sh` leg, release gate) in the generated [`fork/TEST_MATRIX.md`](fork/TEST_MATRIX.md), and fails
-when a suite runs nowhere, an entry points at nothing, or an Android test exclusion names a test that does not
-exist. A suite that can only run by hand is listed there with its reason.
+when a suite runs nowhere or an entry points at nothing. A suite that can only run by hand is listed there with its reason.
 
 **Always pass `-R DX23876/noop_forge` to `gh`, or check what it resolved to.** This clone has two remotes
 and no `gh repo set-default`, so a bare `gh run list` silently answers about **`ryanbr/noop`** —
@@ -229,17 +218,16 @@ is an easy and very misleading mistake.
 
 ### Localization
 
-**The fork ships exactly the locale set `ryanbr/noop` ships, on both platforms — never a narrower
+**The fork ships exactly the locale set `ryanbr/noop` ships on Apple — never a narrower
 one.** Apple (the String Catalogs of `Strand/`, `Packages/StrandDesign/`, `NOOPWatch/`,
 `NOOPWatchComplications/`, `StrandiOSWidgets/`): `en` source + `de, es, fr, it, pl, pt-PT, ru, zh-Hans,
-zh-Hant`. Android (`values-<lang>/`): the same minus `zh-Hant`. The list lives in one place,
-`AppLanguageCatalog` (StrandCore) and the Android language picker; `Tools/i18n_audit.py` reads both, so a new
-locale is checked from the commit that offers it.
+zh-Hant`. The list lives in one place, `AppLanguageCatalog` (StrandCore); `Tools/i18n_audit.py` reads it, so
+a new locale is checked from the commit that offers it.
 
 **Every offered language is held to the same bar, per key** (since 2026-12-08, `docs/fork/I18N_CI_PLAN.md`).
 `i18n-coverage.yml` runs `python3 Tools/i18n_audit.py --ci <base>` on every push and PR, over the whole tree:
 
-- every key has a value in every offered language, Apple and Android, plural and device forms included;
+- every key has a value in every offered language, plural and device forms included;
 - no translation reads the same as its **English value** (single words included), unless
   [`fork/i18n/glossary.json`](fork/i18n/glossary.json) keeps that term English in that language,
   `Tools/i18n_allow.json` names the entry with a reason (brand, unit, cognate, owner decision), or
@@ -253,7 +241,7 @@ New UI copy ships translated into all nine languages in the same commit. Work li
 person or an agent) come from `python3 Tools/i18n_audit.py --backlog-export <lang> --out <file>`;
 `python3 Tools/i18n_apply.py <file>` writes the answers back in each format's own layout and prunes the
 backlog. Before a release, `--strict` checks the same over the whole tree, and the screen scan
-(`android-screens.yml`, `Tools/screens/run_ios.sh`) looks for English that only appears at run time.
+(`Tools/screens/run_ios.sh`) looks for English that only appears at run time.
 
 ## Documentation & session workflow
 
@@ -293,7 +281,7 @@ Grouped, read the specific file when your change touches it:
 - **Device support:** `DEVICE_SUPPORT_ROADMAP.md`, `DEVICE_DRIVER_ARCHITECTURE.md`
 - **Ops/trust:** `PRIVACY_SECURITY.md`, `SAFEGUARDS.md`, `HOMEBREW.md`
 - **Reference:** `LIBRARY.md`
-- **Platforms:** `IOS.md`, `ANDROID.md` (the shared-core Android app in testing), `CROSS_PLATFORM.md`
+- **Platforms:** `IOS.md`, `ANDROID.md` and `CROSS_PLATFORM.md` (upstream's Android app; removed here)
 
 Fork-only docs, under [`fork/`](fork/):
 
@@ -316,7 +304,6 @@ Fork-only docs, under [`fork/`](fork/):
 | [`fork/research/sideload-folder-picker.md`](fork/research/sideload-folder-picker.md) | Why re-signed iOS builds can fail to grant an external backup folder, and the staged fix strategy |
 | [`fork/research/openstrap-ecg-adaptation.md`](fork/research/openstrap-ecg-adaptation.md) | OpenStrap's released MG ECG implementation, NOOP's remaining integration gaps, and a source-backed adaptation plan |
 | [`fork/research/ecg-ppg-reference.md`](fork/research/ecg-ppg-reference.md) | Actual RR/HRV sources, offline ECG/optical timing validation and proposed durable raw-reference capture |
-| [`fork/android/`](fork/android/) | Android on the shared core: `PLAN.md`, `PARITY-PLAN.md`, `CORE-ONLY-PLAN.md`, `STATUS.md` (running state), `INVENTORY.md`, `TESTING.md` |
 | [`fork/TESTING-13.0.0.md`](fork/TESTING-13.0.0.md) | What testers check in the 13.0.0 testing build |
 | [`fork/AGENT_RULES.md`](fork/AGENT_RULES.md) | Fork rules that override `AGENTS.md` |
 | [`fork/releases/`](fork/releases/) | Release notes — `publish-ios-release.yml` reads `fork/releases/v<VERSION>.md` and refuses to publish without it. NOT tag-named: `Tools/appchangelog-gen.py` derives the in-app "What's New" version from the filename |

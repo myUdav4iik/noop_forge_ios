@@ -2,28 +2,23 @@
 """Which local test legs a change needs: the one resolver behind `Tools/local-tests.sh` and `.githooks/pre-push`.
 
 `local-tests.sh` runs what no CI runs on a push, and `pre-push` refuses a push to `main` without a passing
-run for exactly that tree. Both used to carry their own `case` lists of paths, and the lists drifted: the
-Android leg missed `Strand/**` although `android.yml` names it (I18N_CI_PLAN T6), a package change ran
-only that package's tests and none of the packages built on it (T5), and the Android core
-(`Packages/NoopCoreJNI`) ran only when a file in its own folder changed, never for the seven packages it
-is built from or the app files linked into it (T1). So the selection lives here, read from the files
-that define it, and both callers ask this one resolver.
+run for exactly that tree. Both used to carry their own `case` lists of paths, and the lists drifted: a
+package change ran only that package's tests and none of the packages built on it (I18N_CI_PLAN T5), and a
+package that links app files ran only when a file in its own folder changed (T1). So the selection lives
+here, read from the files that define it, and both callers ask this one resolver.
 
 What decides each leg:
 
 - **Packages.** Every `Package.swift` under `Packages/` and `Tools/` is read for its `.package(path:)`
   dependencies. A package is selected when a file under it changes, when the target of a symlink inside
-  it changes (NoopCoreJNI compiles app files from `Strand/` and runs `StrandTests` files through links),
-  or when its tests name a repository path as a string literal and that path changes (the parity oracles
-  under `android/app/src/test/resources`). Then every package that depends on a selected one, directly
-  or not, is selected too. Only packages with a test target run.
-- **Android** (`android` leg): a path matching the `paths` filter of `.github/workflows/android.yml`,
-  read from that file, so the two cannot drift again.
+  it changes, or when its tests name a repository path as a string literal and that path changes. Then
+  every package that depends on a selected one, directly or not, is selected too. Only packages with a
+  test target run.
 - **Apple apps** (`app` leg: macOS StrandTests and the iOS NOOPiOSTests): a path matching the `paths`
   filter of `.github/workflows/app-build.yml`, plus `StrandiOSTests/**`, which that workflow does not
   watch because it never runs the iOS tests. A change under `Packages/<X>/` counts only when the apps
-  link X (the `packages:` of `project.yml` and what they depend on): the Android core and the local
-  access CLI are not part of either app.
+  link X (the `packages:` of `project.yml` and what they depend on): the local access CLI is not part of
+  either app.
 
 The files are read from a commit (`--head`, default HEAD), never from the checkout, so the hook judges
 the commit it is about to push.
@@ -72,21 +67,18 @@ class PackageInfo:
 class RepoFacts:
     packages: dict[str, PackageInfo]
     app_packages: set[str]          # package paths compiled into the Apple apps (closure over deps)
-    android_paths: list[str]
     app_paths: list[str]
 
 
 @dataclass
 class Selection:
     app: bool = False
-    android: bool = False
     packages: list[str] = field(default_factory=list)      # in dependency order, Packages/ before Tools/
     reasons: dict[str, str] = field(default_factory=dict)  # leg token -> why
 
     def legs(self) -> list[str]:
-        """The stamp tokens: one per package, then `app`, then `android`."""
-        return ([f"pkg:{p}" for p in self.packages] + (["app"] if self.app else [])
-                + (["android"] if self.android else []))
+        """The stamp tokens: one per package, then `app`."""
+        return [f"pkg:{p}" for p in self.packages] + (["app"] if self.app else [])
 
 
 # --- reading the repository --------------------------------------------------------------------------------
@@ -138,11 +130,10 @@ def load_facts(tree: cw.GitTree) -> RepoFacts:
             app_packages.add(posixpath.normpath(local))
     app_packages = _closure(app_packages, {p: i.deps for p, i in packages.items()})
 
-    android = cw.load_workflow(tree, "android.yml").paths_for("push", "pull_request")
-    app = cw.load_workflow(tree, "app-build.yml").paths_for("pull_request", "push") + APP_EXTRA_PATHS
-    if not android or not app:
-        raise ValueError("android.yml or app-build.yml lost its paths filter; the legs cannot be selected")
-    return RepoFacts(packages=packages, app_packages=app_packages, android_paths=android, app_paths=app)
+    app = cw.load_workflow(tree, "app-build.yml").paths_for("pull_request", "push")
+    if not app:
+        raise ValueError("app-build.yml lost its paths filter; the app leg cannot be selected")
+    return RepoFacts(packages=packages, app_packages=app_packages, app_paths=app + APP_EXTRA_PATHS)
 
 
 def _closure(start: set[str], edges: dict[str, set[str]]) -> set[str]:
@@ -196,13 +187,9 @@ def select(changed: list[str], facts: RepoFacts) -> Selection:
             continue
         owner = next((k for k in known if _under(p, k)), None)
         if owner is not None and owner not in facts.app_packages:
-            continue    # e.g. Packages/NoopCoreJNI: not compiled into either app
+            continue    # e.g. Packages/NoopLocalAccess: not compiled into either app
         sel.app = True
         sel.reasons.setdefault("app", f"changed: {p}")
-    for p in changed:
-        if cw.filter_matches(facts.android_paths, p):
-            sel.android = True
-            sel.reasons.setdefault("android", f"changed: {p}")
     return sel
 
 
@@ -257,13 +244,12 @@ def main(argv: list[str]) -> int:
 
     if args.format == "shell":
         print(f"APP={int(sel.app)}")
-        print(f"ANDROID={int(sel.android)}")
         print("PACKAGES=(" + " ".join(shlex.quote(p) for p in sel.packages) + ")")
     elif args.format == "legs":
         print(" ".join(sel.legs()))
     else:
         if not sel.legs():
-            print("nothing app-, package- or Android-side changed")
+            print("nothing app- or package-side changed")
         for leg in sel.legs():
             print(f"{leg:<34} {sel.reasons.get(leg, '')}")
     return 0

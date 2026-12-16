@@ -183,8 +183,7 @@ public enum StrandPalette {
     public static let inkOnBright = Color(light: "#16181D", dark: "#16181D")
 
     // MARK: Training's data graphite (was teal until 2026-12-05) — the colour the redesign lights worked muscles, a plan's training days
-    // and a session's figure in. It lives here because Android draws the same figure from the generated
-    // token (`Tools/design_tokens.py`): a copy of the hex on either side is two colours that can drift.
+    // and a session's figure in.
     public static let trainingData = Color(light: "#3A3A3F", dark: "#C7C7CC")
     /// The Training tab's content colour (its main buttons, its tab mark), here so a screen shared with macOS can
     /// use it too; `ForgeColor.trainingAccent` on iOS is the same pair. With its text colour.

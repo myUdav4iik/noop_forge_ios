@@ -132,23 +132,4 @@ final class HostWriteTrackerTests: XCTestCase {
         XCTAssertEqual(mark.deviceRevision, 0)
         XCTAssertEqual(mark.inputRevision, 0)
     }
-
-    /// Every table Android's data access writes is sorted on purpose; a new one would quietly mark everything again.
-    func testEveryTableAndroidWritesIsClassified() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let file = root.appendingPathComponent("android/app/src/main/java/com/noop/data/CoreWhoopDao.kt")
-        guard let source = try? String(contentsOf: file, encoding: .utf8) else { throw XCTSkip("no Android sources here") }
-        let known = HostWriteTracker.sampleTables.union(HostWriteTracker.passTables).union(HostWriteTracker.silentTables)
-            .union(["sleepSession", "pairedDevice"])
-        let regex = try NSRegularExpression(pattern: #""\s*((?:INSERT|UPDATE|DELETE)[^"]+)"#)
-        var seen = 0
-        for match in regex.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
-            guard let r = Range(match.range(at: 1), in: source),
-                  let target = HostWriteTracker.target(of: String(source[r])) else { continue }
-            seen += 1
-            XCTAssertTrue(known.contains(target.table), target.table)
-        }
-        XCTAssertGreaterThan(seen, 100)
-    }
 }

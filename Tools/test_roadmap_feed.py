@@ -3,9 +3,9 @@
 Two kinds of assertion live here on purpose:
 
 - about the SCANNERS (`check_roadmap`, `build_app_feed`): every rule has a case that fails without it;
-- about the PRODUCT source: the roadmap file that actually ships must pass its own checker, and every
-  icon in it must exist in the Android icon map. That is the half a path filter would silence, so it
-  belongs in the `tools-python` suite, which has no path filter and runs on every push.
+- about the PRODUCT source: the roadmap file that actually ships must pass its own checker. That is
+  the half a path filter would silence, so it belongs in the `tools-python` suite, which has no path
+  filter and runs on every push.
 """
 from __future__ import annotations
 
@@ -84,21 +84,9 @@ class RoadmapCheckerTest(unittest.TestCase):
         self.assertEqual(roadmap.check(doc(item(id="kept")), previous_ids={"kept", "dropped"},
                                        allow_removals=True), [])
 
-    def test_an_icon_without_an_android_counterpart_is_a_finding(self):
-        findings = roadmap.check(doc(item(icon="wand.and.stars")), icons={"sparkles"})
-        self.assertTrue(any("no Android counterpart" in f for f in findings), findings)
-        self.assertEqual(roadmap.check(doc(item(icon="sparkles")), icons={"sparkles"}), [])
-
     def test_the_shipped_roadmap_passes_its_own_checker(self):
         data = roadmap.load(roadmap.ROADMAP)
-        self.assertEqual(roadmap.check(data, icons=roadmap.android_icons()), [])
-
-    def test_the_shipped_roadmap_has_an_android_icon_for_every_item(self):
-        icons = roadmap.android_icons()
-        if icons is None:
-            self.skipTest("the Android Roadmap screen does not exist yet")
-        used = {i["icon"] for i in roadmap.load(roadmap.ROADMAP)["items"]}
-        self.assertEqual(used - icons, set(), "icons the Android screen cannot draw")
+        self.assertEqual(roadmap.check(data), [])
 
 
 def released(number=12, title="A dark mode for the charts", body=None, labels=("public",),

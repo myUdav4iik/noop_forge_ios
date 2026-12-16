@@ -11,10 +11,9 @@ import StrandCore
 /// copy goes) are set; pass them to xcodebuild as `TEST_RUNNER_NOOP_ANALYSIS_DB=…` and
 /// `TEST_RUNNER_NOOP_ANALYSIS_OUT=…`. `NOOP_ANALYSIS_DAYS` widens the window from the standard 21 days.
 /// `NOOP_ANALYSIS_PREFS` names a preferences plist (the iPhone's) whose values are laid over the test host's
-/// defaults for the run, so the pass prices with the wearer's profile and choices; the Android parity check
-/// (`RealDataLabPassTests` in NoopCoreJNI) takes the same values, and its output compares against this one.
-/// The source is copied first and never opened, and no personal data lives in the repository. The engine
-/// reads the wall clock, so both runs belong on the same day; compare with
+/// defaults for the run, so the pass prices with the wearer's profile and choices. The source is copied first
+/// and never opened, and no personal data lives in the repository. The engine reads the wall clock, so runs to
+/// be compared belong on the same day; compare with
 /// `--ignore-column '*.computedAtTs' --ignore-column '*.updatedAtTs'`, the times rows were written.
 @MainActor
 final class RealDataAnalysisSnapshotTests: XCTestCase {

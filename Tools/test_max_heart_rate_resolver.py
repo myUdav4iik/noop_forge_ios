@@ -10,9 +10,7 @@ resolves it by itself.
 can see. Modelled on bartmuskala's `Tools/test_effort_hrmax_resolver.py` (bartmuskala/noop,
 refactor/effort-hrmax-resolver), widened from Effort to every reader.
 
-Scope is the Swift product source. The Kotlin analytics under `android/` are the pre-core engine that
-phase E of docs/fork/android/PLAN.md retires; Android reads the maximum heart rate of the shared core
-through `CoreAnalysis`, which is Swift and covered here.
+Scope is the Swift product source.
 
 Three assertions, following AGENTS.md ("assert the single resolver" rather than counting call sites):
 
@@ -71,7 +69,6 @@ READERS = {
     CORE + "DailyAnalysis+Healthspan.swift": "MaxHeartRate.resolve(",
     CORE + "DayCycleIntelligenceIntegration.swift": "MaxHeartRate.resolve(",
     CORE + "EnergyModelRefresh.swift": "MaxHeartRate.resolve(",
-    "Packages/NoopCoreJNI/Sources/NoopCore/CoreAnalysis.swift": "MaxHeartRate.resolve(",
     "Strand/Data/Profile.swift": "MaxHeartRate.resolve(",
     # The Today views, the live workout and the settings read it through ProfileStore, routed above.
     "Strand/Data/LiveEffort.swift": "profile.effortHRmax",

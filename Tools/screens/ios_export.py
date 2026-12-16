@@ -1,5 +1,5 @@
-"""Turn what the iOS UI test wrote into the shared layout (layout.py), so the scan and the screen review read iOS
-exactly as they read Android.
+"""Turn what the iOS UI test wrote into the shared layout (layout.py), so the scan and the screen review read one
+format.
 
 The test writes, per page and language, <run>/ios/<lang>/<page folder>/capture-<appearance>.json plus the
 viewport PNGs, straight to the host folder the plan names (a simulator process can write there). When it

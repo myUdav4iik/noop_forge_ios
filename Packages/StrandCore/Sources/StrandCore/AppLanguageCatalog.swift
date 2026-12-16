@@ -11,11 +11,8 @@ import Foundation
 /// offered on Apple and has no Android translation at all. Nothing failed anywhere, because nothing
 /// compared them.
 ///
-/// So this is the list, and the readers are held to it: `Tools/gen_app_languages.py` GENERATES the
-/// Android enum from it, and tests assert the Apple picker and the coach cover it. The one thing this
-/// file does not decide is which languages a given platform has a translated UI for — that is read
-/// from the tree by the generator, so a language becomes available on Android the moment its
-/// `values-…` strings exist and not a release later.
+/// So this is the list, and the readers are held to it: tests assert the Apple picker and the coach cover
+/// it. (`androidQualifier` named the Android resource folder until the Android app was removed, 2026-12-15.)
 public enum AppLanguageCatalog {
 
     /// One offered language. `tag` is what is stored, what the OS is asked for, and what the coach

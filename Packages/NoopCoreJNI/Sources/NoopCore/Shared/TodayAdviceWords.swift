@@ -1,1 +1,0 @@
-../../../../../Strand/AI/TodayAdviceWords.swift

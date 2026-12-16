@@ -180,8 +180,8 @@ target settings in `project.yml` are authoritative for the shipped app.
 
 The iOS shell and platform services live under `StrandiOS/`. Shared app behavior remains under
 `Strand/`; the shared app core (`StrandCore`) and the reusable protocol, store, analytics, import,
-training, design, Oura/Polar, and semantic-memory code live under `Packages/`, where the Android app
-reaches the same core through `NoopCoreJNI` (see [Android status](ANDROID.md)). `project.yml` is the source of truth for target membership.
+training, design, Oura/Polar, and semantic-memory code live under `Packages/`. `project.yml` is the source
+of truth for target membership.
 
 The phone sends the latest bounded snapshot to the Watch through WatchConnectivity. The Watch does
 not open the phone database. macOS-only menu-bar and automation surfaces are excluded from iOS;

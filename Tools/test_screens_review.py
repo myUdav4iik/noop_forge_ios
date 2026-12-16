@@ -21,26 +21,26 @@ def entry(page, lang, platform, n):
 
 
 MANIFEST = {"entries": [
-    entry("tab:today", "de", "ios", 3), entry("tab:today", "de", "android", 4),
-    entry("goals", "de", "android", 2), entry("goals", "es", "android", 2),
-    entry("tab:sleep", "ru", "android", 30),
-    {"page": "weight", "lang": "de", "platform": "android", "dir": "android/de/weight", "pngs": []},
+    entry("tab:today", "de", "ios", 3),
+    entry("goals", "de", "ios", 2), entry("goals", "es", "ios", 2),
+    entry("tab:sleep", "ru", "ios", 30),
+    {"page": "weight", "lang": "de", "platform": "ios", "dir": "ios/de/weight", "pngs": []},
     {"dir": "ios/de/broken", "status": "error", "error": "unreadable"},
 ]}
 
 
 class Batches(unittest.TestCase):
-    def test_units_pair_platforms_and_skip_text_only_pages(self):
+    def test_units_skip_text_only_pages(self):
         units = review.review_units(MANIFEST, {"de", "ru"})
         self.assertEqual([(u["page"], u["lang"]) for u in units], [("goals", "de"), ("tab:today", "de"), ("tab:sleep", "ru")])
         today = units[1]
-        self.assertEqual(sorted(today["images"]), ["android", "ios"])
+        self.assertEqual(sorted(today["images"]), ["ios"])
         self.assertEqual(today["texts"]["ios"], "ios/de/tab_today/texts.json")
 
     def test_packing_respects_the_image_budget(self):
         batches = review.make_batches(review.review_units(MANIFEST, {"de", "ru"}), max_images=10)
         self.assertEqual([b["batch"] for b in batches], ["batch-01", "batch-02"])
-        self.assertEqual([b["images"] for b in batches], [9, 30])  # a long page goes alone
+        self.assertEqual([b["images"] for b in batches], [5, 30])  # a long page goes alone
 
     def test_write_batches_lists_absolute_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -58,8 +58,8 @@ class Answers(unittest.TestCase):
     BATCH = review.make_batches(review.review_units(MANIFEST, {"de"}))[0]
 
     def answer(self, **finding):
-        base = {"check": "truncated", "severity": "major", "platform": "android",
-                "image": "android/de/tab_today/light-02.png", "where": "card", "text": "Erh...",
+        base = {"check": "truncated", "severity": "major", "platform": "ios",
+                "image": "ios/de/tab_today/light-02.png", "where": "card", "text": "Erh...",
                 "description": "cut off"}
         base.update(finding)
         return {"batch": "batch-01", "pages": [{"page": "tab:today", "lang": "de", "findings": [base]},
@@ -71,7 +71,7 @@ class Answers(unittest.TestCase):
     def test_bad_answers(self):
         self.assertTrue(review.validate(self.answer(check="english"), self.BATCH))
         self.assertTrue(review.validate(self.answer(severity="high"), self.BATCH))
-        self.assertTrue(review.validate(self.answer(image="android/de/other/light-01.png"), self.BATCH))
+        self.assertTrue(review.validate(self.answer(image="ios/de/other/light-01.png"), self.BATCH))
         self.assertTrue(review.validate(self.answer(description=""), self.BATCH))
         missing = self.answer()
         missing["pages"].pop()

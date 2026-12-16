@@ -7,8 +7,8 @@ import WhoopStore
 // Everything a journal screen needs is built here, once, so the iPhone and Android pages render the same rows from
 // the same rules: which behaviours are asked and in which section, what is prefilled and why, the order of the
 // categories, the names in the app's language, and every write (an answer, another intake, confirming the day,
-// "the rest is no", a stack, sorting a wording). The values are Codable so `NoopCoreJNI` hands them to Android
-// unchanged; the screens hold no journal logic of their own.
+// "the rest is no", a stack, sorting a wording). The values are Codable; the screens hold no journal logic of
+// their own.
 //
 // Analysis migration required: no. It reads and writes the wearer's inputs; the effects are derived elsewhere.
 

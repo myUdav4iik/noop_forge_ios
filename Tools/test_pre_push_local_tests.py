@@ -27,11 +27,11 @@ ZERO = "0" * 40
 # Just enough of the real workflows for the hook's two halves: the path lists local_tests_select.py reads
 # and one unfiltered push workflow.
 WORKFLOWS = {
-    ".github/workflows/android.yml": """name: Android CI
+    ".github/workflows/core-linux.yml": """name: Core Linux
 on:
   push:
     branches: [main]
-    paths: ['android/**', '.github/workflows/android.yml', 'Packages/**', 'Strand/**']
+    paths: ['Packages/**', '.github/workflows/core-linux.yml']
 jobs: {}
 """,
     ".github/workflows/app-build.yml": """name: App build
@@ -110,7 +110,7 @@ class PrePushTests(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def green(self, sha: str) -> list[dict]:
-        return [run(".github/workflows/android.yml", "Android CI", sha, run_id=11),
+        return [run(".github/workflows/core-linux.yml", "Core Linux", sha, run_id=11),
                 run(".github/workflows/tools-python.yml", "Tools Python CI", sha, run_id=12)]
 
     def set_runs(self, runs: dict[str, list[dict]]) -> None:
@@ -154,18 +154,20 @@ class PrePushTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_stamp_must_name_every_leg_the_tree_needs(self):
-        """Strand/ feeds the Android core too, so an app-only run does not cover it (T6)."""
-        head = self.commit({"Strand/App/A.swift": "let a = 1\n"})
+        """A package change beside an app change needs the package's tests too, not only the app run."""
+        head = self.commit({"Strand/App/A.swift": "let a = 1\n",
+                            "Packages/Kit/Package.swift": 'let p = Package(targets: [.testTarget(name: "KitTests")])\n',
+                            "Packages/Kit/Sources/Kit/K.swift": "let k = 1\n"})
         self.stamp(head, "app")
         result = self.push(head, self.base)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("android", result.stderr)
-        self.stamp(head, "android")
-        self.assertEqual(self.push(head, self.base).returncode, 0)
+        self.assertIn("pkg:Packages/Kit", result.stderr)
+        self.stamp(head, "pkg:Packages/Kit")
+        self.assertEqual(self.push(head, self.base).returncode, 0, self.push(head, self.base).stderr)
 
     def test_stamp_for_another_tree_does_not_count(self):
         first = self.commit({"Strand/App/A.swift": "let a = 1\n"})
-        self.stamp(first, "app android")
+        self.stamp(first, "app")
         second = self.commit({"Strand/App/A.swift": "let a = 2\n"})
         self.assertEqual(self.push(second, self.base).returncode, 1)
 
@@ -202,13 +204,13 @@ class PrePushTests(unittest.TestCase):
         return self.push(head, self.base, **extra_env)
 
     def test_red_main_is_refused(self):
-        self.set_runs({self.base: [run(".github/workflows/android.yml", "Android CI", self.base,
+        self.set_runs({self.base: [run(".github/workflows/core-linux.yml", "Core Linux", self.base,
                                        conclusion="failure", run_id=11),
                                    run(".github/workflows/tools-python.yml", "Tools Python CI", self.base,
                                        run_id=12)]})
         result = self.push_docs()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("Android CI: failure", result.stderr)
+        self.assertIn("Core Linux: failure", result.stderr)
 
     def test_no_runs_at_all_is_not_green(self):
         self.set_runs({})
@@ -217,7 +219,7 @@ class PrePushTests(unittest.TestCase):
         self.assertIn("no workflow runs at all", result.stderr)
 
     def test_runs_still_going_are_not_green(self):
-        self.set_runs({self.base: [run(".github/workflows/android.yml", "Android CI", self.base,
+        self.set_runs({self.base: [run(".github/workflows/core-linux.yml", "Core Linux", self.base,
                                        status="in_progress", conclusion=None, run_id=11),
                                    run(".github/workflows/tools-python.yml", "Tools Python CI", self.base,
                                        run_id=12)]})
@@ -229,7 +231,7 @@ class PrePushTests(unittest.TestCase):
         self.set_runs({self.base: [run(".github/workflows/tools-python.yml", "Tools Python CI", self.base)]})
         result = self.push_docs()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("no run registered: Android CI", result.stderr)
+        self.assertIn("no run registered: Core Linux", result.stderr)
 
     def test_github_unreachable_is_not_green(self):
         result = self.push_docs(FAKE_GH_FAIL="1")

@@ -108,7 +108,7 @@ public struct HostWriteTracker {
     static func samples(sql: String, verb: Verb, arguments: [DatabaseValue]) -> (String, ClosedRange<Int>)? {
         switch verb {
         case .insert:
-            // `… (deviceId, ts, …) VALUES (?, ?, …)`, one row per statement, as `gen_core_dao.py` writes them.
+            // `… (deviceId, ts, …) VALUES (?, ?, …)`, one row per statement.
             guard let open = sql.firstIndex(of: "("), let close = sql[open...].firstIndex(of: ")") else { return nil }
             let columns = sql[sql.index(after: open)..<close].split(separator: ",")
                 .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " `\"\n\t")) }

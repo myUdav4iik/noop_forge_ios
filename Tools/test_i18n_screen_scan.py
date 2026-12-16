@@ -1,7 +1,7 @@
 """Tools/i18n_screen_scan.py: English on a translated screen, and text a pseudo-locale did not transform.
 
-Most tests run against a small fixture repository (strings.xml, a String Catalog, a core source, the glossary
-and both allowlists) so each rule is pinned by a case; one class checks the real sources load and judge a few
+Most tests run against a small fixture repository (a String Catalog, a core source, the glossary and both
+allowlists) so each rule is pinned by a case; one class checks the real sources load and judge a few
 known texts the way the rules intend."""
 from __future__ import annotations
 
@@ -28,33 +28,6 @@ LANGUAGE_CATALOG = """
     ]
 """
 
-STRINGS_EN = """<resources>
-    <string name="settings">Settings</string>
-    <string name="days_left">%1$d days left</string>
-    <string name="training">Training</string>
-    <string name="training_plan">Training plan</string>
-    <string name="training_load">Training load</string>
-    <string name="heart_rate">Heart rate</string>
-    <string name="heart_rate_high">Your heart rate is high</string>
-    <string name="sleep_today">Your sleep today</string>
-    <string name="credit" translatable="false">Photos by Gym visual</string>
-    <plurals name="workouts"><item quantity="one">%d workout</item><item quantity="other">%d workouts</item></plurals>
-</resources>
-"""
-
-STRINGS_DE = """<resources>
-    <string name="settings">Einstellungen</string>
-    <string name="days_left">Noch %1$d Tage</string>
-    <string name="training">Training</string>
-    <string name="training_plan">Trainingsplan</string>
-    <string name="training_load">Training Belastung</string>
-    <string name="heart_rate">Herzfrequenz</string>
-    <string name="heart_rate_high">Deine Herzfrequenz ist hoch</string>
-    <string name="sleep_today">Dein Schlaf heute</string>
-    <plurals name="workouts"><item quantity="one">%d Einheit</item><item quantity="other">%d Einheiten</item></plurals>
-</resources>
-"""
-
 CATALOG = {
     "sourceLanguage": "en",
     "strings": {
@@ -66,6 +39,19 @@ CATALOG = {
         "Name": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Name"}}}},
         "Debug only": {"shouldTranslate": False},
         "Sync now": {"localizations": {"de": {"stringUnit": {"state": "new", "value": "Sync now"}}}},
+        "Settings": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Einstellungen"}}}},
+        "%lld days left": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Noch %lld Tage"}}}},
+        "Training": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Training"}}}},
+        "Training plan": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Trainingsplan"}}}},
+        "Training load": {"localizations": {"de": {"stringUnit": {"state": "translated",
+                                                                   "value": "Training Belastung"}}}},
+        "Heart rate": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Herzfrequenz"}}}},
+        "Your heart rate is high": {"localizations": {"de": {"stringUnit": {
+            "state": "translated", "value": "Deine Herzfrequenz ist hoch"}}}},
+        "Your sleep today": {"localizations": {"de": {"stringUnit": {"state": "translated",
+                                                                      "value": "Dein Schlaf heute"}}}},
+        "Photos by Gym visual": {"shouldTranslate": False},
+        "%lld workouts": {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "%lld Einheiten"}}}},
     },
 }
 
@@ -95,8 +81,6 @@ def make_repo(tmp: Path, glossary: bool = True) -> Path:
 
     write("Packages/StrandCore/Sources/StrandCore/AppLanguageCatalog.swift", LANGUAGE_CATALOG)
     write("Packages/StrandCore/Sources/StrandCore/Core.swift", CORE_SWIFT)
-    write("android/app/src/main/res/values/strings.xml", STRINGS_EN)
-    write("android/app/src/main/res/values-de/strings.xml", STRINGS_DE)
     write("Strand/Resources/Localizable.xcstrings", json.dumps(CATALOG))
     if glossary:
         write("docs/fork/i18n/glossary.json", json.dumps(GLOSSARY))
@@ -126,7 +110,7 @@ class Fixture(unittest.TestCase):
             layout.write_page(self.run_dir, r)
         return scan.scan([self.run_dir], root=self.root, **kw)
 
-    def findings(self, texts: list[str], lang="de", platform="android", page="tab:today") -> dict[str, dict]:
+    def findings(self, texts: list[str], lang="de", platform="ios", page="tab:today") -> dict[str, dict]:
         """The findings of one page, in a run of its own."""
         shutil.rmtree(self.run_dir, ignore_errors=True)
         report = self.scan([record(platform, lang, page, texts)])
@@ -138,8 +122,8 @@ class EnglishOnTranslatedScreens(Fixture):
         found = self.findings(["Settings", "Einstellungen"])
         self.assertEqual(list(found), ["Settings"])
         f = found["Settings"]
-        self.assertEqual((f["kind"], f["origin"], f["page"], f["lang"]), ("english-source", "android", "tab:today", "de"))
-        self.assertEqual(f["sources"][0]["ref"], "android/app/src/main/res::settings")
+        self.assertEqual((f["kind"], f["origin"], f["page"], f["lang"]), ("english-source", "catalog", "tab:today", "de"))
+        self.assertEqual(f["sources"][0]["ref"], "Strand/Resources/Localizable.xcstrings::Settings")
 
     def test_a_filled_placeholder_matches_its_english_pattern(self):
         found = self.findings(["3 days left", "Noch 3 Tage", "2 workouts", "2 Einheiten"])
@@ -168,8 +152,8 @@ class EnglishOnTranslatedScreens(Fixture):
         self.assertEqual(self.findings(["plan", "Training load", "Settings v2.3.1"]), {})
 
     def test_reviewed_findings_are_reported_as_allowed(self):
-        report = self.scan([record("android", "de", "tab:sleep", ["Your sleep today"]),
-                            record("android", "de", "tab:today", ["Your sleep today"])])
+        report = self.scan([record("ios", "de", "tab:sleep", ["Your sleep today"]),
+                            record("ios", "de", "tab:today", ["Your sleep today"])])
         self.assertEqual([f["page"] for f in report["findings"]], ["tab:today"])
         self.assertEqual(report["allowed"][0]["allowed_by"], "reviewed: fixed later")
 
@@ -177,41 +161,30 @@ class EnglishOnTranslatedScreens(Fixture):
         found = self.findings(["Core sentence 5", "Plain catalog text"], platform="ios")
         self.assertEqual(found["Core sentence 5"]["origin"], "core")
         self.assertEqual(found["Plain catalog text"]["origin"], "catalog")
-        on_android = self.findings(["Plain catalog text"], platform="android")
-        self.assertEqual(on_android["Plain catalog text"]["origin"], "core")
 
     def test_an_untranslated_catalog_value_does_not_count_as_german(self):
         self.assertIn("Sync now", self.findings(["Sync now"]))
 
     def test_english_runs_and_duplicate_pages_are_not_scanned(self):
-        dup = record("android", "de", "goals", ["Settings"])
+        dup = record("ios", "de", "goals", ["Settings"])
         dup["same_as"] = "tab:today"
-        report = self.scan([record("android", "en", "tab:today", ["Settings"]), dup])
+        report = self.scan([record("ios", "en", "tab:today", ["Settings"]), dup])
         self.assertEqual((report["findings"], report["pages_scanned"]), ([], 1))
 
-    def test_capture_problems_and_filters(self):
-        report = self.scan([record("android", "de", "a", ["Settings"], status="crash"),
-                            record("ios", "de", "a", ["Settings"])], platforms={"ios"})
-        self.assertEqual([f["platform"] for f in report["findings"]], ["ios"])
-        self.assertEqual(report["capture_problems"], [])
-        report = scan.scan([self.run_dir], root=self.root)
+    def test_capture_problems_are_reported_apart(self):
+        report = self.scan([record("ios", "de", "a", [], status="crash"),
+                            record("ios", "de", "b", ["Settings"])], platforms={"ios"})
+        self.assertEqual([f["page"] for f in report["findings"]], ["b"])
         self.assertEqual(report["capture_problems"][0]["status"], "crash")
 
     def test_a_missing_glossary_is_reported_and_the_fallback_used(self):
         (self.root / "docs/fork/i18n/glossary.json").unlink()
-        report = self.scan([record("android", "de", "a", ["NOOP", "Settings"])])
+        report = self.scan([record("ios", "de", "a", ["NOOP", "Settings"])])
         self.assertTrue(any("glossary" in n and "missing" in n for n in report["notes"]))
         self.assertEqual([f["text"] for f in report["findings"]], ["Settings"])
 
 
 class PseudoLocales(Fixture):
-    def test_android_en_xa(self):
-        found = self.findings(["[Šéţţîñĝš one two]", "[Ĥéåŕţ ŕåţé one] 72", "[Šéţţîñĝš] Today", "Heart rate", "NOOP"],
-                              lang="en-XA")
-        self.assertEqual(sorted(found), ["Heart rate", "[Šéţţîñĝš] Today"])
-        self.assertEqual(found["[Šéţţîñĝš] Today"]["words"], ["Today"])
-        self.assertEqual((found["Heart rate"]["kind"], found["Heart rate"]["origin"]), ("not-pseudo", "android"))
-
     def test_ios_pseudo(self):
         found = self.findings(["Ŝéţţîñĝš Ŝéţţîñĝš", "Settings", "OK"], lang="en-pseudo", platform="ios")
         self.assertEqual(sorted(found), ["Settings"])
@@ -219,7 +192,7 @@ class PseudoLocales(Fixture):
 
 class Cli(Fixture):
     def test_fail_and_out(self):
-        layout.write_page(self.run_dir, record("android", "de", "a", ["Settings"]))
+        layout.write_page(self.run_dir, record("ios", "de", "a", ["Settings"]))
         out = Path(self.tmp.name) / "report.json"
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -243,9 +216,6 @@ class Patterns(unittest.TestCase):
         self.assertEqual(scan.skeleton('Core sentence \\(value)'), scan.skeleton("Core sentence %@"))
         self.assertEqual(scan.skeleton("%1$d of %2$lld"), scan.skeleton("%d of %lld"))
 
-    def test_android_unescape(self):
-        self.assertEqual(scan.android_unescape('"Don\\\'t"'), "Don't")
-        self.assertEqual(scan.android_unescape("a\\nb \\u00e9"), "a\nb é")
 
 
 class RealSources(unittest.TestCase):
@@ -258,11 +228,12 @@ class RealSources(unittest.TestCase):
         cls.ex = scan.load_exemptions(scan.ROOT, cls.sources, offered)
 
     def check(self, text, lang):
-        return scan.check_text(text, lang, "android", self.sources, self.ex)
+        return scan.check_text(text, lang, "ios", self.sources, self.ex)
 
     def test_sources_load(self):
         self.assertGreater(len(self.sources.english), 5000)
-        self.assertGreater(len(self.sources.core_skeletons), 100)
+        # No shared package localises text itself today (that was the Android bridge), so the core keys may be
+        # none; the rule that tells them apart is pinned on the fixture.
         self.assertTrue({"de", "ru", "pl", "zh-Hans"} <= set(self.sources.tables))
 
     def test_known_texts(self):
@@ -271,7 +242,7 @@ class RealSources(unittest.TestCase):
         self.assertIsNone(self.check("Training", "de"))
         self.assertEqual(self.check("Your sleep was short today", "pl")["kind"], "english-words")
         self.assertIsNone(self.check("NOOP", "ru"))
-        self.assertEqual(self.check("Settings", "en-XA")["kind"], "not-pseudo")
+        self.assertEqual(self.check("Settings", "en-pseudo")["kind"], "not-pseudo")
 
     def test_common_english_words_are_not_native_anywhere(self):
         for code, table in self.sources.tables.items():

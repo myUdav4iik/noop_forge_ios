@@ -1,10 +1,10 @@
-"""The page registry, docs/fork/pages.json: one entry per page, with a stable id, how each platform opens it and
+"""The page registry, docs/fork/pages.json: one entry per page, with a stable id, how the iOS app opens it and
 whether it does.
 
     python3 -m screens.registry --check                      # what Tools/test_screen_registry.py asserts
-    python3 -m screens.registry --list --platform android --tier core
+    python3 -m screens.registry --list --tier core
     python3 -m screens.registry --suggest                    # skeleton entries for unregistered launch items
-    python3 -m screens.registry --items --ids "tab:today goals"   # launch items for parity_shots.sh
+    python3 -m screens.registry --items --ids "tab:today goals"   # launch items, space-separated
 
 Run from Tools/ (the package imports as `screens`). The format is described in the registry's own `_about`.
 """
@@ -24,9 +24,8 @@ from . import routes  # noqa: E402
 
 ROOT = routes.ROOT
 REGISTRY = ROOT / "docs/fork/pages.json"
-SCREEN_MAP = ROOT / "docs/fork/android/screen-map.json"
 
-PLATFORMS = ("ios", "android")
+PLATFORMS = ("ios",)
 STATUSES = ("opens", "missing", "n/a")
 TIERS = ("core", "extended")
 ID_PATTERN = re.compile(r"^(?:tab:|screen:)?[a-z0-9][a-z0-9_-]*$")
@@ -63,21 +62,14 @@ def family_of(item: str, reg: dict, platform: str) -> dict | None:
     return None
 
 
-def screen_map_groups() -> set[str]:
-    return set(json.loads(SCREEN_MAP.read_text(encoding="utf-8"))["groups"])
-
-
-def validate(reg: dict, ios_items: dict[str, str] | None = None, android_items: dict[str, str] | None = None,
-             groups: set[str] | None = None) -> list[str]:
+def validate(reg: dict, ios_items: dict[str, str] | None = None) -> list[str]:
     """Every problem with the registry against the parsed route tables, as readable lines. Empty means sound."""
     ios_items = ios_items if ios_items is not None else routes.ios_items()
-    android_items = android_items if android_items is not None else routes.android_items()
-    groups = groups if groups is not None else screen_map_groups()
-    parsed = {"ios": ios_items, "android": android_items}
+    parsed = {"ios": ios_items}
     problems: list[str] = []
     seen_ids: set[str] = set()
     seen_dirs: set[str] = set()
-    claimed: dict[str, dict[str, str]] = {"ios": {}, "android": {}}
+    claimed: dict[str, dict[str, str]] = {"ios": {}}
 
     for fam in reg.get("families", []):
         if fam.get("platform") not in PLATFORMS or not fam.get("prefix") or not fam.get("note"):
@@ -102,12 +94,12 @@ def validate(reg: dict, ios_items: dict[str, str] | None = None, android_items: 
             problems.append(f"{where}: no title")
         if page.get("tier") not in TIERS:
             problems.append(f"{where}: tier must be one of {TIERS}")
-        if page.get("group") is not None and page["group"] not in groups:
-            problems.append(f"{where}: group {page['group']!r} is not a screen-map.json group")
+        if page.get("group") is not None and not isinstance(page["group"], str):
+            problems.append(f"{where}: group must be a name or null")
         if not isinstance(page.get("scrolls"), bool):
             problems.append(f"{where}: scrolls must be true or false")
-        if not any((page.get(p) or {}).get("status") == "opens" for p in PLATFORMS):
-            problems.append(f"{where}: opens on neither platform")
+        if (page.get("ios") or {}).get("status") != "opens":
+            problems.append(f"{where}: does not open on iOS")
         for platform in PLATFORMS:
             side = page.get(platform)
             if not isinstance(side, dict):
@@ -128,8 +120,6 @@ def validate(reg: dict, ios_items: dict[str, str] | None = None, android_items: 
                 if ":" not in item or kind not in routes.KINDS:
                     problems.append(f"{where}: {platform} item {item!r} is not tab:/route:/screen:<name>")
                     continue
-                if platform == "android" and kind == "screen":
-                    problems.append(f"{where}: Android has no --demo-screen harness ({item!r})")
                 if item not in parsed[platform]:
                     problems.append(f"{where}: {platform} item {item!r} opens nothing in the route tables")
                 if item in claimed[platform]:
@@ -182,8 +172,8 @@ def select(reg: dict, platform: str, tier: str | None = None, ids: list[str] | N
 
 
 def dedupe_by_destination(chosen: list[dict], platform: str, parsed: dict[str, str]) -> tuple[list[dict], dict[str, str]]:
-    """Drop a page whose launch resolves to a destination an earlier page in the list already opens (two iOS
-    pages can share one Android page). Returns the pages to capture and {dropped id: id captured instead}."""
+    """Drop a page whose launch resolves to a destination an earlier page in the list already opens. Returns the
+    pages to capture and {dropped id: id captured instead}."""
     first: dict[str, str] = {}
     keep: list[dict] = []
     same_as: dict[str, str] = {}
@@ -206,22 +196,9 @@ def ios_launch_args(page: dict, reg: dict) -> list[str]:
     return list(reg.get("defaults", {}).get("ios", {}).get("args", [])) + list(page["ios"].get("args", [])) + [flag, name]
 
 
-def android_extras(page: dict) -> list[str]:
-    """The `am start` arguments that open a page on Android."""
-    kind, name = routes.split_item(page["android"]["launch"])
-    extra = {"tab": "demo_tab", "route": "demo_route"}[kind]
-    out = ["--es", extra, name]
-    for key, value in sorted((page["android"].get("extras") or {}).items()):
-        if isinstance(value, bool):
-            out += ["--ez", key, "true" if value else "false"]
-        else:
-            out += ["--es", key, str(value)]
-    return out
-
-
 def _suggest(reg: dict) -> str:
     lines = []
-    for platform, parsed in (("ios", routes.ios_items()), ("android", routes.android_items())):
+    for platform, parsed in (("ios", routes.ios_items()),):
         for item in unregistered(reg, platform, parsed):
             lines.append(json.dumps({"platform": platform, "item": item, "destination": parsed[item]}))
     return "\n".join(lines) or "every launch item is registered"
@@ -233,12 +210,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="validate against the route tables; exit 1 on a problem")
     ap.add_argument("--list", action="store_true", help="print the selected page ids, one per line")
     ap.add_argument("--items", action="store_true",
-                    help="print the selected pages' launch items (iOS notation), space-separated, for parity_shots.sh")
-    ap.add_argument("--pairs", action="store_true",
-                    help="print 'folder<TAB>iOS arguments<TAB>Android am-start extras' for pages that open on both")
+                    help="print the selected pages' launch items, space-separated")
     ap.add_argument("--suggest", action="store_true", help="print launch items no page claims")
-    ap.add_argument("--platform", choices=PLATFORMS, default="android")
-    ap.add_argument("--both", action="store_true", help="with --list/--items: only pages that open on both platforms")
+    ap.add_argument("--platform", choices=PLATFORMS, default="ios")
     ap.add_argument("--tier", choices=TIERS + ("all",), default="all")
     ap.add_argument("--ids", default="", help="space-separated page ids (overrides --tier)")
     args = ap.parse_args(argv)
@@ -253,22 +227,10 @@ def main(argv: list[str] | None = None) -> int:
         print(_suggest(reg))
         return 0
     chosen = select(reg, args.platform, args.tier, args.ids.split() or None)
-    if args.both:
-        chosen = [p for p in chosen if all(p[x]["status"] == "opens" for x in PLATFORMS)]
     if args.list:
         print("\n".join(p["id"] for p in chosen))
     if args.items:
         print(" ".join(p["ios"]["launch"] for p in chosen if p["ios"]["status"] == "opens"))
-    if args.pairs:
-        both = select(reg, "android", args.tier, args.ids.split() or None, include_unopened=True)
-        unopened = [p["id"] for p in both if any(p[x]["status"] != "opens" for x in PLATFORMS)]
-        if args.ids and unopened:
-            print(f"pages that do not open on both platforms: {' '.join(unopened)}", file=sys.stderr)
-            return 1
-        for p in both:
-            if p["id"] in unopened:
-                continue
-            print("\t".join([dir_name(p["id"]), " ".join(ios_launch_args(p, reg)), " ".join(android_extras(p))]))
     return 0
 
 
