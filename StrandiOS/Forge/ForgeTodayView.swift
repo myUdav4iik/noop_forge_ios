@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import Observation
 import StrandDesign
 import StrandAnalytics
 import StrandCore
@@ -61,11 +62,9 @@ struct ForgeTodayView: View {
     @State private var showCoachSheet = false
     @State private var rowWidth: CGFloat = 0
     @State private var whyEntry: ForgeTimeline.Entry?
-    /// True once the rings have scrolled out of view; a compact glass bar then keeps the three scores.
-    @State private var heroHidden = false
-    /// The rings card has reached the clock: the top edge fades in from then on, not only once the card is
-    /// gone, so the card never runs through the status bar on its way out.
-    @State private var cardUnderClock = false
+    /// Where the scroll stands for the edges and the pinned score bar (`ForgeTodayChrome`). Written from the
+    /// geometry callbacks and never read in `body`, so crossing a threshold redraws those two overlays and not the page.
+    @State private var chrome = ForgeTodayChrome()
     /// Card transparency, which Today follows like every other page (one slider since 2026-12-12).
     @AppStorage(CardAppearancePrefs.opacityKey) private var surfacePercent = ForgeCardModifier.defaultGlassPercent
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -189,20 +188,17 @@ struct ForgeTodayView: View {
             // Cards dissolve before they reach the clock and the tab bar, leaving the picture there, with nothing
             // painted over it. The picture lies over the two edges instead of a mask on the scroll view, which
             // drew every card and the rings off screen on each frame.
-            .overlay { if !editingWidgets { ForgeTodayEdges(heroHidden: heroHidden || cardUnderClock) } }
+            .overlay { if !editingWidgets { ForgeTodayEdges(chrome: chrome) } }
             .coordinateSpace(name: "forge-today")
             .overlay(alignment: .top) {
-                if heroHidden && !editingWidgets {
-                    pinnedBar
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
+                if !editingWidgets { ForgeTodayPinnedBar(chrome: chrome) { pinnedBar } }
             }
             .onChange(of: scrollToTopSignal) { _, _ in
                 withAnimation(scrollMotion) { proxy.scrollTo(editingWidgets ? "forge-today-editor" : "forge-today-top", anchor: .top) }
             }
             .onChange(of: editingWidgets) { _, editing in
-                heroHidden = false
-                cardUnderClock = false
+                chrome.heroHidden = false
+                chrome.cardUnderClock = false
                 if editing {
                     originalLayout = ForgeTodayLayout(widgets: widgetStore.widgets, columns: tileColumns,
                                                       belowTimeline: tilesBelowTimeline, showsTimeline: showsTimeline)
@@ -324,7 +320,7 @@ struct ForgeTodayView: View {
                     VStack(spacing: 0) {
                         scoreCard
                             .onGeometryChange(for: Bool.self) { $0.frame(in: .named("forge-today")).minY < 8 } action: { under in
-                                withAnimation(scrollMotion) { cardUnderClock = under }
+                                withAnimation(scrollMotion) { chrome.cardUnderClock = under }
                             }
                         boardActions
                     }
@@ -477,7 +473,7 @@ struct ForgeTodayView: View {
                 hero
                     .highPriorityGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in startEditingWidgets() })
                     .onGeometryChange(for: Bool.self) { $0.frame(in: .named("forge-today")).maxY < 40 } action: { hidden in
-                        withAnimation(scrollMotion) { heroHidden = hidden }
+                        withAnimation(scrollMotion) { chrome.heroHidden = hidden }
                     }
                 dayAnswer
             }
@@ -2547,13 +2543,37 @@ enum ForgeRecentSleep {
     }
 }
 
+/// Where Today's scroll stands, for the two overlays that follow it. Only those overlays read it: as `@State` of the
+/// page, each crossing re-evaluated the whole of Today in the middle of a fling.
+@Observable @MainActor
+final class ForgeTodayChrome {
+    /// True once the rings have scrolled out of view; a compact glass bar then keeps the three scores.
+    var heroHidden = false
+    /// The rings card has reached the clock: the top edge fades in from then on, not only once the card is
+    /// gone, so the card never runs through the status bar on its way out.
+    var cardUnderClock = false
+}
+
+/// The compact score bar, shown while the rings are out of view. `bar` is built only then.
+private struct ForgeTodayPinnedBar<Bar: View>: View {
+    let chrome: ForgeTodayChrome
+    let bar: () -> Bar
+
+    var body: some View {
+        if chrome.heroHidden {
+            bar().transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
 /// Today's picture again, over the top and bottom edges of the page, opaque where cards are gone and clear where
 /// they show fully. The top edge joins in once the rings have scrolled away.
 private struct ForgeTodayEdges: View {
-    let heroHidden: Bool
+    let chrome: ForgeTodayChrome
 
     var body: some View {
-        Color.clear
+        let heroHidden = chrome.heroHidden || chrome.cardUnderClock
+        return Color.clear
             .overlay { ForgeBackground(tab: .today, showsMotif: true) }
             .mask {
                 VStack(spacing: 0) {

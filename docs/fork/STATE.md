@@ -61,6 +61,16 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline s
   tap there); the test now takes Reset in that case. That empty-window state predates the fix. Hold-to-read's
   readout was seen in a simulator recording, not on the phone. The phone runs this Debug build now.
   StrandDesign `swift build` passes on macOS; the macOS app was not built.
+- Sleep's first-fling hitches did not come back: a rerun on the same phone (build with `2f205ff78`) gave 85.0 fps
+  and one 17 ms hitch in five flings. The phone ran at about 85 fps from then on, against about 58 in the first
+  pass, so the phone's own state changed between passes (Low Power Mode, heat or charge; not checked): part of
+  the Deep Timeline's 66 → 79 fps may be that and not the fix. The swipe result (0 pt, then scrolls) stands.
+- Today: the pinned score bar's two flags (`heroHidden`, `cardUnderClock`) were `@State` read in
+  `ForgeTodayView.body`, so each threshold a fling crossed re-evaluated the whole page inside an animation;
+  the device pass showed one 17 ms hitch in three of five Today flings. They now live in `ForgeTodayChrome`
+  (`@Observable`), written from the geometry callbacks and read only by the edges and the pinned bar. The
+  simulator recording shows the bar and the top fade as before; the Today fling and dial checks pass. Not yet
+  measured on the phone: the phone stayed locked. Next: Today before and after on the phone, back to back.
 - Disk stays the limit: about 2.7 GB free (my result bundles and the watch-simulator build removed; the two
   `Packages/*/.build` indexing folders, 1.2 GB, were left alone). Next: the Sleep first-fling hitches, Today's
   pinned-bar re-evaluation and `load()` main-thread work, measured on the phone.
