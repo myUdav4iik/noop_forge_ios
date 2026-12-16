@@ -7,8 +7,12 @@ import XCTest
 /// Opt-in, like ScreenCaptureTests: it runs only when `NOOP_SCROLL_PERF=1` reaches the runner, so pass
 /// `TEST_RUNNER_NOOP_SCROLL_PERF=1` to xcodebuild (the command is in docs/fork/STATE.md). Each test starts cold with
 /// `--demo-data` (the synthetic demo account, no personal data) and `--demo-heart` (its heart-rate curve, which the
-/// Deep Timeline and the day's heart-rate tile draw) in English, so it belongs on a simulator or a test device, never
-/// on a phone that holds a wearer's store.
+/// Deep Timeline and the day's heart-rate tile draw) in English, so it belongs on a simulator or a test device.
+///
+/// On a wearer's own phone pass `TEST_RUNNER_NOOP_SCROLL_STORE=real` as well: then no seed argument reaches the app
+/// (no `--demo-data`, `--demo-heart` or `--demo-widgets`), only the page to open and the language, so the test
+/// reads the wearer's store and writes nothing to it. The long-board fling needs the demo board and skips, and the
+/// tile check uses the wearer's own board and skips when it has no "Your day" tile.
 ///
 /// The fling tests report XCTest's scrolling metric per page. A simulator reports only the scroll's duration; frame
 /// rate and hitch time ratio come from a device. A Debug build is slower than what ships, so compare runs with each
@@ -32,6 +36,7 @@ final class ScrollPerformanceTests: XCTestCase {
 
     /// The long dashboard: the demo board with every kind of tile (`--demo-widgets`, 22 tiles).
     @MainActor func testFlingTodayLongBoard() throws {
+        try XCTSkipIf(usesRealStore, "The long board is the demo board; on the wearer's store it would replace theirs.")
         let app = launch(["--demo-widgets", "--demo-tab", "today"])
         try measureFlings(in: app, backToTop: .tab("Today"))
     }
@@ -69,10 +74,13 @@ final class ScrollPerformanceTests: XCTestCase {
     }
 
     /// A swipe from a tile, here the day's heart-rate chart ("Your day") that leads the demo board, scrolls Today
-    /// and leaves the editor shut.
+    /// and leaves the editor shut. On the wearer's store their own board is used.
     @MainActor func testSwipeFromTileScrollsToday() throws {
-        let app = launch(["--demo-widgets", "--demo-tab", "today"])
+        let app = launch(usesRealStore ? ["--demo-tab", "today"] : ["--demo-widgets", "--demo-tab", "today"])
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Your day,")).firstMatch
+        if usesRealStore, !tile.waitForExistence(timeout: 30) {
+            throw XCTSkip("The wearer's Today board has no \"Your day\" heart-rate tile.")
+        }
         XCTAssertTrue(tile.waitForExistence(timeout: 30), "The day's heart-rate tile did not appear.")
         settle()
         bringIntoUpperHalf(tile, in: app)
@@ -92,7 +100,7 @@ final class ScrollPerformanceTests: XCTestCase {
         let chart = element(in: app, labelContaining: "Heart rate, 24 hours")
         settle()
         if !chart.exists, element(in: app, labelContaining: "No heart rate here").exists {
-            throw XCTSkip("The Deep Timeline has no heart rate to draw: the store lacks the --demo-heart curve.")
+            throw XCTSkip("The Deep Timeline has no heart rate to draw for today in this store.")
         }
         XCTAssertTrue(chart.waitForExistence(timeout: 30), "The Deep Timeline chart did not appear.")
         scrollToEnd(app)
@@ -114,10 +122,20 @@ final class ScrollPerformanceTests: XCTestCase {
         case swipeDown
     }
 
+    /// `NOOP_SCROLL_STORE=real`: the wearer's own store, read only.
+    private var usesRealStore: Bool { ProcessInfo.processInfo.environment["NOOP_SCROLL_STORE"] == "real" }
+
+    /// Seed arguments that write to the store; never passed on the wearer's store.
+    private static let seedArguments: Set<String> = ["--demo-data", "--demo-heart", "--demo-widgets", "--demo-seed"]
+
     @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--demo-data", "--demo-heart", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-            + arguments
+        let language = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if usesRealStore {
+            app.launchArguments = language + arguments.filter { !Self.seedArguments.contains($0) }
+        } else {
+            app.launchArguments = ["--demo-data", "--demo-heart"] + language + arguments
+        }
         app.launch()
         return app
     }
