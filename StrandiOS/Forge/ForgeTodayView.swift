@@ -284,6 +284,7 @@ struct ForgeTodayView: View {
                                      withAnimation(.snappy) { dayOpen = true }
                                      withAnimation(scrollMotion) { proxy.scrollTo("forge-today-timeline", anchor: UnitPoint(x: 0.5, y: 0.28)) }
                                  } : nil,
+                                 titleHidden: true,
                                  onProfile: onProfile) {
                     ForgeBellButton()
                     ForgeCoachButton(page: .today, day: highlights.day)
@@ -414,11 +415,12 @@ struct ForgeTodayView: View {
         return layout {
             ForgeStatusChip()
             if dynamicTypeSize < .xxLarge { Spacer(minLength: 0) }
+            // Icon only (plan 7): the sliders read as "arrange this page" beside the status chip; VoiceOver hears
+            // "Customize Today". Holding the board still opens the same editor.
             Button(action: startEditingWidgets) {
-                Label("Customize", systemImage: "slider.horizontal.3")
-                    .font(ForgeFont.body.weight(.medium)).foregroundStyle(ForgeColor.accent)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: NoopMetrics.controlHeight)
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(.body, weight: .semibold)).foregroundStyle(ForgeColor.accent)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(LiquidPressStyle())

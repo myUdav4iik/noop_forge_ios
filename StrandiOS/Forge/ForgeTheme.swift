@@ -487,6 +487,9 @@ struct ForgeLargeHeader<Trailing: View>: View {
     var subtitle: String? = nil
     /// The date opens something (Today's timeline with the days before); nil leaves it plain text.
     var onDate: (() -> Void)? = nil
+    /// Today (plan 7): the tab already names the page, so the date leads as the heading and the title is only
+    /// spoken with it.
+    var titleHidden = false
     let onProfile: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
@@ -518,7 +521,29 @@ struct ForgeLargeHeader<Trailing: View>: View {
         }
     }
 
-    private var headingText: some View {
+    @ViewBuilder private var headingText: some View {
+        if titleHidden {
+            HStack(spacing: NoopMetrics.space1) {
+                Text(subtitle ?? "")
+                    .font(ForgeFont.section)
+                    .foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if onDate != nil {
+                    Image(systemName: "chevron.down").font(ForgeFont.dialLabel)
+                        .foregroundStyle(ForgeColor.secondary).accessibilityHidden(true)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .legibleOnPhoto()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(title) + Text(verbatim: ", \(subtitle ?? "")"))
+            .accessibilityAddTraits(.isHeader)
+        } else {
+            titledHeadingText
+        }
+    }
+
+    private var titledHeadingText: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
             titleText
             if subtitle != "" {
