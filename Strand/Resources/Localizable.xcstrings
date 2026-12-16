@@ -205355,6 +205355,64 @@
         }
       }
     },
+    "Correct sleep times" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafzeiten korrigieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corregir horas de sueño"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corriger les heures de sommeil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correggi orari del sonno"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popraw godziny snu"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigir horas de sono"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Исправить время сна"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更正睡眠时间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更正睡眠時間"
+          }
+        }
+      }
+    },
     "Correct the night" : {
       "localizations" : {
         "de" : {
@@ -481428,6 +481486,64 @@
         }
       }
     },
+    "On a night like this the score counts deep and REM sleep at half." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In einer solchen Nacht zählt die Bewertung Tief- und REM-Schlaf nur zur Hälfte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En una noche así, la puntuación cuenta el sueño profundo y REM a la mitad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour une nuit comme celle-ci, le score compte le sommeil profond et paradoxal pour moitié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In una notte così il punteggio conta il sonno profondo e REM per metà."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W taką noc wynik liczy sen głęboki i REM tylko w połowie."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numa noite assim, a pontuação conta o sono profundo e REM pela metade."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В такую ночь оценка учитывает глубокий и быстрый сон только наполовину."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在这样的夜晚，评分只按一半计算深睡和快速眼动睡眠。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這樣的夜晚，評分只按一半計算深睡和 REM 睡眠。"
+          }
+        }
+      }
+    },
     "On a WHOOP 4.0 this has never been confirmed on real hardware. If nothing records, that result is worth a bug report with your strap log. That is how the 4.0 side gets fixed." : {
       "localizations" : {
         "de" : {
@@ -567428,6 +567544,64 @@
         }
       }
     },
+    "rough estimate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "grobe Schätzung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estimación aproximada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estimation grossière"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stima approssimativa"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "przybliżony szacunek"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estimativa aproximada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "приблизительно"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粗略估计"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粗略估計"
+          }
+        }
+      }
+    },
     "Rough estimate, not birth control." : {
       "localizations" : {
         "de" : {
@@ -579323,6 +579497,64 @@
         }
       }
     },
+    "Score imported from your WHOOP export." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertung aus deinem WHOOP-Export übernommen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puntuación importada de tu exportación de WHOOP."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Score importé de votre export WHOOP."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punteggio importato dalla tua esportazione WHOOP."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wynik zaimportowany z eksportu WHOOP."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pontuação importada da sua exportação WHOOP."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оценка импортирована из вашего экспорта WHOOP."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评分来自你的 WHOOP 导出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評分來自你的 WHOOP 匯出。"
+          }
+        }
+      }
+    },
     "Score names in my language" : {
       "localizations" : {
         "de" : {
@@ -579435,6 +579667,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "評分圓環"
+          }
+        }
+      }
+    },
+    "Scored on this device from the night your strap recorded." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Gerät aus der Nacht bewertet, die dein Band aufgezeichnet hat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puntuada en este dispositivo a partir de la noche que registró tu banda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noté sur cet appareil à partir de la nuit enregistrée par votre bracelet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valutato su questo dispositivo dalla notte registrata dalla tua fascia."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oceniono na tym urządzeniu na podstawie nocy zapisanej przez opaskę."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaliado neste dispositivo a partir da noite registada pela sua pulseira."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оценено на этом устройстве по ночи, записанной вашим браслетом."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据手环记录的这一晚，在本设备上评分。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根據手環記錄的這一晚，在本裝置上評分。"
           }
         }
       }
@@ -692923,6 +693213,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這一晚"
+          }
+        }
+      }
+    },
+    "This night scored %lld, but you slept poorly. Your answer is kept beside the score and does not change it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nacht erhielt %lld Punkte, aber du hast schlecht geschlafen. Deine Antwort wird neben der Bewertung gespeichert und ändert sie nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta noche obtuvo %lld, pero dormiste mal. Tu respuesta se guarda junto a la puntuación y no la cambia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette nuit a obtenu %lld, mais vous avez mal dormi. Votre réponse est conservée à côté du score et ne le modifie pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa notte ha ottenuto %lld, ma hai dormito male. La tua risposta resta accanto al punteggio e non lo cambia."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta noc uzyskała %lld, ale spałeś źle. Twoja odpowiedź jest zapisana obok wyniku i go nie zmienia."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta noite obteve %lld, mas dormiu mal. A sua resposta fica guardada ao lado da pontuação e não a altera."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта ночь получила %lld, но вы спали плохо. Ваш ответ хранится рядом с оценкой и не меняет её."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一晚得分 %lld，但你睡得不好。你的回答会保存在评分旁边，不会改变评分。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一晚得分 %lld，但你睡得不好。你的回答會保存在評分旁邊，不會改變評分。"
+          }
+        }
+      }
+    },
+    "This night scored %lld, but you woke rested. Your answer is kept beside the score and does not change it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nacht erhielt %lld Punkte, aber du bist erholt aufgewacht. Deine Antwort wird neben der Bewertung gespeichert und ändert sie nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta noche obtuvo %lld, pero despertaste descansado. Tu respuesta se guarda junto a la puntuación y no la cambia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette nuit a obtenu %lld, mais vous vous êtes réveillé reposé. Votre réponse est conservée à côté du score et ne le modifie pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa notte ha ottenuto %lld, ma ti sei svegliato riposato. La tua risposta resta accanto al punteggio e non lo cambia."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta noc uzyskała %lld, ale obudziłeś się wypoczęty. Twoja odpowiedź jest zapisana obok wyniku i go nie zmienia."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta noite obteve %lld, mas acordou descansado. A sua resposta fica guardada ao lado da pontuação e não a altera."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта ночь получила %lld, но вы проснулись отдохнувшим. Ваш ответ хранится рядом с оценкой и не меняет её."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一晚得分 %lld，但你醒来时感觉休息得很好。你的回答会保存在评分旁边，不会改变评分。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一晚得分 %lld，但你醒來時感覺休息得很好。你的回答會保存在評分旁邊，不會改變評分。"
           }
         }
       }

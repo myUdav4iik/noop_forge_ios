@@ -76,6 +76,10 @@ struct ForgeSleepHead: View {
     /// classic stage cards read). Said under the ring, so a score from a night the analysis doubts is not read
     /// as fact.
     var stagingNotes = SleepView.StagingNotes()
+    /// Where the score comes from, said under it when there is one.
+    var scoreSource: ScoreSource = .computed
+
+    enum ScoreSource { case imported, computed }
 
     var body: some View {
         ForgeSceneHead(section: .sleep, height: 84) {
@@ -90,7 +94,14 @@ struct ForgeSleepHead: View {
                         .buttonStyle(LiquidPressStyle())
                 }
                 if !stagingNotes.isEmpty, night.stages.asleep > 0 {
-                    ForgeStagingNotes(notes: stagingNotes, scored: rest != nil)
+                    ForgeStagingNotes(notes: stagingNotes, scored: rest != nil && scoreSource == .computed)
+                }
+                if rest != nil {
+                    Text(scoreSource == .imported ? "Score imported from your WHOOP export."
+                                                  : "Scored on this device from the night your strap recorded.")
+                        .font(ForgeFont.caption)
+                        .foregroundStyle(ForgeColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.top, NoopMetrics.space2)
@@ -197,7 +208,14 @@ private struct ForgeStagingNotes: View {
                     note("Low confidence", "This night scored high efficiency but very little deep or REM, more likely a staging estimate miss than a real restorative shortfall. The totals are kept as-is; read the split with care.")
                 }
                 if scored {
-                    line("This score is built on these stages, so read it as a rough estimate.")
+                    // A sparse-motion night already reads "rough estimate" above, and the Rest score gives its deep
+                    // and REM half credit (AI-40): said once, where the lower score's cause is. Other caveats keep
+                    // the plain warning.
+                    if notes.sparse != .none {
+                        line("On a night like this the score counts deep and REM sleep at half.")
+                    } else {
+                        line("This score is built on these stages, so read it as a rough estimate.")
+                    }
                 }
             }
             Spacer(minLength: 0)

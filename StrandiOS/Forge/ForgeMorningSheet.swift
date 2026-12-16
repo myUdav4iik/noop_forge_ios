@@ -34,11 +34,10 @@ enum ForgeMorningSheet {
     }
 }
 
-/// The night's span and the sleep rating, at the top of the journal's morning sheet.
+/// The night's span and the sleep rating (`ForgeSleepRatingCard`), at the top of the journal's morning sheet.
 struct ForgeLastNightHeader: View {
     @EnvironmentObject private var repo: Repository
     @State private var night: ForgeMorningSheet.Night?
-    @State private var rating: Int?
 
     private static func clock(_ d: Date) -> String {
         d.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale))
@@ -49,7 +48,7 @@ struct ForgeLastNightHeader: View {
             if let night {
                 VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     span(night)
-                    ratingCard
+                    ForgeSleepRatingCard(day: night.day)
                 }
             }
         }
@@ -58,9 +57,6 @@ struct ForgeLastNightHeader: View {
             let found = ForgeMorningSheet.fresh(
                 latest: latest.map { ForgeMorningSheet.Night(start: $0.start, end: $0.end, asleepMinutes: $0.asleepMinutes) },
                 now: Date())
-            if let found {
-                rating = (await repo.nativeJournalNumeric(day: found.day))[ForgeMorningSheet.ratingQuestion].map { Int($0) }
-            }
             night = found
         }
     }
@@ -117,59 +113,6 @@ struct ForgeLastNightHeader: View {
             .foregroundStyle(ForgeColor.text)
             .lineLimit(1)
             .fixedSize()
-    }
-
-    private var ratingCard: some View {
-        VStack(alignment: .leading, spacing: NoopMetrics.space3) {
-            Text("How did you sleep?")
-                .font(ForgeFont.cardTitle)
-                .foregroundStyle(ForgeColor.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: NoopMetrics.space2) {
-                ratingButton(1, "Poorly", symbol: "face.dashed", tint: StrandPalette.metricAmber)
-                ratingButton(2, "Okay", symbol: "circle.dotted", tint: StrandPalette.sleepLight)
-                ratingButton(3, "Rested", symbol: "face.smiling", tint: StrandPalette.statusPositive)
-            }
-        }
-        .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
-    }
-
-    /// One answer as a tile: the inset tone at rest, its own colour washed behind it and edged once chosen, so the
-    /// choice reads by fill and outline, not by colour alone.
-    private func ratingButton(_ value: Int, _ label: LocalizedStringKey, symbol: String, tint: Color) -> some View {
-        let on = rating == value
-        let shape = RoundedRectangle(cornerRadius: ForgeRadius.inner, style: .continuous)
-        return Button { setRating(on ? nil : value) } label: {
-            VStack(spacing: NoopMetrics.space2) {
-                Image(systemName: symbol).font(.system(.title, weight: .regular)).foregroundStyle(tint)
-                    .accessibilityHidden(true)
-                Text(label).font(.subheadline.weight(on ? .semibold : .medium)).foregroundStyle(ForgeColor.text)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, NoopMetrics.space3)
-            .padding(.horizontal, NoopMetrics.space1)
-            .frame(maxWidth: .infinity, minHeight: 88)
-            .background(shape.fill(on ? tint.opacity(ForgeOpacity.band) : ForgeColor.raised))
-            .overlay(shape.strokeBorder(tint.opacity(on ? 0.8 : 0), lineWidth: 1.5))
-            .contentShape(shape)
-        }
-        .buttonStyle(LiquidPressStyle())
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private func setRating(_ value: Int?) {
-        rating = value
-        guard let day = night?.day else { return }
-        Task {
-            if let value {
-                await repo.saveJournalNumeric(day: day, question: ForgeMorningSheet.ratingQuestion, value: Double(value))
-            } else {
-                await repo.clearJournalAnswer(day: day, question: ForgeMorningSheet.ratingQuestion)
-            }
-        }
     }
 }
 

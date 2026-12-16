@@ -77,7 +77,22 @@ struct ForgeSleepView: View {
                                            latestWakeTs: model.night.session.endTs, showsStatus: loaded,
                                            needMin: ForgeNightNeed.needMin(night, repo: repo),
                                            stagingNotes: SleepView.stagingNotes(
-                                               night, typicalAsleepMin: SleepView.typicalAsleepMin(repo.days)))
+                                               night, typicalAsleepMin: SleepView.typicalAsleepMin(repo.days)),
+                                           scoreSource: scoreSource())
+                            // How the night felt beside what was measured (plan 3–4): the wearer's own answer, kept
+                            // apart from the score, and the way to correct the night's times when they are wrong.
+                            if let wakeKey {
+                                ForgeSleepRatingCard(day: wakeKey, score: restValue(model)) {
+                                    Button { editor.edit(night) } label: {
+                                        Label("Correct sleep times", systemImage: "pencil")
+                                            .font(ForgeFont.metadata.weight(.semibold))
+                                            .foregroundStyle(ForgeColor.restInk)
+                                            .frame(minHeight: 44)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
                             // The week right under the night, then the night itself in lanes with its pulse.
                             if let wakeKey {
                                 ForgeSleepWeekStrip(wakeDay: wakeKey, days: repo.days, needMin: need)
@@ -235,9 +250,19 @@ struct ForgeSleepView: View {
 
     // MARK: Head
 
-    /// Rest for the night on screen: its stored score, else the model's latest for last night.
+    /// Rest for the night on screen through `DashboardRestScore`, the resolver Today's ring reads, so the two pages
+    /// cannot show one night two scores (a corrected night's stored series lags its daily row until the pass runs).
+    /// A night older than the loaded days falls back to its stored score, else the model's latest for last night.
     private func restValue(_ m: SleepModel) -> Double? {
-        wakeKey.flatMap { restByDay[$0] } ?? (nightOffset == 0 ? m.performance.latest : nil)
+        guard let wakeKey else { return nightOffset == 0 ? m.performance.latest : nil }
+        return DashboardRestScore.value(day: wakeKey, days: repo.days, importedSleep: repo.importedSleep,
+                                        restTraits: repo.restTraits)
+            ?? restByDay[wakeKey] ?? (nightOffset == 0 ? m.performance.latest : nil)
+    }
+
+    /// Where the night's score comes from, said under it: a WHOOP export's own figure or NOOP's own score.
+    private func scoreSource() -> ForgeSleepHead.ScoreSource {
+        wakeKey.flatMap { repo.importedSleep[$0]?.performancePct } != nil ? .imported : .computed
     }
 
     /// Which night the head's figures belong to, so a night shown while the newest one is still being

@@ -156,13 +156,45 @@ final class ScrollPerformanceTests: XCTestCase {
         try XCTSkipUnless(usesRealStore, "The demo nights are not staged on sparse motion.")
         let app = launch(["--demo-tab", "sleep"])
         settle()
-        let caveat = element(in: app, labelContaining: "so read it as a rough estimate")
+        let caveat = element(in: app, labelContaining: "counts deep and REM sleep at half")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Sleep head"
         shot.lifetime = .keepAlways
         add(shot)
         XCTAssertTrue(caveat.waitForExistence(timeout: 10),
                       "The Sleep head shows a score for a sparse night without saying it is a rough estimate.")
+    }
+
+    /// The Sleep page asks how the night felt beside the score, names where the score comes from and offers to
+    /// correct the night's times. Read only: it looks and never taps an answer, which would write to the journal.
+    @MainActor func testSleepShowsHowTheNightFeltBesideTheScore() throws {
+        try XCTSkipUnless(usesRealStore, "Checked on the wearer's own nights.")
+        let app = launch(["--demo-tab", "sleep"])
+        settle()
+        let source = element(in: app, labelContaining: "Scored on this device")
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "The Sleep head does not say where its score comes from.")
+        app.swipeUp()
+        let question = app.staticTexts["How did you sleep?"]
+        let correct = app.buttons["Correct sleep times"]
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Sleep, how the night felt"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "The Sleep page does not ask how the night felt.")
+        XCTAssertTrue(correct.exists, "The Sleep page offers no way to correct the night's times.")
+    }
+
+    /// Today's Sleep dial says "rough estimate" under a night staged on sparse motion, as the Sleep page does.
+    @MainActor func testTodaySleepDialSaysWhenTheNightIsARoughEstimate() throws {
+        try XCTSkipUnless(usesRealStore, "The demo nights are not staged on sparse motion.")
+        let app = launch(["--demo-tab", "today"])
+        settle()
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Today dials"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let dial = app.buttons.matching(NSPredicate(format: "value CONTAINS[c] %@", "rough estimate")).firstMatch
+        XCTAssertTrue(dial.waitForExistence(timeout: 10), "Today's Sleep dial does not say the night is a rough estimate.")
     }
 
     // MARK: - Helpers

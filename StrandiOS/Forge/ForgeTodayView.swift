@@ -466,6 +466,20 @@ struct ForgeTodayView: View {
         return ForgeSleepView.durationText(night.asleepMinutes)
     }
 
+    /// Under the Sleep dial: last night's length, and "rough estimate" when that night was staged on sparse motion
+    /// (its day's stored `stagingSparse`, the flag the score gives half deep and REM credit on), so the dial does
+    /// not read as fact where the Sleep page calls the score a rough estimate. A WHOOP export's own score carries
+    /// no note: it was not built on these stages.
+    private var restCaption: String? {
+        guard let night = snapshot.nights.values.max(by: { $0.end < $1.end }),
+              Date().timeIntervalSince(night.end) < 20 * 3600 else { return lastNightText }
+        let day = Repository.localDayKey(night.end)
+        let rough = repo.days.last(where: { $0.day == day })?.stagingSparse == true
+            && repo.importedSleep[day]?.performancePct == nil
+        let parts = [lastNightText, rough ? String(localized: "rough estimate") : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n")
+    }
+
     private var scoreCard: some View {
         VStack(spacing: 0) {
             if usesASCII { ForgeHorizon() }
@@ -507,7 +521,7 @@ struct ForgeTodayView: View {
                               maxValue: effortScale == .whoop ? 21 : 100, decimals: effortScale == .whoop ? 1 : 0,
                               caption: effortCaption)
         let rest = ringFace(metric: .rest, label: DomainTheme.rest.productName, score: snapshot.loaded ? snapshot.rest : nil,
-                            tint: StrandPalette.organicRest, caption: snapshot.loaded ? lastNightText : nil)
+                            tint: StrandPalette.organicRest, caption: snapshot.loaded ? restCaption : nil)
         let effortRoute = ForgeRoute.effort(stored: snapshot.effortStored, charge: chargeScore)
         let restRoute = ForgeRoute.rest(snapshot.loaded ? snapshot.rest : nil)
         return OrganicScoreHeroClock(dataReady: snapshot.loaded || effortScore != nil) { frame in
