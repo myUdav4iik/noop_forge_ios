@@ -197,6 +197,35 @@ final class ScrollPerformanceTests: XCTestCase {
         XCTAssertTrue(dial.waitForExistence(timeout: 10), "Today's Sleep dial does not say the night is a rough estimate.")
     }
 
+    /// While the baseline is learning, Today says "Calibrating, N of 4" once, under the Recovery dial, and the
+    /// first-week explanation is on the page the dial opens.
+    @MainActor func testCalibrationIsSaidOnceAtItsDialWithTheExplanationATapAway() throws {
+        try XCTSkipUnless(usesRealStore, "Checked on the wearer's own first week.")
+        let app = launch(["--demo-tab", "today"])
+        settle()
+        let dial = app.buttons.matching(NSPredicate(format: "value CONTAINS[c] %@", "Calibrating")).firstMatch
+        try XCTSkipUnless(dial.waitForExistence(timeout: 10), "The baseline is no longer learning.")
+        XCTAssertFalse(element(in: app, labelContaining: "of your first week").exists,
+                       "Today repeats the calibration in the first-week line.")
+        // The dial's "N of 4" and the page's countdown are one fact: 4 - N nights to go.
+        let value = (dial.value as? String) ?? ""
+        let banked = value.range(of: #"(\d+) of 4"#, options: .regularExpression)
+            .flatMap { Int(value[$0].split(separator: " ").first ?? "") }
+        dial.tap()
+        if let banked {
+            let left = max(1, 4 - banked)
+            let countdown = left == 1 ? "1 night to go" : "\(left) nights to go"
+            XCTAssertTrue(element(in: app, labelContaining: countdown).waitForExistence(timeout: 5),
+                          "Today says \(banked) of 4, the Recovery page does not say \(countdown).")
+        }
+        let why = element(in: app, labelContaining: "of your first week")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Recovery while calibrating"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(why.waitForExistence(timeout: 5), "The page the dial opens does not explain the calibration.")
+    }
+
     // MARK: - Helpers
 
     private enum BackToTop {

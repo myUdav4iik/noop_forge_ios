@@ -99,6 +99,14 @@ struct ForgeChargeDetailView: View {
                                                isCalibrating: calibrating) ?? displayDay
     }
 
+    /// Why Charge is still empty: the first-week line while the first week is learning, else the baseline's progress.
+    private var calibrationExplanation: String? {
+        if let state = FirstWeekLine.state(days: repo.days, todayKey: todayKey), case .learning = state {
+            return FirstWeekLine.text(state)
+        }
+        return display.calibrationDetail
+    }
+
     /// The night's figure for a driver, read from a day row, by the driver's label.
     static func driverFigure(_ label: String, _ d: DailyMetric) -> Double? {
         switch label {
@@ -205,7 +213,17 @@ struct ForgeChargeDetailView: View {
                     }
                 } else if case .calibrating(let nights) = display {
                     ForgeTabHero(overline: String(localized: "Calibrating"),
-                                 headline: ChargeBreakdownFormat.calibrationCountdown(nightsRemaining: nights))
+                                 // `nights` is how many are banked (Today's "3 of 4"); the countdown wants how many
+                                 // are left, computed as classic Today does, so the two never disagree.
+                                 headline: ChargeBreakdownFormat.calibrationCountdown(
+                                     nightsRemaining: max(1, Baselines.minNightsSeed - nights))) {
+                        // The explanation Today leaves to this page while it only shows the count (plan 7): in the
+                        // first week the first-week line, after a recalibration the baseline's own progress.
+                        if let why = calibrationExplanation {
+                            Text(why).font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
 
                 if coachFeatureEnabled {

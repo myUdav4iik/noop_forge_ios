@@ -511,7 +511,7 @@ struct ForgeTodayView: View {
         // slept. It replaces the sentence that repeated the Effort range in the card below.
         let chargeCaption = chargeScore.map {
             ChargeBand.of(score: $0).word.lowercased(with: AppLanguage.activeLocale).capitalized(with: AppLanguage.activeLocale)
-        }
+        } ?? (snapshot.loaded ? snapshot.charge.emptyRingLines.map { "\($0.title)\n\($0.subtitle)" } : nil)
         let effortCaption = todayEffortTarget.map { range -> String in
             let t = ForgeToday.targetText(range, scale: effortScale)
             return String(localized: "target \(t.low) to \(t.high)")
@@ -2264,7 +2264,15 @@ struct ForgeTodayView: View {
         var next = Snapshot()
         next.charge = ChargeDisplay.resolve(days: allDays, displayDay: displayDay, selectedDayKey: todayKey, isToday: true)
         let firstWeek = FirstWeekLine.line(days: allDays, todayKey: todayKey)
-        next.firstWeek = firstWeek?.text
+        // While the baseline is still learning, the progress is said once, under the Recovery dial ("Calibrating,
+        // N of 4"), and the explanation is a tap away on the Recovery page (plan 7). Both read the same
+        // `RecoveryScorer.calibrationNights`, so the dial and the line cannot disagree about it.
+        let learning: Bool = {
+            if case .learning = FirstWeekLine.state(days: allDays, todayKey: todayKey),
+               case .calibrating = next.charge { return true }
+            return false
+        }()
+        next.firstWeek = learning ? nil : firstWeek?.text
         next.firstWeekDismissible = firstWeek?.dismissible ?? false
         let restSeries = await repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource, days: 30)
         let restByDay = Dictionary(restSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
