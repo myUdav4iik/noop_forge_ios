@@ -2274,21 +2274,27 @@ final class HealthKitBridge: ObservableObject {
         let buckets = try await repo.healthExportHeartRate(from: windowStart, to: nowTs)
         guard !buckets.isEmpty else { return 0 }
 
-        let unit = HKUnit.count().unitDivided(by: .minute())
-        let descriptors = HealthWriteback.heartRateSamples(
-            buckets: buckets.map { .init(startTs: $0.ts, bpm: $0.bpm) },
-            encoding: heartRateEncoding,
-            nowTs: nowTs)
-        let samples = descriptors.map { descriptor in
-            let key = "noop:hr:\(descriptor.bucketTs)"
-            return HKQuantitySample(type: type,
-                                    quantity: .init(unit: unit, doubleValue: descriptor.bpm),
-                                    start: Date(timeIntervalSince1970: TimeInterval(descriptor.startTs)),
-                                    end: Date(timeIntervalSince1970: TimeInterval(descriptor.endTs)),
-                                    metadata: [HKMetadataKeyExternalUUID: key,
-                                               Self.originMetadataKey: Self.originMetadataValue,
-                                               HKMetadataKeyAlgorithmVersion: NSNumber(value: 1)])
-        }
+        let encoding = heartRateEncoding
+        // One sample per minute of the window (~2,900 for the 48-hour rewrite): built off the main actor, where
+        // it held the main thread for over 100 ms on every sync.
+        let (descriptors, samples) = await Task.detached(priority: .utility) {
+            let unit = HKUnit.count().unitDivided(by: .minute())
+            let descriptors = HealthWriteback.heartRateSamples(
+                buckets: buckets.map { .init(startTs: $0.ts, bpm: $0.bpm) },
+                encoding: encoding,
+                nowTs: nowTs)
+            let samples = descriptors.map { descriptor in
+                let key = "noop:hr:\(descriptor.bucketTs)"
+                return HKQuantitySample(type: type,
+                                        quantity: .init(unit: unit, doubleValue: descriptor.bpm),
+                                        start: Date(timeIntervalSince1970: TimeInterval(descriptor.startTs)),
+                                        end: Date(timeIntervalSince1970: TimeInterval(descriptor.endTs)),
+                                        metadata: [HKMetadataKeyExternalUUID: key,
+                                                   Self.originMetadataKey: Self.originMetadataValue,
+                                                   HKMetadataKeyAlgorithmVersion: NSNumber(value: 1)])
+            }
+            return (descriptors, samples)
+        }.value
         // First run backfills ~20k samples (14 d × 1440/day); chunk the saves so no single HealthKit
         // transaction is oversized. Cursor only advances past what actually saved.
         var lastSaved = cursor
@@ -3466,19 +3472,6 @@ final class HealthKitBridge: ObservableObject {
     /// nil when any of the reads failed, so the caller can keep the stored window instead of replacing it
     /// with an empty one.
     private func collectEnergyReferenceBuckets(start: Date, end: Date) async -> [HealthEnergyBucketRow]? {
-        struct Key: Hashable { let sourceId: String; let start: Int }
-        struct Acc {
-            var kind: HealthEnergySourceKind
-            var active = 0.0; var hasActive = false
-            var basal = 0.0; var hasBasal = false
-            var hrSum = 0.0; var hrCount = 0
-            var steps = 0; var hasSteps = false
-            var distance = 0.0; var hasDistance = false
-            var strideSum = 0.0; var strideCount = 0
-            var workout = false; var coverage = 0; var samples = 0
-        }
-        var buckets: [Key: Acc] = [:]
-
         func quantitySamples(_ id: HKQuantityTypeIdentifier) async -> [HKQuantitySample]? {
             guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return [] }
             let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
@@ -3494,19 +3487,66 @@ final class HealthKitBridge: ObservableObject {
             }
         }
 
-        let specs: [(HKQuantityTypeIdentifier, HKUnit)] = [
-            (.activeEnergyBurned, .kilocalorie()), (.basalEnergyBurned, .kilocalorie()),
-            (.heartRate, HKUnit.count().unitDivided(by: .minute())), (.stepCount, .count()),
-            (.distanceWalkingRunning, .meter()), (.walkingStepLength, .meter()),
-        ]
-        for (identifier, unit) in specs {
+        var read: [(HKQuantityTypeIdentifier, [HKQuantitySample])] = []
+        for identifier in Self.energyReferenceTypes {
             guard let samples = await quantitySamples(identifier) else { return nil }
+            read.append((identifier, samples))
+        }
+        let workoutPredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForSamples(withStart: start, end: end, options: []), Self.notNoopAuthored,
+        ])
+        let workouts: [HKWorkout] = await HealthQueryWait.run(store, ifTimedOut: []) { continuation in
+            let query = HKSampleQuery(sampleType: .workoutType(), predicate: workoutPredicate,
+                                      limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+                continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
+            }
+            return query
+        }
+        // A day of watch and phone samples is thousands of objects; folding them held the main thread for over
+        // 100 ms on every sync. The fold reads nothing but its arguments, so it runs off the main actor.
+        let deviceId = appleDeviceId
+        return await Task.detached(priority: .utility) {
+            Self.energyReferenceBuckets(read: read, workouts: workouts, deviceId: deviceId)
+        }.value
+    }
+
+    /// The signals `collectEnergyReferenceBuckets` reads, in the order it folds them.
+    nonisolated private static let energyReferenceTypes: [HKQuantityTypeIdentifier] = [
+        .activeEnergyBurned, .basalEnergyBurned, .heartRate, .stepCount, .distanceWalkingRunning, .walkingStepLength,
+    ]
+
+    /// Folds the read samples and workouts into five-minute, source-aware buckets (no NOOP-authored object counts).
+    nonisolated private static func energyReferenceBuckets(read: [(HKQuantityTypeIdentifier, [HKQuantitySample])],
+                                                           workouts: [HKWorkout],
+                                                           deviceId: String) -> [HealthEnergyBucketRow] {
+        struct Key: Hashable { let sourceId: String; let start: Int }
+        struct Acc {
+            var kind: HealthEnergySourceKind
+            var active = 0.0; var hasActive = false
+            var basal = 0.0; var hasBasal = false
+            var hrSum = 0.0; var hrCount = 0
+            var steps = 0; var hasSteps = false
+            var distance = 0.0; var hasDistance = false
+            var strideSum = 0.0; var strideCount = 0
+            var workout = false; var coverage = 0; var samples = 0
+        }
+        var buckets: [Key: Acc] = [:]
+        let currentSource = HKSource.default()
+
+        for (identifier, samples) in read {
+            let unit: HKUnit
+            switch identifier {
+            case .activeEnergyBurned, .basalEnergyBurned: unit = .kilocalorie()
+            case .heartRate: unit = HKUnit.count().unitDivided(by: .minute())
+            case .stepCount: unit = .count()
+            default: unit = .meter()
+            }
             for sample in samples where !Self.isNoopAuthored(sample) {
                 let revision = sample.sourceRevision
                 let source = revision.source
                 let kind = Self.energySourceKind(
                     sourceName: source.name, bundleIdentifier: source.bundleIdentifier,
-                    productType: revision.productType, isCurrentApp: source == HKSource.default())
+                    productType: revision.productType, isCurrentApp: source == currentSource)
                 guard kind != .noop else { continue }
                 let sourceId = Self.normalizedEnergySourceId(
                     name: source.name, bundle: source.bundleIdentifier, product: revision.productType)
@@ -3533,22 +3573,12 @@ final class HealthKitBridge: ObservableObject {
             }
         }
 
-        let workoutPredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            HKQuery.predicateForSamples(withStart: start, end: end, options: []), Self.notNoopAuthored,
-        ])
-        let workouts: [HKWorkout] = await HealthQueryWait.run(store, ifTimedOut: []) { continuation in
-            let query = HKSampleQuery(sampleType: .workoutType(), predicate: workoutPredicate,
-                                      limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
-                continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
-            }
-            return query
-        }
         for workout in workouts where !Self.isNoopAuthored(workout) {
             let revision = workout.sourceRevision; let source = revision.source
             let kind = Self.energySourceKind(sourceName: source.name,
                                              bundleIdentifier: source.bundleIdentifier,
                                              productType: revision.productType,
-                                             isCurrentApp: source == HKSource.default())
+                                             isCurrentApp: source == currentSource)
             guard kind != .noop else { continue }
             let sourceId = Self.normalizedEnergySourceId(
                 name: source.name, bundle: source.bundleIdentifier, product: revision.productType)
@@ -3572,7 +3602,7 @@ final class HealthKitBridge: ObservableObject {
                 .filter { $0 }.count
             let quality = min(1, 0.6 * Double(a.coverage) / 300 + 0.1 * Double(evidence))
             return HealthEnergyBucketRow(
-                deviceId: appleDeviceId, sourceId: key.sourceId, sourceKind: a.kind,
+                deviceId: deviceId, sourceId: key.sourceId, sourceKind: a.kind,
                 bucketStart: key.start, activeKcal: a.hasActive ? a.active : nil,
                 basalKcal: a.hasBasal ? a.basal : nil,
                 averageHr: a.hrCount > 0 ? a.hrSum / Double(a.hrCount) : nil,

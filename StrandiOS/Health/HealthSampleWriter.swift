@@ -19,7 +19,7 @@ enum HealthSampleWriter {
         }
     }
 
-    static func fingerprint(_ sample: HKSample) throws -> String {
+    nonisolated static func fingerprint(_ sample: HKSample) throws -> String {
         let value: String
         if let quantity = sample as? HKQuantitySample { value = quantity.quantity.description }
         else if let category = sample as? HKCategorySample { value = String(category.value) }
@@ -34,12 +34,17 @@ enum HealthSampleWriter {
 
     static func save(_ samples: [HKSample], store: HKHealthStore, db: WhoopStore) async throws -> Int {
         guard !samples.isEmpty else { return 0 }
-        let ids = try samples.map { sample -> String in
-            guard let id = (sample.metadata?[HKMetadataKeySyncIdentifier] as? String)
-                ?? (sample.metadata?[HKMetadataKeyExternalUUID] as? String) else { throw CocoaError(.validationMissingMandatoryProperty) }
-            return sample.sampleType.identifier + "|" + id
-        }
-        let versions = try await db.planHealthExports(try zip(ids, samples).map { (id: $0.0, fingerprint: try fingerprint($0.1)) })
+        // Thousands of samples per sync (a 48-hour heart-rate window alone is ~2,900): naming and fingerprinting
+        // them is one JSON encoding each, which held the main thread for over 100 ms and stalled scrolling on
+        // whatever page was open when a sync finished. It touches no state, so it runs off the main actor.
+        let planned = try await Task.detached(priority: .utility) {
+            try samples.map { sample -> (id: String, fingerprint: String) in
+                guard let id = (sample.metadata?[HKMetadataKeySyncIdentifier] as? String)
+                    ?? (sample.metadata?[HKMetadataKeyExternalUUID] as? String) else { throw CocoaError(.validationMissingMandatoryProperty) }
+                return (id: sample.sampleType.identifier + "|" + id, fingerprint: try fingerprint(sample))
+            }
+        }.value
+        let versions = try await db.planHealthExports(planned)
         var pending: [(HKSample, HealthSyncState.ExportVersion)] = []
         for (sample, version) in zip(samples, versions) where version.needsSave {
             var metadata = sample.metadata ?? [:]
