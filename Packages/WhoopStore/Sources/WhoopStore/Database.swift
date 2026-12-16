@@ -2623,6 +2623,17 @@ extension WhoopStore {
                 )
                 """)
         }
+        // v122-daily-rest-night-facts (AI-40, fork): the three night facts the Rest score charges since
+        // 2026-12-16, stored on the day so every screen that rebuilds Rest from the row scores what the pass
+        // scored: long wake bouts, minutes to the first sleep, and the sparse-motion staging flag. Nullable,
+        // no backfill: an older or imported row reads nil and is charged nothing until it is scored again.
+        migrator.registerMigration("v122-daily-rest-night-facts") { db in
+            try db.alter(table: "dailyMetric") { t in
+                t.add(column: "longWakes", .integer)
+                t.add(column: "sleepOnsetMin", .double)
+                t.add(column: "stagingSparse", .boolean)
+            }
+        }
         return migrator
     }
 }

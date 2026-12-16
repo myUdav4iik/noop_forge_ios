@@ -584,7 +584,11 @@ public struct StoreReader: Sendable {
             // Part of the SLEEP GROUP, not an independent column (#1801): it describes how the stage
             // figures above were derived, so it has to come from whichever row supplied them. A plain
             // `winner ?? filler` would caption the winner's own hypnogram with the filler's staging.
-            sleepHrOnly: sleepFromFiller ? filler.sleepHrOnly : winner.sleepHrOnly
+            sleepHrOnly: sleepFromFiller ? filler.sleepHrOnly : winner.sleepHrOnly,
+            // The Rest score's night facts belong to the same group, for the same reason (AI-40).
+            longWakes: sleepFromFiller ? filler.longWakes : winner.longWakes,
+            sleepOnsetMin: sleepFromFiller ? filler.sleepOnsetMin : winner.sleepOnsetMin,
+            stagingSparse: sleepFromFiller ? filler.stagingSparse : winner.stagingSparse
         )
     }
 
@@ -833,7 +837,11 @@ public extension DailyMetric {
     /// daily merge so an imported export keeps its own values while a computed row fills the gaps it
     /// doesn't carry (e.g. on-device Charge / skin-temp deviation / activity totals).
     func fillingNilFields(from fallback: DailyMetric) -> DailyMetric {
-        DailyMetric(
+        // The Rest score's night facts (AI-40) describe the stage figures, so they come from whichever row the
+        // figures do: an import with its own night keeps its nil facts instead of borrowing the strap's.
+        let ownNight = totalSleepMin != nil || efficiency != nil || deepMin != nil || remMin != nil
+            || lightMin != nil || disturbances != nil
+        return DailyMetric(
             day: day,
             totalSleepMin: totalSleepMin ?? fallback.totalSleepMin,
             efficiency: efficiency ?? fallback.efficiency,
@@ -862,7 +870,10 @@ public extension DailyMetric {
             skinTempC: skinTempC ?? fallback.skinTempC,
             // Same shape, same reason (#1801): only a scoring pass knows how the night was staged, so an
             // imported row's nil takes the computed answer rather than erasing it.
-            sleepHrOnly: sleepHrOnly ?? fallback.sleepHrOnly
+            sleepHrOnly: sleepHrOnly ?? fallback.sleepHrOnly,
+            longWakes: ownNight ? longWakes : fallback.longWakes,
+            sleepOnsetMin: ownNight ? sleepOnsetMin : fallback.sleepOnsetMin,
+            stagingSparse: ownNight ? stagingSparse : fallback.stagingSparse
         )
     }
 
@@ -897,7 +908,10 @@ public extension DailyMetric {
             // MOVES with the sleep columns, unlike the others here: it describes how the very stage
             // figures being taken were derived, so leaving `self`'s behind would caption the source's
             // hypnogram with the import's staging — and an import's is always nil. (#1801)
-            sleepHrOnly: source.sleepHrOnly
+            sleepHrOnly: source.sleepHrOnly,
+            longWakes: source.longWakes,             // the Rest score's night facts move with them (AI-40)
+            sleepOnsetMin: source.sleepOnsetMin,
+            stagingSparse: source.stagingSparse
         )
     }
 
@@ -931,7 +945,12 @@ public extension DailyMetric {
             // records no derivation, and the night they describe was hand-edited. Keeping `self`'s flag
             // would caption the user's own hypnogram with how the SUPERSEDED one was staged — a claim
             // nothing here can attribute. Nil is what the caption already reads as "not known".
-            sleepHrOnly: nil
+            sleepHrOnly: nil,
+            // The edited window's wake bouts and onset are not re-derived here, so the Rest score charges
+            // nothing for them (nil); the sparse-motion flag is the day's motion, which an edit does not change.
+            longWakes: nil,
+            sleepOnsetMin: nil,
+            stagingSparse: stagingSparse
         )
     }
 
@@ -963,7 +982,10 @@ public extension DailyMetric {
             skinTempC: skinTempC, // non-sleep (thermal) field: preserved as-is (#1636)
             // Goes with the sleep columns it describes: with no stages left there is no staging to
             // caption. (#1801)
-            sleepHrOnly: nil
+            sleepHrOnly: nil,
+            longWakes: nil,
+            sleepOnsetMin: nil,
+            stagingSparse: nil
         )
     }
 }

@@ -609023,60 +609023,60 @@
         }
       }
     },
-    "Sleep scored from how long you slept versus how much you needed, how efficient the night was, and the restorative (deep and REM) share of it." : {
+    "Sleep scored from how long you slept versus how much you needed, with a night well short of it costing more; how efficient the night was; the restorative (deep and REM) share of it, at half credit when the stages are only a rough estimate; and long wake-ups or a slow start to sleep." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schlaf bewertet daraus, wie lange du im Verhältnis zu deinem Bedarf geschlafen hast, wie effizient die Nacht war und welchen erholsamen Anteil (Tief- und REM-Schlaf) sie hatte."
+            "value" : "Schlaf bewertet daraus, wie lange du im Verhältnis zu deinem Bedarf geschlafen hast, wobei eine deutlich zu kurze Nacht mehr kostet; wie effizient die Nacht war; welchen erholsamen Anteil (Tief- und REM-Schlaf) sie hatte, nur zur Hälfte gewertet, wenn die Phasen bloß grob geschätzt sind; und aus langen Wachphasen oder langem Einschlafen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El sueño se puntúa según cuánto dormiste frente a cuánto necesitabas, lo eficiente que fue la noche y la proporción reparadora (profundo y REM)."
+            "value" : "El sueño se puntúa según cuánto dormiste frente a cuánto necesitabas, y una noche muy corta cuesta más; lo eficiente que fue la noche; la proporción reparadora (profundo y REM), que cuenta la mitad cuando las fases son solo una estimación aproximada; y los despertares largos o tardar en dormirte."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le sommeil est noté selon la durée dormie par rapport à votre besoin, l'efficacité de la nuit et la part réparatrice (profond et paradoxal)."
+            "value" : "Le sommeil est noté selon la durée dormie par rapport à votre besoin, une nuit nettement trop courte coûtant davantage ; l'efficacité de la nuit ; la part réparatrice (profond et paradoxal), comptée pour moitié quand les phases ne sont qu'une estimation grossière ; et les longs réveils ou un endormissement lent."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il sonno viene valutato in base a quanto hai dormito rispetto a quanto ti serviva, all'efficienza della notte e alla quota rigenerante (profondo e REM)."
+            "value" : "Il sonno viene valutato in base a quanto hai dormito rispetto a quanto ti serviva, e una notte molto più corta costa di più; all'efficienza della notte; alla quota rigenerante (profondo e REM), che vale la metà quando le fasi sono solo una stima approssimativa; e ai risvegli lunghi o a un addormentamento lento."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sen oceniany jest na podstawie tego, jak długo spałeś w porównaniu z tym, ile potrzebujesz, jak wydajna była noc i jaki był jej udział w regeneracji (głęboki i REM)."
+            "value" : "Sen oceniany jest na podstawie tego, jak długo spałeś w porównaniu z tym, ile potrzebujesz, przy czym wyraźnie za krótka noc kosztuje więcej; jak wydajna była noc; jaki był udział snu regenerującego (głęboki i REM), liczony w połowie, gdy fazy są tylko przybliżonym szacunkiem; oraz długich przebudzeń i długiego zasypiania."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O sono foi avaliado com base no tempo que dormiu versus quanto precisava, quão eficiente foi a noite e a parcela reparadora (profunda e REM) da mesma."
+            "value" : "O sono é avaliado com base no tempo que dormiu versus quanto precisava, e uma noite muito curta custa mais; na eficiência da noite; na parcela reparadora (profunda e REM), que conta metade quando as fases são apenas uma estimativa aproximada; e nos despertares longos ou num adormecer demorado."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Оценка сна складывается из того, сколько вы спали относительно потребности, насколько эффективной была ночь, и доли восстановительного (глубокого и быстрого) сна в ней."
+            "value" : "Оценка сна складывается из того, сколько вы спали относительно потребности, причём заметно короткая ночь стоит дороже; насколько эффективной была ночь; доли восстановительного (глубокого и быстрого) сна, которая засчитывается наполовину, если фазы определены лишь приблизительно; а также долгих пробуждений и долгого засыпания."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "睡眠评分基于实际睡眠时长与所需时长的对比、整晚的睡眠效率，以及修复性睡眠（深睡和快速眼动）所占的比例。"
+            "value" : "睡眠评分基于实际睡眠时长与所需时长的对比（明显不足的夜晚扣分更多）、整晚的睡眠效率、修复性睡眠（深睡和快速眼动）所占的比例（睡眠阶段仅为粗略估计时只计一半），以及较长的夜醒或入睡过慢。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "睡眠評分依據：你的睡眠時長相對於所需時長、整晚的效率，以及修復性睡眠（深睡和 REM）所佔的比例。"
+            "value" : "睡眠評分依據：你的睡眠時長相對於所需時長（明顯不足的夜晚扣分更多）、整晚的效率、修復性睡眠（深睡和 REM）所佔的比例（睡眠階段僅為粗略估計時只計一半），以及較長的夜醒或入睡過慢。"
           }
         }
       }

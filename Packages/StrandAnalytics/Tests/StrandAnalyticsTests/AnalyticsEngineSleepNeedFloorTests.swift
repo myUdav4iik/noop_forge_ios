@@ -3,8 +3,10 @@ import XCTest
 import WhoopProtocol
 import WhoopStore
 
-/// Public `analyzeDay` contract for degenerate sleep-need inputs. The mirrored Android test uses the
-/// same provided 30-second light-sleep session and asserts the same rounded Rest projection.
+/// Public `analyzeDay` contract for degenerate sleep-need inputs, on a provided six-minute light-sleep
+/// session: exactly the 0.1 h need floor, so the duration term reads 1 at and below the floor and just under 1
+/// above it. (It was 30 seconds until AI-40's steep shortfall made any night that short score no duration at
+/// all, which hid the boundary.)
 final class AnalyticsEngineSleepNeedFloorTests: XCTestCase {
     private let profile = UserProfile(weightKg: 75, heightCm: 178, age: 30, sex: "male")
     private let day = "2025-06-10"
@@ -13,9 +15,9 @@ final class AnalyticsEngineSleepNeedFloorTests: XCTestCase {
     private func rest(sleepNeedHours: Double) throws -> Double {
         let provided = SleepSession(
             start: sessionStart,
-            end: sessionStart + 30,
+            end: sessionStart + 360,
             efficiency: 1,
-            stages: [StageSegment(start: sessionStart, end: sessionStart + 30, stage: "light")],
+            stages: [StageSegment(start: sessionStart, end: sessionStart + 360, stage: "light")],
             restingHR: nil,
             avgHRV: nil)
 
@@ -29,11 +31,11 @@ final class AnalyticsEngineSleepNeedFloorTests: XCTestCase {
 
     func testSleepNeedUsesPointOneHourFloorAtAndAcrossBoundary() throws {
         let cases: [(need: Double, expectedRest: Double)] = [
-            (-1.0, 29.17),
-            (0.0, 29.17),
-            (0.099, 29.17),
-            (0.1, 29.17),
-            (0.101, 29.13),
+            (-1.0, 75.0),
+            (0.0, 75.0),
+            (0.099, 75.0),
+            (0.1, 75.0),
+            (0.101, 74.5),   // 50 x 360 / 363.6 + 20 + 0 + 5
         ]
 
         let actual = try cases.map { try rest(sleepNeedHours: $0.need) }

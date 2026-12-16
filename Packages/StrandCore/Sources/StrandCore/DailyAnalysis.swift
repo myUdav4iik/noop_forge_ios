@@ -2045,7 +2045,9 @@ public final class DailyAnalysis {
         // different score. Profile/toggle values are stored separately in a stable textual signature.
         // 2 (#111): the WHOOP 4.0 beat gate is off by default. A testing build scored 4.0 days with it, which
         // left days with exercise at an Effort near zero from unchanged inputs; this re-derives the window once.
-        let scoringVersion = 2
+        // 3 (2026-12-16): the Rest score charges a steep shortfall, long wake bouts and a long onset, and gives
+        // sparse-motion stages half credit; a build that already ran AI-40 re-derives its window once.
+        let scoringVersion = 3
         // Every day this pass will walk, in the same derivation the loop below uses, so the per-day
         // weight map is keyed identically to the days it is looked up by.
         let scanDayKeys = (0..<maxDays).map {
@@ -5234,7 +5236,8 @@ extension DailyMetric {
                     steps: steps, activeKcalEst: activeKcalEst,
                     spo2Red: spo2Red, spo2Ir: spo2Ir, avgSdnn: avgSdnn,
                     energyCoverageSeconds: energyCoverageSeconds, skinTempC: sa,
-                    sleepHrOnly: sleepHrOnly)
+                    sleepHrOnly: sleepHrOnly, longWakes: longWakes, sleepOnsetMin: sleepOnsetMin,
+                    stagingSparse: stagingSparse)
     }
 
     /// Rebuild with substituted sleep-derived fields (a user-corrected wake window), leaving every
@@ -5247,7 +5250,10 @@ extension DailyMetric {
                     skinTempDevC: skinTempDevC, respRateBpm: respRateBpm, steps: steps,
                     activeKcalEst: activeKcalEst, spo2Red: spo2Red, spo2Ir: spo2Ir, avgSdnn: avgSdnn,
                     energyCoverageSeconds: energyCoverageSeconds, skinTempC: skinTempC,
-                    sleepHrOnly: sleepHrOnly)
+                    sleepHrOnly: sleepHrOnly,
+                    // A corrected window's wake bouts and onset are not re-derived here, so the Rest score
+                    // charges nothing for them; the sparse-motion flag is the day's motion and stays (AI-40).
+                    longWakes: nil, sleepOnsetMin: nil, stagingSparse: stagingSparse)
     }
 }
 

@@ -3428,6 +3428,10 @@ public enum SleepStager {
         public let wasoS: Double
         public let efficiency: Double
         public let disturbances: Int
+        /// Wake bouts of at least `longWakeSeconds` inside the sleep period (touching wake segments count as one
+        /// bout). The Rest score charges these and not `disturbances`, which also counts the brief stirs every
+        /// night has.
+        public let longWakes: Int
         public let deepMin: Double
         public let remMin: Double
         public let lightMin: Double
@@ -3435,6 +3439,10 @@ public enum SleepStager {
         public let remPct: Double
         public let lightPct: Double
     }
+
+    /// The shortest wake bout `HypnogramMetrics.longWakes` counts: five minutes, long enough to be remembered as
+    /// waking up rather than a stir between cycles.
+    public static let longWakeSeconds: Double = 300
 
     public static func hypnogramMetrics(_ session: SleepSession) -> HypnogramMetrics {
         let segs = session.stages.sorted { $0.start < $1.start }
@@ -3463,11 +3471,20 @@ public enum SleepStager {
 
         var waso = 0.0
         var disturbances = 0
+        var longWakes = 0
+        var bout: (start: Double, end: Double)?
+        func closeBout() {
+            if let b = bout, b.end - b.start >= longWakeSeconds { longWakes += 1 }
+            bout = nil
+        }
         for s in segs where SleepStageVocabulary.isWake(s.stage) {
             let w0 = max(Double(s.start), onset)
             let w1 = min(Double(s.end), sptEnd)
-            if w1 > w0 { waso += (w1 - w0); disturbances += 1 }
+            guard w1 > w0 else { continue }
+            waso += (w1 - w0); disturbances += 1
+            if let b = bout, w0 <= b.end { bout = (b.start, max(b.end, w1)) } else { closeBout(); bout = (w0, w1) }
         }
+        closeBout()
 
         let se = tib > 0 ? tst / tib : 0.0
         func pct(_ x: Double) -> Double { tst > 0 ? x / tst * 100.0 : 0.0 }
@@ -3475,7 +3492,7 @@ public enum SleepStager {
         return HypnogramMetrics(
             tibS: tib, tstS: tst, sptS: max(0.0, sptEnd - onset), solS: sol,
             remLatencyS: remLatency, wasoS: waso, efficiency: min(1.0, se),
-            disturbances: disturbances, deepMin: deepS / 60.0, remMin: remS / 60.0,
+            disturbances: disturbances, longWakes: longWakes, deepMin: deepS / 60.0, remMin: remS / 60.0,
             lightMin: lightS / 60.0, deepPct: pct(deepS), remPct: pct(remS), lightPct: pct(lightS))
     }
 

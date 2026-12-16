@@ -240,7 +240,7 @@ struct HowNoopWorksView: View {
             case .effort:
                 return String(localized: "A cardiovascular load: each minute of heart rate weighs more the closer it sits to your maximum heart rate, summed over the day and placed on a 0-100 curve fitted on 3,760 workouts. The day counts heart rate above half your heart-rate reserve and never reads less than its strongest workout.")
             case .rest:
-                return String(localized: "Sleep scored from how long you slept versus how much you needed, how efficient the night was, and the restorative (deep and REM) share of it.")
+                return String(localized: "Sleep scored from how long you slept versus how much you needed, with a night well short of it costing more; how efficient the night was; the restorative (deep and REM) share of it, at half credit when the stages are only a rough estimate; and long wake-ups or a slow start to sleep.")
             case .fitnessAge:
                 return String(localized: "An estimated VO2max from the Nes / HUNT Fitness Study model (resting heart rate, age and activity), read against population norms to express it as a fitness age.")
             }

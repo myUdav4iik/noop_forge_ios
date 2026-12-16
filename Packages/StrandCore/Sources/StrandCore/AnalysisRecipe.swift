@@ -408,6 +408,14 @@ public enum AnalysisRecipe {
     // empty day a no only on a day the wearer answered something in the journal; a day without any answer stays
     // unknown. Entries a source records keep reading every empty day as no. The rebuild's journal effects and hidden
     // patterns steps read the observations again, so no step is added.
+    // AI-40 also carries (2026-12-16, fork, chosen after a 5 h 53 min night scored 81): the Rest score's
+    // duration term falls three times as fast below 85% of the need, wake bouts of five minutes or more beyond the
+    // first cost 2 points each (at most 10), an onset beyond 20 minutes costs 0.5 points a minute (at most 10),
+    // and a night staged from sparse motion (#345) earns half the deep and REM term. The facts are stored on the
+    // day (GRDB v122: `longWakes`, `sleepOnsetMin`, `stagingSparse`) so every screen scores what the pass scored.
+    // The rebuild re-scores every day; a build that already ran AI-40 re-derives its daily window once
+    // (`DailyAnalysis` scoringVersion 3) and keeps older days as they were until the next recipe. Imported nights
+    // carry no facts and are charged only the steeper shortfall.
     public static let currentVersion = 40
 
     /// The first recipe whose migration is the full rebuild. A store below it may still owe the legacy

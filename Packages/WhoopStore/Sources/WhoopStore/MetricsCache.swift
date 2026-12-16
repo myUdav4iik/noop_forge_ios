@@ -168,6 +168,16 @@ public struct DailyMetric: Equatable, Codable, Sendable {
     public let skinTempC: Double?
     /// Kotlin twin: `DailyMetric.sleepHrOnly`. Every session that night staged from heart rate alone.
     public let sleepHrOnly: Bool?
+    /// Wake bouts of five minutes or more inside the night's sleep period (`SleepStager.longWakeSeconds`),
+    /// summed over the main-night group. The Rest score charges them (AI-40). v122 column, nullable: nil on
+    /// imported nights and on rows scored before it, which the score then charges nothing.
+    public let longWakes: Int?
+    /// Minutes from the start of the night to its first sleep (the leading wake of the group's first block).
+    /// The Rest score charges a long onset (AI-40). v122, nullable, nil when the onset is not known.
+    public let sleepOnsetMin: Double?
+    /// The night was staged from sparse motion (#345, the same flag the day's sleep sessions carry), so its
+    /// stages are a rough guess; the Rest score gives its deep and REM half credit (AI-40). v122, nullable.
+    public let stagingSparse: Bool?
     public init(day: String, totalSleepMin: Double?, efficiency: Double?, deepMin: Double?,
                 remMin: Double?, lightMin: Double?, disturbances: Int?, restingHr: Int?,
                 avgHrv: Double?, recovery: Double?, strain: Double?, exerciseCount: Int?,
@@ -176,7 +186,10 @@ public struct DailyMetric: Equatable, Codable, Sendable {
                 spo2Red: Int? = nil, spo2Ir: Int? = nil, avgSdnn: Double? = nil,
                 energyCoverageSeconds: Int? = nil,
                 skinTempC: Double? = nil,
-                sleepHrOnly: Bool? = nil) {
+                sleepHrOnly: Bool? = nil,
+                longWakes: Int? = nil,
+                sleepOnsetMin: Double? = nil,
+                stagingSparse: Bool? = nil) {
         self.day = day; self.totalSleepMin = totalSleepMin; self.efficiency = efficiency
         self.deepMin = deepMin; self.remMin = remMin; self.lightMin = lightMin
         self.disturbances = disturbances; self.restingHr = restingHr; self.avgHrv = avgHrv
@@ -187,6 +200,9 @@ public struct DailyMetric: Equatable, Codable, Sendable {
         self.energyCoverageSeconds = energyCoverageSeconds
         self.skinTempC = skinTempC
         self.sleepHrOnly = sleepHrOnly
+        self.longWakes = longWakes
+        self.sleepOnsetMin = sleepOnsetMin
+        self.stagingSparse = stagingSparse
     }
 
     /// The freshest STRICTLY-PRIOR day that carries at least one overnight vital (HRV / resting HR /
@@ -754,8 +770,9 @@ extension WhoopStore {
                     (deviceId, day, totalSleepMin, efficiency, deepMin, remMin, lightMin,
                      disturbances, restingHr, avgHrv, recovery, strain, exerciseCount,
                      spo2Pct, skinTempDevC, respRateBpm, steps, activeKcalEst,
-                     spo2Red, spo2Ir, avgSdnn, energyCoverageSeconds, skinTempC, sleepHrOnly)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     spo2Red, spo2Ir, avgSdnn, energyCoverageSeconds, skinTempC, sleepHrOnly,
+                     longWakes, sleepOnsetMin, stagingSparse)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(deviceId, day) DO UPDATE SET
                     totalSleepMin = excluded.totalSleepMin,
                     efficiency = excluded.efficiency,
@@ -778,14 +795,18 @@ extension WhoopStore {
                     avgSdnn = excluded.avgSdnn,
                     energyCoverageSeconds = excluded.energyCoverageSeconds,
                     skinTempC = excluded.skinTempC,
-                    sleepHrOnly = excluded.sleepHrOnly
+                    sleepHrOnly = excluded.sleepHrOnly,
+                    longWakes = excluded.longWakes,
+                    sleepOnsetMin = excluded.sleepOnsetMin,
+                    stagingSparse = excluded.stagingSparse
                 """, arguments: [deviceId, d.day, d.totalSleepMin, d.efficiency, d.deepMin,
                                  d.remMin, d.lightMin, d.disturbances, d.restingHr, d.avgHrv,
                                  d.recovery, d.strain, d.exerciseCount,
                                  d.spo2Pct, d.skinTempDevC, d.respRateBpm,
                                  d.steps, d.activeKcalEst,
                                  d.spo2Red, d.spo2Ir, d.avgSdnn,
-                                 d.energyCoverageSeconds, d.skinTempC, d.sleepHrOnly])
+                                 d.energyCoverageSeconds, d.skinTempC, d.sleepHrOnly,
+                                 d.longWakes, d.sleepOnsetMin, d.stagingSparse])
             n += db.changesCount
         }
         return n
@@ -900,7 +921,7 @@ extension WhoopStore {
                        restingHr, avgHrv, recovery, strain, exerciseCount,
                        spo2Pct, skinTempDevC, respRateBpm, steps, activeKcalEst,
                        spo2Red, spo2Ir, avgSdnn, energyCoverageSeconds, skinTempC,
-                       sleepHrOnly FROM dailyMetric
+                       sleepHrOnly, longWakes, sleepOnsetMin, stagingSparse FROM dailyMetric
                 WHERE deviceId = ? AND day >= ? AND day <= ?
                 ORDER BY day ASC
                 """, arguments: [deviceId, from, to])
@@ -917,7 +938,9 @@ extension WhoopStore {
                                 spo2Red: $0["spo2Red"], spo2Ir: $0["spo2Ir"], avgSdnn: $0["avgSdnn"],
                                 energyCoverageSeconds: $0["energyCoverageSeconds"],
                                 skinTempC: $0["skinTempC"],
-                                sleepHrOnly: $0["sleepHrOnly"])
+                                sleepHrOnly: $0["sleepHrOnly"],
+                                longWakes: $0["longWakes"], sleepOnsetMin: $0["sleepOnsetMin"],
+                                stagingSparse: $0["stagingSparse"])
                 }
         }
     }
@@ -933,7 +956,7 @@ extension WhoopStore {
                        restingHr, avgHrv, recovery, strain, exerciseCount,
                        spo2Pct, skinTempDevC, respRateBpm, steps, activeKcalEst,
                        spo2Red, spo2Ir, avgSdnn, energyCoverageSeconds, skinTempC,
-                       sleepHrOnly FROM dailyMetric
+                       sleepHrOnly, longWakes, sleepOnsetMin, stagingSparse FROM dailyMetric
                 WHERE deviceId = ? AND day < ?
                 ORDER BY day DESC LIMIT ?
                 """, arguments: [deviceId, day, max(0, limit)])
@@ -950,7 +973,9 @@ extension WhoopStore {
                                 spo2Red: $0["spo2Red"], spo2Ir: $0["spo2Ir"], avgSdnn: $0["avgSdnn"],
                                 energyCoverageSeconds: $0["energyCoverageSeconds"],
                                 skinTempC: $0["skinTempC"],
-                                sleepHrOnly: $0["sleepHrOnly"])
+                                sleepHrOnly: $0["sleepHrOnly"],
+                                longWakes: $0["longWakes"], sleepOnsetMin: $0["sleepOnsetMin"],
+                                stagingSparse: $0["stagingSparse"])
                 }
         }
     }

@@ -494,7 +494,8 @@ public actor DayCycleIntelligenceIntegration {
             // Carried, not defaulted: this rebuilder substitutes four activity fields and nothing else,
             // so a column it forgets to pass is silently nulled on every day the attribution touches.
             energyCoverageSeconds: daily.energyCoverageSeconds,
-            skinTempC: daily.skinTempC, sleepHrOnly: daily.sleepHrOnly)
+            skinTempC: daily.skinTempC, sleepHrOnly: daily.sleepHrOnly,
+            longWakes: daily.longWakes, sleepOnsetMin: daily.sleepOnsetMin, stagingSparse: daily.stagingSparse)
     }
 }
 

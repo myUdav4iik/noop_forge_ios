@@ -661,6 +661,7 @@ public enum AnalyticsEngine {
         var deepS = 0.0, remS = 0.0, lightS = 0.0, tstS = 0.0
         var inBedS = 0.0, effWeighted = 0.0
         var disturbances = 0
+        var longWakes = 0
         // Hypnogram COVERAGE across the group: how much of the fragments' own spans the stage segments
         // actually account for. Accumulated separately from `inBedS` because that one later absorbs the
         // inter-fragment gap (#777/#705), which is a different quantity — a bridged out-of-bed gap is
@@ -689,6 +690,13 @@ public enum AnalyticsEngine {
             lightS += m.lightMin * 60.0
             tstS += m.tstS
             disturbances += m.disturbances
+            longWakes += m.longWakes
+        }
+        // Time from the start of the night to its first sleep: the leading wake of the group's first block.
+        // nil when that block has no timestamped sleep stage, whose onset is unknown rather than "never".
+        let sleepOnsetMin: Double? = mainGroup.min(by: { $0.start < $1.start }).flatMap { first in
+            let m = SleepStager.hypnogramMetrics(first)
+            return m.tstS > 0 ? m.solS / 60.0 : nil
         }
         let stageCoverage = HypnogramCoverage.fraction(coveredSeconds: coveredS, spanSeconds: spanS)
         // OUT-OF-BED time BETWEEN bridged fragments is AWAKE (#777/#705): a main night bridged from two
@@ -711,6 +719,10 @@ public enum AnalyticsEngine {
         //   + consistency 0.10. nil when there is no asleep time. The Charge "Rest
         //   quality" term reads it ÷100 (replacing raw efficiency).
         let hasStagedSleep = (deepS + remS) > 0
+        // #345: gravity-sparse computed ONCE — reused by the Rest score's staging confidence, the sleep-motion
+        // trace below AND the Rest confidence guard, so they can never diverge and isGravitySparse runs only
+        // once per day.
+        let gravitySparse = SleepStager.isGravitySparse(gravity, hr: hr)
         let restScore: Double? = tstS <= 0 ? nil : Rest.composite(
             tstSeconds: tstS,
             inBedSeconds: inBedS,
@@ -718,10 +730,10 @@ public enum AnalyticsEngine {
             restorativeSeconds: deepS + remS,
             needHours: sleepNeedHours,
             consistency: sleepConsistency,
-            deepSeconds: deepS)
-        // #345: gravity-sparse computed ONCE — reused by the sleep-motion trace below AND the Rest
-        // confidence guard, so the two can never diverge and isGravitySparse runs only once per day.
-        let gravitySparse = SleepStager.isGravitySparse(gravity, hr: hr)
+            deepSeconds: deepS,
+            onsetLatencySeconds: sleepOnsetMin.map { $0 * 60.0 },
+            longWakes: longWakes,
+            stagingLowConfidence: gravitySparse)
         // Sleep & Rest test mode (E5): emit the Rest sub-score breakdown for this night, reusing the
         // IDENTICAL inputs `restScore` consumed above so the trace can never disagree with the score.
         // `subScoreLine` itself reuses `Rest.composite` for the final value. Side-effect-only; emitted
@@ -732,6 +744,8 @@ public enum AnalyticsEngine {
                     tstSeconds: tstS, inBedSeconds: inBedS, efficiency: efficiency,
                     restorativeSeconds: deepS + remS, needHours: sleepNeedHours,
                     consistency: sleepConsistency, deepSeconds: deepS,
+                    onsetLatencySeconds: sleepOnsetMin.map { $0 * 60.0 }, longWakes: longWakes,
+                    stagingLowConfidence: gravitySparse,
                     groupFragments: mainGroup.count, groupInBedSeconds: inBedS))
             }
             // #319: the motion-coverage + staging context behind the Rest number, so a high score on a poor
@@ -1165,7 +1179,10 @@ public enum AnalyticsEngine {
             // silently retired the #1879 note. Deriving it from `hrOnly` states what the flag has always
             // meant and is independent of how the physiology set is chosen. Byte-identical twin of Kotlin
             // `AnalyticsEngine`'s `sleepHrOnly = if (matched.isEmpty()) null else matched.all { it.hrOnly }`.
-            sleepHrOnly: matched.isEmpty ? nil : matched.allSatisfy { $0.hrOnly })
+            sleepHrOnly: matched.isEmpty ? nil : matched.allSatisfy { $0.hrOnly },
+            longWakes: matched.isEmpty ? nil : longWakes,
+            sleepOnsetMin: matched.isEmpty ? nil : sleepOnsetMin,
+            stagingSparse: matched.isEmpty ? nil : gravitySparse)
         _ = sleepStart; _ = sleepEnd  // available for callers wiring sleep_start/end columns
 
         // ── Cache rows ────────────────────────────────────────────────────────
@@ -1415,20 +1432,69 @@ public enum AnalyticsEngine {
                             nightlyHours: Array(hours.suffix(consistencyNights))))
         }
 
-        /// Build the composite. `tstSeconds` = total sleep time, `restorativeSeconds` = deep+REM
-        /// seconds, `deepSeconds` = deep-stage seconds (nil → no deep-adequacy adjustment, pooled
-        /// behaviour). Returns a value in [0,100].
-        public static func composite(tstSeconds: Double,
+        // ── Night-quality terms (AI-40, 2026-12-16, chosen after a short night scored 81) ──
+        /// Share of the sleep need below which a shortfall costs more than its share: above it the duration
+        /// term is the plain ratio, below it the term falls `shortfallSlope` times as fast (0 at about 57%).
+        public static let shortfallKnee: Double = 0.85
+        public static let shortfallSlope: Double = 3.0
+        /// Minutes from the start of the night to the first sleep that cost nothing (a usual onset).
+        public static let freeOnsetMinutes: Double = 20
+        /// Points per minute of onset beyond `freeOnsetMinutes`, at most `maxOnsetPenalty`.
+        public static let onsetPenaltyPerMinute: Double = 0.5
+        public static let maxOnsetPenalty: Double = 10
+        /// Long wake bouts (`SleepStager.longWakeSeconds`) a night may have for free; each further one costs
+        /// `longWakePenalty` points, at most `maxLongWakePenalty`.
+        public static let freeLongWakes: Int = 1
+        public static let longWakePenalty: Double = 2
+        public static let maxLongWakePenalty: Double = 10
+        /// The restorative term's credit on a night staged from sparse motion (#345): such stages are a rough
+        /// guess that tends to read deep and REM high, so they earn at most half the term.
+        public static let lowConfidenceRestorativeFactor: Double = 0.5
+
+        /// The duration term (0...1) for asleep time against the need.
+        public static func durationTerm(tstSeconds: Double, needHours: Double) -> Double {
+            let ratio = tstSeconds / (max(needHours, 0.1) * 3600.0)
+            let term = ratio >= shortfallKnee ? ratio : shortfallKnee - shortfallSlope * (shortfallKnee - ratio)
+            return max(0.0, min(1.0, term))
+        }
+
+        /// Every part of one night's Rest score, computed once. `composite` and the test-mode trace both read
+        /// this, so the explanation of a score cannot disagree with the score.
+        public struct Breakdown: Equatable, Sendable {
+            /// Term scores, each 0...1, weighted by `wDuration`, `wEfficiency`, `wRestorative`, `wConsistency`.
+            public let duration: Double
+            public let efficiency: Double
+            /// Includes `deepFactor` and `confidenceFactor`.
+            public let restorative: Double
+            public let deepFactor: Double
+            /// 1, or `lowConfidenceRestorativeFactor` on a night whose staging is low confidence.
+            public let confidenceFactor: Double
+            public let consistency: Double
+            /// Points taken off the weighted score.
+            public let onsetPenalty: Double
+            public let longWakePenalty: Double
+            /// The score, 0...100, rounded to two decimals.
+            public let composite: Double
+        }
+
+        /// The Rest score's parts. `tstSeconds` = total sleep time, `restorativeSeconds` = deep+REM seconds,
+        /// `deepSeconds` = deep-stage seconds (nil → no deep-adequacy adjustment, pooled behaviour).
+        /// `onsetLatencySeconds` and `longWakes` come from the night's hypnogram and nil charges nothing (an
+        /// imported night, or a row stored before AI-40 carried them); `stagingLowConfidence` is the night's
+        /// sparse-motion flag.
+        public static func breakdown(tstSeconds: Double,
                                      inBedSeconds: Double,
                                      efficiency: Double,
                                      restorativeSeconds: Double,
                                      needHours: Double,
                                      consistency: Double?,
-                                     deepSeconds: Double? = nil) -> Double {
+                                     deepSeconds: Double? = nil,
+                                     onsetLatencySeconds: Double? = nil,
+                                     longWakes: Int? = nil,
+                                     stagingLowConfidence: Bool = false) -> Breakdown {
             func clamp01(_ x: Double) -> Double { max(0.0, min(1.0, x)) }
 
-            let needSeconds = max(needHours, 0.1) * 3600.0
-            let durationScore = clamp01(tstSeconds / needSeconds)
+            let durationScore = durationTerm(tstSeconds: tstSeconds, needHours: needHours)
             let efficiencyScore = clamp01(efficiency)
             // Deep-adequacy factor in [deepFloorFactor, 1]: 1.0 once deep ≥ target share, ramping
             // down to the floor as deep → 0. nil deep (unknown split) ⇒ 1.0 (no adjustment).
@@ -1437,8 +1503,9 @@ public enum AnalyticsEngine {
                 let adequacy = clamp01((deep / tstSeconds) / deepShareTarget)
                 return deepFloorFactor + (1.0 - deepFloorFactor) * adequacy
             }()
+            let confidenceFactor = stagingLowConfidence ? lowConfidenceRestorativeFactor : 1.0
             let restorativeScore = tstSeconds > 0
-                ? clamp01((restorativeSeconds / tstSeconds) / restorativeTarget) * deepFactor
+                ? clamp01((restorativeSeconds / tstSeconds) / restorativeTarget) * deepFactor * confidenceFactor
                 : 0.0
             let consistencyScore = clamp01(consistency ?? neutralConsistency)
 
@@ -1446,8 +1513,35 @@ public enum AnalyticsEngine {
                 + wEfficiency * efficiencyScore
                 + wRestorative * restorativeScore
                 + wConsistency * consistencyScore
-            // weighted is in [0,1] (weights sum to 1). Scale to [0,100] and round to 2dp.
-            return (weighted * 10000.0).rounded() / 100.0
+            let onsetPenalty: Double = onsetLatencySeconds.map {
+                min(maxOnsetPenalty, max(0.0, $0 / 60.0 - freeOnsetMinutes) * onsetPenaltyPerMinute)
+            } ?? 0.0
+            let wakePenalty: Double = longWakes.map {
+                min(maxLongWakePenalty, Double(max(0, $0 - freeLongWakes)) * longWakePenalty)
+            } ?? 0.0
+            // weighted is in [0,1] (weights sum to 1). Scale to [0,100], take the penalties off, round to 2dp.
+            let score = max(0.0, weighted * 100.0 - onsetPenalty - wakePenalty)
+            return Breakdown(duration: durationScore, efficiency: efficiencyScore, restorative: restorativeScore,
+                             deepFactor: deepFactor, confidenceFactor: confidenceFactor,
+                             consistency: consistencyScore, onsetPenalty: onsetPenalty,
+                             longWakePenalty: wakePenalty, composite: (score * 100.0).rounded() / 100.0)
+        }
+
+        /// The Rest score in [0,100]: `breakdown(...).composite`.
+        public static func composite(tstSeconds: Double,
+                                     inBedSeconds: Double,
+                                     efficiency: Double,
+                                     restorativeSeconds: Double,
+                                     needHours: Double,
+                                     consistency: Double?,
+                                     deepSeconds: Double? = nil,
+                                     onsetLatencySeconds: Double? = nil,
+                                     longWakes: Int? = nil,
+                                     stagingLowConfidence: Bool = false) -> Double {
+            breakdown(tstSeconds: tstSeconds, inBedSeconds: inBedSeconds, efficiency: efficiency,
+                      restorativeSeconds: restorativeSeconds, needHours: needHours, consistency: consistency,
+                      deepSeconds: deepSeconds, onsetLatencySeconds: onsetLatencySeconds, longWakes: longWakes,
+                      stagingLowConfidence: stagingLowConfidence).composite
         }
 
         /// Rest composite [0,100] derived from a persisted `DailyMetric` (the pass-2 / display path —
@@ -1464,7 +1558,8 @@ public enum AnalyticsEngine {
             return composite(tstSeconds: tstSec, inBedSeconds: tstSec / max(eff, 0.01),
                              efficiency: eff, restorativeSeconds: restorativeSec,
                              needHours: inputs.needHours, consistency: inputs.consistency,
-                             deepSeconds: deepSec)
+                             deepSeconds: deepSec, onsetLatencySeconds: d.sleepOnsetMin.map { $0 * 60.0 },
+                             longWakes: d.longWakes, stagingLowConfidence: d.stagingSparse == true)
         }
     }
 

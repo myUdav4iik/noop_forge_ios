@@ -36,11 +36,12 @@ final class AnalyticsEngineRestTraceContractTests: XCTestCase {
 
     func testPositiveSleepKeepsExactRestTrace() {
         let result = analyze(stage: "light", efficiency: 1.0)
-        XCTAssertEqual(result.0.restScore, 28.13)
+        // A 30-minute night is far below the steep shortfall's zero point, so duration reads 0 (AI-40).
+        XCTAssertEqual(result.0.restScore, 25.0)
         XCTAssertEqual(result.1.filter { $0.hasPrefix("rest ") }, [
-            "rest composite=28.13 dur=0.06*wDur=0.5 eff=1.0*wEff=0.2 "
-                + "restor=0.0*wRestor=0.2 deepFactor=0.5 consist=0.5*wConsist=0.1 "
-                + "group=1 groupInBedMin=30",
+            "rest composite=25.0 dur=0.0*wDur=0.5 eff=1.0*wEff=0.2 "
+                + "restor=0.0*wRestor=0.2 deepFactor=0.5 stagingFactor=1.0 consist=0.5*wConsist=0.1 "
+                + "onsetPenalty=0.0 wakePenalty=0.0 group=1 groupInBedMin=30",
         ])
     }
 }
