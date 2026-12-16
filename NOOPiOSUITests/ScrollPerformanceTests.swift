@@ -93,7 +93,7 @@ final class ScrollPerformanceTests: XCTestCase {
     }
 
     /// A vertical swipe from the Deep Timeline chart scrolls the page and does not pan or zoom the chart: its hint
-    /// keeps the un-zoomed wording and no Reset appears. The chart sits near the end of a short page, so the page is
+    /// keeps the un-zoomed wording and no Whole day button appears. The chart sits near the end of a short page, so the page is
     /// scrolled to its end and the swipe goes down, back toward the top.
     @MainActor func testVerticalSwipeFromDeepTimelineChartScrolls() throws {
         let app = launch(["--demo-route", "fullday"])
@@ -105,14 +105,50 @@ final class ScrollPerformanceTests: XCTestCase {
         XCTAssertTrue(chart.waitForExistence(timeout: 30), "The Deep Timeline chart did not appear.")
         scrollToEnd(app)
         assertSwipeScrolls(app, from: chart, restingFor: 0.05, marker: chart, upward: false)
-        XCTAssertFalse(app.buttons["Reset"].exists,
-                       "A vertical swipe from the chart zoomed it: Reset appeared.")
+        XCTAssertFalse(app.buttons["Whole day"].exists,
+                       "A vertical swipe from the chart zoomed it: Whole day appeared.")
         XCTAssertFalse(element(in: app, labelContaining: "Zoomed in").exists,
                        "A vertical swipe from the chart zoomed it: the hint says it is zoomed in.")
     }
 
+    /// Every gesture has a button (plan 8): Zoom in narrows the window, Zoom out widens it back to the whole day,
+    /// Night opens last night's band, and Whole day leaves the zoom. Read only: none of it writes.
+    @MainActor func testDeepTimelineZoomsWithoutGestures() throws {
+        let app = launch(["--demo-route", "fullday"])
+        settle()
+        let zoomIn = app.buttons["Zoom in"], zoomOut = app.buttons["Zoom out"], whole = app.buttons["Whole day"]
+        if usesRealStore {
+            // The wearer's today holds heart rate, so the page stays on it: opened straight after launch it
+            // once read before the strap resolved and jumped to the default source's last day.
+            let next = app.buttons["Next day"]
+            XCTAssertTrue(next.waitForExistence(timeout: 10), "The Deep Timeline has no day stepper.")
+            sleep(3)
+            XCTAssertFalse(next.isEnabled, "The Deep Timeline opened on an earlier day than today.")
+        }
+        scrollToEnd(app)
+        XCTAssertTrue(zoomIn.waitForExistence(timeout: 10), "The Deep Timeline has no Zoom in button.")
+        XCTAssertFalse(zoomOut.isEnabled, "Zoom out is offered on the whole day.")
+        zoomIn.tap()
+        XCTAssertTrue(whole.waitForExistence(timeout: 3), "Zoom in did not zoom the chart.")
+        XCTAssertTrue(zoomOut.isEnabled, "Zoom out is not offered once zoomed in.")
+        zoomOut.tap()
+        XCTAssertFalse(whole.waitForExistence(timeout: 1), "Zoom out did not return to the whole day.")
+        let night = app.buttons["Night"]
+        if night.exists {
+            night.tap()
+            let zoomed = whole.waitForExistence(timeout: 3)
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Deep Timeline at night"
+            shot.lifetime = .keepAlways
+            add(shot)
+            XCTAssertTrue(zoomed, "Night did not zoom to last night.")
+            whole.tap()
+            XCTAssertFalse(whole.waitForExistence(timeout: 1), "Whole day did not leave the zoom.")
+        }
+    }
+
     /// The chart's own gestures still work after the vertical swipe was handed to the page: a sideways drag pans
-    /// (Reset appears), Reset un-zooms, a pinch zooms and a double tap resets, and a hold followed by a vertical drag
+    /// (Whole day appears), Whole day un-zooms, a pinch zooms and a double tap resets, and a hold followed by a vertical drag
     /// reads the chart instead of scrolling the page. The readout itself is in the recording; the hold's check is that
     /// it keeps the touch.
     @MainActor func testDeepTimelineChartGesturesStillWork() throws {
@@ -124,18 +160,18 @@ final class ScrollPerformanceTests: XCTestCase {
         }
         XCTAssertTrue(chart.waitForExistence(timeout: 30), "The Deep Timeline chart did not appear.")
         scrollToEnd(app)
-        let reset = app.buttons["Reset"]
+        let reset = app.buttons["Whole day"]
 
         let start = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -160, dy: 0)))
         XCTAssertTrue(reset.waitForExistence(timeout: 3), "A sideways drag on the chart did not pan it.")
         reset.tap()
-        XCTAssertFalse(reset.waitForExistence(timeout: 1), "Reset did not un-zoom the chart.")
+        XCTAssertFalse(reset.waitForExistence(timeout: 1), "Whole day did not un-zoom the chart.")
 
         chart.pinch(withScale: 2.5, velocity: 2)
         XCTAssertTrue(reset.waitForExistence(timeout: 3), "A pinch on the chart did not zoom it.")
         // A wearer's day can leave the zoomed window without heart rate; then "No heart rate here" replaces the
-        // chart, and only Reset leads back.
+        // chart, and only Whole day leads back.
         if chart.exists { chart.doubleTap() } else { reset.tap() }
         XCTAssertFalse(reset.waitForExistence(timeout: 1), "The zoom did not reset.")
         XCTAssertTrue(chart.waitForExistence(timeout: 5), "The chart did not come back after the reset.")

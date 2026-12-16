@@ -28,13 +28,18 @@ struct FullDayChartView: View {
     /// after-midnight open still lands on the night the user is living, not an empty new calendar day (#144).
     /// Mutable so the user can step back through previous days (#597 — was today-only with no way back).
     @State private var dayStart: Date
-    /// True once we've done the one-shot "open on the most recent day with data" jump (or the caller pinned
-    /// an explicit day, in which case we never override it). Stops the jump from fighting manual navigation.
-    @State private var didLandOnLatest: Bool
+    /// The day the page opened on, which "the most recent day with data" is measured back from.
+    private let openedOn: Date
+    /// The caller pinned an explicit day: never move off it.
+    private let pinnedDay: Bool
+    /// The wearer stepped through days: from then on the page goes where they take it.
+    @State private var steppedByHand = false
 
     init(dayStart: Date? = nil) {
-        _dayStart = State(initialValue: dayStart ?? Repository.logicalDayStart(Date()))
-        _didLandOnLatest = State(initialValue: dayStart != nil)
+        let opened = dayStart ?? Repository.logicalDayStart(Date())
+        _dayStart = State(initialValue: opened)
+        openedOn = opened
+        pinnedDay = dayStart != nil
     }
 
     @State private var metric: Repository.TimelineMetric = .hr
@@ -71,6 +76,8 @@ struct FullDayChartView: View {
     @State private var dayHeart: [TrendPoint] = []
     /// Every sleep touching the shown day, the night and any nap, for the lane view.
     @State private var daySleeps: [OverviewHRChart.SleepSpan] = []
+    /// When the wearer ate on the shown day (one mark per minute with an entry), for the lane view.
+    @State private var dayMeals: [Date] = []
 
     /// The full clamp the zoom window can never escape — the selected calendar day.
     private var dayBounds: ClosedRange<Date> {
@@ -107,7 +114,9 @@ struct FullDayChartView: View {
         .pagePicture("chart.xyaxis.line", accent: "clock.fill", tint: StrandPalette.metricPurple)
         .task(id: taskKey) { await reload() }
         .task(id: annotationKey) { await reloadAnnotations() }
-        .task { await landOnLatestDayIfNeeded() }
+        // Again whenever the active strap resolves: opened straight after launch, the first read can run
+        // before it does, against the default source alone, and land on that source's last day.
+        .task(id: repo.deviceId) { await landOnLatestDayIfNeeded() }
         .task(id: metric) { await resolveMetricUnsupported() }   // #623
         .task(id: repo.deviceId) { sourceName = repo.activeDeviceDisplayName() }
     }
@@ -177,6 +186,7 @@ struct FullDayChartView: View {
         HStack(spacing: NoopMetrics.cardInnerSpacing) {
             Button { stepDay(-1) } label: {
                 Image(systemName: "chevron.left").font(StrandFont.headline.weight(.semibold))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(StrandPalette.accent)
@@ -191,6 +201,7 @@ struct FullDayChartView: View {
 
             Button { stepDay(1) } label: {
                 Image(systemName: "chevron.right").font(StrandFont.headline.weight(.semibold))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .foregroundStyle(isOnLatestDay ? StrandPalette.textTertiary : StrandPalette.accent)
@@ -207,6 +218,7 @@ struct FullDayChartView: View {
     private func stepDay(_ delta: Int) {
         let next = dayStart.addingTimeInterval(Double(delta) * 86_400)
         if delta > 0 && next > Repository.logicalDayStart(Date()) { return }
+        steppedByHand = true
         withAnimation(StrandMotion.interactive) {
             dayStart = next
             zoomDomain = nil
@@ -217,12 +229,9 @@ struct FullDayChartView: View {
         let today = Repository.logicalDayStart(Date())
         if Calendar.current.isDate(dayStart, inSameDayAs: today) { return String(localized: "Today") }
         if Calendar.current.isDate(dayStart, inSameDayAs: today.addingTimeInterval(-86_400)) { return String(localized: "Yesterday") }
-        return Self.dayFmt.string(from: dayStart)
+        // In the app's language: a fixed POSIX format read "Wed 16 Dec" to every wearer whatever the language.
+        return dayStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale))
     }
-
-    private static let dayFmt: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "EEE d MMM"; f.locale = Locale(identifier: "en_US_POSIX"); return f
-    }()
 
     // MARK: Chart
 
@@ -234,7 +243,8 @@ struct FullDayChartView: View {
                     .font(StrandFont.headline)
                     .foregroundStyle(StrandPalette.textPrimary)
                 WholeDayLanes(day: dayBounds, heart: dayHeart, sleeps: daySleeps.map { $0.start...$0.end },
-                              sessions: workoutSpans.map { (start: $0.start, end: $0.end, symbol: $0.symbol) })
+                              sessions: workoutSpans.map { (start: $0.start, end: $0.end, symbol: $0.symbol) },
+                              meals: dayMeals)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -299,7 +309,8 @@ struct FullDayChartView: View {
             zoomDomain: $zoomDomain,
             zoomBounds: panBounds,   // #986: pan/scroll clamp is the rolling 3-day window, not one day
             valueFormat: { format($0) },
-            dateFormat: { Self.timeFmt.string(from: $0) }
+            // The wearer's clock (12 or 24 hour, the app's language), as the Today curve reads it.
+            dateFormat: { $0.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)) }
         )
         #if os(macOS)
         // macOS has no pinch here, so wheel/trackpad scroll zooms about the cursor-agnostic centre.
@@ -371,17 +382,75 @@ struct FullDayChartView: View {
             Text(zoomDomain == nil ? "Pinch to zoom · drag to pan · hold to read" : "Zoomed in. Drag to pan · hold to read")
             #endif
             Spacer()
-            if zoomDomain != nil {
-                Button("Reset") { withAnimation(StrandMotion.interactive) { zoomDomain = nil } }
-                    .font(StrandFont.footnote)
-                    .foregroundStyle(StrandPalette.accent)
-                    .buttonStyle(.plain)
-            }
         }
         .font(StrandFont.footnote)
         .foregroundStyle(StrandPalette.textTertiary)
         .padding(.horizontal, NoopMetrics.space1)
         .padding(.top, NoopMetrics.space1 / 2)
+        zoomControls
+    }
+
+    /// Buttons for what the gestures do (plan 8): zoom in and out about the middle of the window, jump to
+    /// last night's band, and back to the whole day. VoiceOver and Switch Control cannot pinch, and a
+    /// one-handed reader should not have to. They move the same `zoomDomain` the gestures move, through the
+    /// chart's own `OverviewHRChart.zoomed`, so both obey one set of limits.
+    private var zoomControls: some View {
+        HStack(spacing: NoopMetrics.space2) {
+            zoomButton("minus.magnifyingglass", label: "Zoom out", enabled: zoomDomain != nil) { zoom(by: 0.5) }
+            zoomButton("plus.magnifyingglass", label: "Zoom in",
+                       enabled: visibleSpan > OverviewHRChart.minZoomSpan) { zoom(by: 2) }
+            if let night = nightWindow {
+                Button { withAnimation(StrandMotion.interactive) { zoomDomain = night } } label: {
+                    Label("Night", systemImage: "moon.fill")
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(zoomDomain == night ? StrandPalette.textTertiary : StrandPalette.accent)
+                .disabled(zoomDomain == night)
+            }
+            Spacer()
+            if zoomDomain != nil {
+                Button { withAnimation(StrandMotion.interactive) { zoomDomain = nil } } label: {
+                    Text("Whole day").frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(StrandPalette.accent)
+            }
+        }
+        .font(StrandFont.footnote.weight(.medium))
+        .padding(.horizontal, NoopMetrics.space1)
+        // The page's last row: room under it so, scrolled to the end, it clears the iPhone's floating tab bar
+        // instead of sitting half beneath it, where a tap lands on the bar.
+        .padding(.bottom, NoopMetrics.space6)
+    }
+
+    private func zoomButton(_ symbol: String, label: LocalizedStringKey, enabled: Bool,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(enabled ? StrandPalette.accent : StrandPalette.textTertiary)
+        .disabled(!enabled)
+        .accessibilityLabel(Text(label))
+    }
+
+    private var visibleSpan: TimeInterval { visibleWindow.upperBound.timeIntervalSince(visibleWindow.lowerBound) }
+
+    /// Last night's band inside the shown day, the window the Night button opens; nil without a night.
+    private var nightWindow: ClosedRange<Date>? {
+        guard let sleep = sleepSpan else { return nil }
+        let lo = max(sleep.start, dayBounds.lowerBound), hi = min(sleep.end, dayBounds.upperBound)
+        return hi.timeIntervalSince(lo) >= OverviewHRChart.minZoomSpan ? lo...hi : nil
+    }
+
+    /// Scales the window about its middle (`factor` > 1 zooms in). Zooming out to a day or more is the whole
+    /// day again, so the Whole day state is one state however it was reached.
+    private func zoom(by factor: Double) {
+        let next = OverviewHRChart.zoomed(visibleWindow, scale: factor, anchorFraction: 0.5, bounds: panBounds)
+        withAnimation(StrandMotion.interactive) {
+            zoomDomain = next.upperBound.timeIntervalSince(next.lowerBound) >= 86_400 ? nil : next
+        }
     }
 
     private var statsFooter: some View {
@@ -395,14 +464,19 @@ struct FullDayChartView: View {
 
     // MARK: Read
 
-    /// One-shot on first open: if today has no data but an earlier day does (the classic just-synced-history
-    /// case, #597), land the timeline on that most-recent day so the user sees their data instead of an empty
-    /// today. Skipped when the caller pinned an explicit day, and never fights manual navigation afterwards.
+    /// On open, and again when the active strap resolves: if the opening day has no data but an earlier day
+    /// does (the classic just-synced-history case, #597), land the timeline on that most-recent day so the user
+    /// sees their data instead of an empty today. Skipped when the caller pinned an explicit day, and never
+    /// fights manual navigation.
     private func landOnLatestDayIfNeeded() async {
-        guard !didLandOnLatest else { return }
-        didLandOnLatest = true
-        if let latest = await repo.latestDataDayStart(), latest < dayStart {
-            withAnimation(StrandMotion.interactive) { dayStart = latest }
+        guard !pinnedDay, !steppedByHand, let latest = await repo.latestDataDayStart() else { return }
+        // Measured from the day the page opened on, not the one it shows, so a later read (the strap has
+        // resolved) can move back to a newer day an early one passed over.
+        let target = min(openedOn, latest)
+        guard !steppedByHand, target != dayStart else { return }
+        withAnimation(StrandMotion.interactive) {
+            dayStart = target
+            zoomDomain = nil
         }
     }
 
@@ -443,7 +517,18 @@ struct FullDayChartView: View {
                       end: Date(timeIntervalSince1970: TimeInterval(w.endTs)),
                       symbol: sportSymbol(w.sport))
             }
+        // Meals by the time they were eaten. Entries of one meal share a minute, so they make one mark.
+        let dayKey = Repository.localDayKey(dayStart)
+        var food: [FoodLogEntry] = []
+        if let store = await repo.storeHandle() {
+            food = (try? await store.foodLogEntries(from: dayKey, to: dayKey)) ?? []
+        }
+        let minutes: Set<Int> = Set(food.map { $0.loggedAt / 60 * 60 })
+        let meals: [Date] = minutes.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+            .filter { dayBounds.contains($0) }
+            .sorted()
         guard !Task.isCancelled else { return }
+        dayMeals = meals
         // The pure, headless-tested selection (StrandDesignTests) — window = the shown DAY, not the zoom.
         sleepSpan = OverviewHRChart.mainSleep(sleepCandidates, overlapping: dayBounds)
         daySleeps = sleepCandidates.filter { $0.start < dayBounds.upperBound && $0.end > dayBounds.lowerBound }
@@ -538,9 +623,6 @@ struct FullDayChartView: View {
         }
     }
 
-    private static let timeFmt: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "HH:mm"; f.locale = Locale(identifier: "en_US_POSIX"); return f
-    }()
 }
 
 #if os(macOS)
@@ -592,6 +674,8 @@ struct WholeDayLanes: View {
     let heart: [TrendPoint]
     let sleeps: [ClosedRange<Date>]
     let sessions: [(start: Date, end: Date, symbol: String)]
+    /// When the wearer ate; the lane shows only on a day with a logged meal.
+    var meals: [Date] = []
 
     private let labelWidth: CGFloat = 54
     /// How far the day is drawn, 0 to 1: the heart line traces itself and the bars grow in when a day's
@@ -637,6 +721,17 @@ struct WholeDayLanes: View {
                         .offset(x: min(fraction(s.start) * width, width - span))
                 }
             }
+            if !meals.isEmpty {
+                lane("Meals", height: 18) { width in
+                    ForEach(meals, id: \.self) { meal in
+                        Circle()
+                            .fill(StrandPalette.metricAmber)
+                            .frame(width: 10, height: 10)
+                            .scaleEffect(max(drawn, 0.001))
+                            .offset(x: min(max(fraction(meal) * width - 5, 0), width - 10))
+                    }
+                }
+            }
             hourAxis
         }
         .accessibilityElement(children: .ignore)
@@ -670,17 +765,18 @@ struct WholeDayLanes: View {
         let high = max((values.max() ?? 100) + 3, low + 1)
         return GeometryReader { geo in
             Path { path in
-                var last: Date?
+                var lastSegment: String?
                 for point in heart {
                     let at = CGPoint(x: fraction(point.date) * width,
                                      y: geo.size.height * (1 - CGFloat((point.value - low) / (high - low))))
-                    // A gap of more than half an hour is the strap off the wrist, not a straight line.
-                    if let last, point.date.timeIntervalSince(last) < 1800 {
+                    // The read's own gap breaks (`Repository.segmentedAtGaps`), the ones the chart below draws,
+                    // so the two lines of one day cannot disagree about where the strap recorded nothing.
+                    if point.segment == lastSegment {
                         path.addLine(to: at)
                     } else {
                         path.move(to: at)
                     }
-                    last = point.date
+                    lastSegment = point.segment
                 }
             }
             .trim(from: 0, to: drawn)

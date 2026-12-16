@@ -314,13 +314,15 @@ public struct OverviewHRChart: View {
             .foregroundStyle(StrandPalette.sleepDeep.opacity(0.32))
         }
 
+        // One line per `TrendPoint.segment` (`hrGapSegments`): where the strap recorded nothing the curve
+        // stops and starts again, instead of drawing a smooth climb across hours that hold no reading.
         ForEach(displayPoints) { p in
-            AreaMark(x: .value("Time", p.date), y: .value("BPM", p.value))
+            AreaMark(x: .value("Time", p.date), y: .value("BPM", p.value), series: .value("Segment", p.segment))
                 .interpolationMethod(.catmullRom)
                 .foregroundStyle(areaFill)
         }
         ForEach(displayPoints) { p in
-            LineMark(x: .value("Time", p.date), y: .value("BPM", p.value))
+            LineMark(x: .value("Time", p.date), y: .value("BPM", p.value), series: .value("Segment", p.segment))
                 .interpolationMethod(.catmullRom)
                 .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                 .foregroundStyle(lineStroke)

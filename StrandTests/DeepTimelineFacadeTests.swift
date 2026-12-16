@@ -22,6 +22,27 @@ final class DeepTimelineFacadeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(bucket, 120)
     }
 
+    /// Heart rate breaks where the strap recorded nothing: a missing bucket starts a new segment, so the chart
+    /// lifts its pen instead of drawing a line across the hole. Contiguous buckets stay one line.
+    func testHeartRateSegmentsBreakAtMissingBuckets() {
+        let t0 = 1_700_000_000
+        let pts = [0, 300, 600, 4_200, 4_500].map {
+            TrendPoint(date: Date(timeIntervalSince1970: TimeInterval(t0 + $0)), value: 60)
+        }
+        let segmented = Repository.segmentedAtGaps(pts, stepSeconds: 300)
+        XCTAssertEqual(segmented.map(\.segment), ["0", "0", "0", "1", "1"])
+        XCTAssertEqual(segmented.map(\.date), pts.map(\.date), "segmenting must not move or drop a point")
+    }
+
+    /// Raw seconds tolerate the odd dropped second, but a real hole still breaks the line.
+    func testRawHeartRateToleratesADroppedSecondButNotAHole() {
+        let t0 = 1_700_000_000
+        let offsets = [0, 1, 3, 4, 5 + Repository.rawHrGapToleranceSeconds + 1]
+        let pts = offsets.map { TrendPoint(date: Date(timeIntervalSince1970: TimeInterval(t0 + $0)), value: 60) }
+        let segmented = Repository.segmentedAtGaps(pts, stepSeconds: Repository.rawHrGapToleranceSeconds)
+        XCTAssertEqual(segmented.map(\.segment), ["0", "0", "0", "0", "1"])
+    }
+
     /// A SMALL zoomed-in window (a couple of minutes) where the raw seconds already fit the budget reads
     /// RAW (bucket == 1) so the user inspects real beats.
     func testSmallWindowPicksRawSeconds() {

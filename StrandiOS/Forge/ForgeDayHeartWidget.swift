@@ -37,8 +37,13 @@ struct ForgeDayHeartWidget: View {
 
     private var dayStart: Date { Calendar.current.startOfDay(for: Date()) }
 
+    /// The 5-minute buckets, broken wherever one is missing (`hrGapSegments`), so a stretch off the wrist
+    /// reads as a gap and not as a smooth line across it.
     private var points: [TrendPoint] {
-        buckets.map { TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm) }
+        let segments = hrGapSegments(bucketTs: buckets.map(\.ts), bucketSeconds: 300)
+        return zip(buckets, segments).map {
+            TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm, segment: $1)
+        }
     }
 
     /// The live pulse while a strap streams one; nothing otherwise.

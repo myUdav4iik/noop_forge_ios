@@ -2443,6 +2443,19 @@ final class Repository: ObservableObject {
         return steps.last!
     }
 
+    /// How many seconds a raw 1 Hz heart-rate stream may skip before the Deep Timeline breaks its line. A
+    /// strap drops the odd second over Bluetooth; a break at every one would scatter the zoomed line into
+    /// dashes, while anything longer is a real hole (off the wrist, out of range) and shows as one.
+    nonisolated static let rawHrGapToleranceSeconds = 5
+
+    /// `points` (sorted) with `TrendPoint.segment` set by the one gap rule (`hrGapSegments`): a new segment
+    /// wherever two neighbours lie more than `stepSeconds` apart, so the chart lifts its pen over the gap.
+    nonisolated static func segmentedAtGaps(_ points: [TrendPoint], stepSeconds: Int) -> [TrendPoint] {
+        let segments = hrGapSegments(bucketTs: points.map { Int($0.date.timeIntervalSince1970) },
+                                     bucketSeconds: max(1, stepSeconds))
+        return zip(points, segments).map { TrendPoint(date: $0.date, value: $0.value, segment: $1) }
+    }
+
     /// The trailing-window width (seconds) for the #803 windowed-rMSSD `.hrv` series, chosen from the
     /// visible span: a tight 2-minute rMSSD when zoomed in so short autonomic swings show, widening with
     /// the span (capped at 10 min) so a whole-night/day view stays a readable line rather than a jagged
@@ -2527,7 +2540,7 @@ final class Repository: ObservableObject {
                     perId.append((try? await store.hrSamples(deviceId: id, from: from, to: to, limit: Int.max)) ?? [])
                 }
                 let points = await Task.detached(priority: .utility) {
-                    Self.dedupSortRawHr(perId)
+                    Self.segmentedAtGaps(Self.dedupSortRawHr(perId), stepSeconds: Self.rawHrGapToleranceSeconds)
                 }.value
                 return TimelineSeries(points: points, isRaw: true, bucketSeconds: 1)
             }
@@ -2535,9 +2548,9 @@ final class Repository: ObservableObject {
             for id in unionIds {
                 for b in (try? await store.hrBuckets(deviceId: id, from: from, to: to, bucketSeconds: bucket)) ?? [] where byStart[b.ts] == nil { byStart[b.ts] = b }
             }
-            return TimelineSeries(points: byStart.values.sorted { $0.ts < $1.ts }.map {
+            return TimelineSeries(points: Self.segmentedAtGaps(byStart.values.sorted { $0.ts < $1.ts }.map {
                 TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm)
-            }, isRaw: false, bucketSeconds: bucket)
+            }, stepSeconds: bucket), isRaw: false, bucketSeconds: bucket)
         }
 
         // Non-HR streams: read raw rows (these tables are far sparser than 1 Hz HR, so a day's worth is

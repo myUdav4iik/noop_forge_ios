@@ -536,7 +536,8 @@ struct ForgeLargeHeader<Trailing: View>: View {
             .multilineTextAlignment(.leading)
             .legibleOnPhoto()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(title) + Text(verbatim: ", \(subtitle ?? "")"))
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(subtitle ?? ""))
             .accessibilityAddTraits(.isHeader)
         } else {
             titledHeadingText
