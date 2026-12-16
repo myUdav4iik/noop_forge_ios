@@ -15,8 +15,8 @@ import WhoopStore
 /// header only while a strap streams one, marked as now: a banked average from hours ago would read as the
 /// current pulse.
 ///
-/// `compact` is the one-tap entry under Today's dials (plan 8) when this tile is not on the board: the title and the
-/// curve alone, so the page gets a way into the Deep Timeline without a second copy of the tile's figures.
+/// `compact` is the one-tap entry under Today's dials (plan 8) when this tile is not on the board: the curve at a
+/// readable height and its three figures, without the stress line.
 struct ForgeDayHeartWidget: View {
     var compact = false
     @EnvironmentObject private var repo: Repository
@@ -63,11 +63,11 @@ struct ForgeDayHeartWidget: View {
                                         pulseLevel: PulseColorScale.level(profile: profile, days: repo.days),
                                         restingLine: summary?.restingBpm, marksPeak: true,
                                         valueRange: Self.valueRange(values + [summary?.restingBpm].compactMap { $0 }),
-                                        xRange: window, height: compact ? 88 : 170, showsHover: false,
+                                        xRange: window, height: compact ? 150 : 170, showsHover: false,
                                         dateFormat: { $0.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)) })
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text("Heart rate since last night"))
-                        if !compact { figures }
+                        figures
                     } else {
                         // Says when the curve comes, in one line under the title: an empty card that only said
                         // "nothing stored" held a whole slot and left the next step to guessing (critique 2026-11-28).
@@ -100,8 +100,17 @@ struct ForgeDayHeartWidget: View {
                 Text("Deep Timeline").font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(ForgeColor.text)
                 if let window {
-                    Text("\(Self.clock(window.lowerBound)) to now").font(ForgeFont.caption)
-                        .foregroundStyle(ForgeColor.secondary)
+                    // From midnight the window is simply today; from last night's onset it names that time.
+                    Group {
+                        if Calendar.current.isDate(window.lowerBound, equalTo: Calendar.current.startOfDay(for: window.lowerBound),
+                                                   toGranularity: .minute) {
+                            Text("Today")
+                        } else {
+                            Text("\(Self.clock(window.lowerBound)) to now")
+                        }
+                    }
+                    .font(ForgeFont.caption)
+                    .foregroundStyle(ForgeColor.secondary)
                 }
             }
             Spacer(minLength: 0)

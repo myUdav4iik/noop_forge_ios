@@ -89,6 +89,10 @@ enum ForgeColor {
     static let nutrientIndigo = dyn(0x4338CA, 0xA5B4FC)
     static let nutrientRose = dyn(0xBE185D, 0xFB7185)
     static let nutrientCopper = dyn(0x9A3412, 0xF0A07A)
+    /// Today's drawn pictures (`ForgeTodayArt`): the blue of their sky and the white of their clouds. On a light
+    /// card a white cloud would vanish, so there it is a pale blue-grey that still reads.
+    static let artSky = dyn(0x2E6BD1, 0x6FA6FF)
+    static let artCloud = dyn(0x6C8BB8, 0xF1F5FF)
 
     /// The per-tab wash at the top of a plain screen. Colorful gives each area its own colour; the calm
     /// profiles stay close to their canvas and differ only slightly from tab to tab.
@@ -229,8 +233,10 @@ struct ForgeBackground: View {
     @AppStorage(SkyBehindCardsPrefs.enabledKey) private var behindCards = false
     @ObservedObject private var photo = BackgroundImageStore.shared
     @AppStorage(NoopVisualStyle.ForgeColorProfile.storageKey) private var profileRaw = NoopVisualStyle.ForgeColorProfile.colorful.rawValue
+    @AppStorage(ForgeBackdropStyle.storageKey) private var styleRaw = ForgeBackdropStyle.defaultValue.rawValue
 
     var body: some View {
+        let style = ForgeBackdropStyle.resolve(styleRaw)
         ZStack(alignment: .top) {
             ForgeColor.canvas
             // Ember's sand is not one flat tone: morning light from the top, a deeper sand toward the bottom.
@@ -240,6 +246,9 @@ struct ForgeBackground: View {
             if photo.isActive {
                 // Today's own page keeps the photo clear; every other page veils it for its text.
                 BackgroundImageBackdrop(veil: !showsMotif)
+            } else if sky && showsMotif && style.fillsPage {
+                // A drawn sky covers the whole page, fixed behind every card (plan 9).
+                ForgePageSky(style: style)
             } else if sky && showsMotif && behindCards {
                 // Behind every card the scene stays put; at its default height it scrolls with the page
                 // instead (`ForgeScrollingMotif`), so the timeline below the rings sits on the quiet canvas.
@@ -310,9 +319,11 @@ struct ForgeScrollingMotif: View {
     @AppStorage(SceneBackgroundPrefs.enabledKey) private var sky = ForgeDesignPrefs.skyDefaultInNewDesign
     @AppStorage(SkyBehindCardsPrefs.enabledKey) private var behindCards = false
     @ObservedObject private var photo = BackgroundImageStore.shared
+    @AppStorage(ForgeBackdropStyle.storageKey) private var styleRaw = ForgeBackdropStyle.defaultValue.rawValue
 
     var body: some View {
-        if sky && !behindCards && !photo.isActive {
+        // A drawn sky is the page's own backdrop (`ForgeBackground`); only the day-cycle scene rides the scroll.
+        if sky && !behindCards && !photo.isActive && !ForgeBackdropStyle.resolve(styleRaw).fillsPage {
             // Scroll content starts under the status bar and `ignoresSafeArea` does not carry a background of
             // it above that, so the picture is raised over the bar itself; without that a black band stood
             // under the clock wherever the scene was not already raised (every hour but the night's).

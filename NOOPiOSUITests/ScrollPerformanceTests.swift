@@ -233,6 +233,60 @@ final class ScrollPerformanceTests: XCTestCase {
         XCTAssertTrue(dial.waitForExistence(timeout: 10), "Today's Sleep dial does not say the night is a rough estimate.")
     }
 
+    /// Today's drawn skies (plan 9) over the whole page, the two that slide and the three ASCII animations, in dark
+    /// and light; each photographed twice a few seconds apart, so the motion shows. Launch arguments only: the
+    /// wearer's own sky settings are never written.
+    @MainActor func testTodayMovingSkiesInBothThemes() throws {
+        for mode in ["dark", "light"] {
+            for style in ["clouds", "halftone", "cloudscape", "ocean", "dotWave"] {
+                let app = launch(["--demo-tab", "today", "-noop.showDayCycleBackground", "YES",
+                                  "-forge.backdropStyle", style, "-theme.appearance", mode])
+                settle()
+                for frame in 0..<2 {
+                    if frame == 1 { sleep(3) }
+                    let shot = XCTAttachment(screenshot: app.screenshot())
+                    shot.name = "Sky \(style) \(mode) \(frame)"
+                    shot.lifetime = .keepAlways
+                    add(shot)
+                }
+                app.terminate()
+            }
+        }
+    }
+
+    /// Today's picture above the dials (plan 9) in the ASCII look, each choice in light and dark, and the picker in
+    /// Settings. Every choice is passed as a launch argument, which lasts for that launch alone, so the wearer's
+    /// own settings are never written.
+    @MainActor func testTodayPicturesInBothThemes() throws {
+        for mode in ["dark", "light"] {
+            for kind in ["horizon", "clouds", "halftone", "minimal"] {
+                let app = launch(["--demo-tab", "today", "-noop.scoreRingStyle", "ascii",
+                                  "-forge.todayIllustration", kind, "-theme.appearance", mode])
+                settle()
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "Today \(kind) \(mode)"
+                shot.lifetime = .keepAlways
+                add(shot)
+                XCTAssertTrue(app.staticTexts["Strain"].exists || app.buttons.matching(
+                    NSPredicate(format: "label CONTAINS[c] %@", "Strain")).firstMatch.exists,
+                              "The dials did not draw under the \(kind) picture.")
+                app.terminate()
+            }
+        }
+        let app = launch(["--demo-route", "settings-hub", "-noop.scoreRingStyle", "ascii", "-theme.appearance", "dark"])
+        settle()
+        let appearance = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Appearance")).firstMatch
+        XCTAssertTrue(appearance.waitForExistence(timeout: 10), "Settings has no Appearance row.")
+        appearance.tap()
+        let picker = element(in: app, labelContaining: "Today picture")
+        for _ in 0..<6 where !picker.isHittable { app.swipeUp() }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Settings Today picture"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(picker.exists, "Appearance has no Today picture choice in the ASCII look.")
+    }
+
     /// Under the dials, one tap opens the Deep Timeline (plan 8): the compact curve, unless its tile is on the board.
     @MainActor func testTodayOpensTheDeepTimelineFromUnderTheDials() throws {
         try XCTSkipUnless(usesRealStore, "Checked on the wearer's own day.")
@@ -300,7 +354,13 @@ final class ScrollPerformanceTests: XCTestCase {
 
     @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        let language = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // `NOOP_SCROLL_PICTURE` measures Today under one of its pictures (plan 9), for this launch only.
+        let picture = ProcessInfo.processInfo.environment["NOOP_SCROLL_PICTURE"]
+            .map { ["-noop.scoreRingStyle", "ascii", "-forge.todayIllustration", $0] } ?? []
+        // `NOOP_SCROLL_BACKDROP` turns the sky on with one of the moving skies drawn in code, for this launch only.
+        let backdrop = ProcessInfo.processInfo.environment["NOOP_SCROLL_BACKDROP"]
+            .map { ["-noop.showDayCycleBackground", "YES", "-forge.backdropStyle", $0] } ?? []
+        let language = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + picture + backdrop
         if usesRealStore {
             app.launchArguments = language + arguments.filter { !Self.seedArguments.contains($0) }
         } else {

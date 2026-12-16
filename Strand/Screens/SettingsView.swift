@@ -310,6 +310,9 @@ private struct SettingsPageContent: View, Equatable {
     // Chrome accent colour (system blue / mint / WHOOP blue / custom). Chrome only — never data colours.
     @AppStorage(AccentColor.storageKey) private var accentRaw = AccentColor.systemBlue.rawValue
     @AppStorage(NoopVisualStyle.ForgeColorProfile.storageKey) private var forgeProfileRaw = NoopVisualStyle.ForgeColorProfile.colorful.rawValue
+    #if os(iOS)
+    @AppStorage(ForgeTodayIllustration.storageKey) private var todayIllustrationRaw = ForgeTodayIllustration.defaultValue.rawValue
+    #endif
     @AppStorage(AccentColor.customHexKey) private var accentCustomHex = AccentColor.defaultCustomHex
     // Day-cycle scene backdrop behind Today (#698). Default OFF. On adds the moving time-of-day scene;
     // off (the default) keeps the plain dark canvas. TodayView reads the same key to gate its
@@ -317,6 +320,11 @@ private struct SettingsPageContent: View, Equatable {
     @AppStorage(SceneBackgroundPrefs.enabledKey) private var showDayCycleBackground = SceneBackgroundPrefs.defaultEnabled
     // Which artwork the day-cycle scene draws: the Alps set (default), the Coast set or the painted meadow.
     @AppStorage(SceneMotif.storageKey) private var sceneMotifRaw = SceneMotif.defaultMotif.rawValue
+    #if os(iOS)
+    @AppStorage(ForgeBackdropStyle.storageKey) private var backdropStyleRaw = ForgeBackdropStyle.defaultValue.rawValue
+    @AppStorage(ForgeBackdropStyle.animatedKey) private var backdropAnimated = true
+    @Environment(\.colorScheme) private var colorScheme
+    #endif
     // "Sky behind cards" (default OFF): extend the day-cycle sky behind the whole Today scroll so
     // Card transparency reveals it under every card. User-toggleable below. Mirrors Kotlin NoopPrefs.skyBehindCards.
     @AppStorage(SkyBehindCardsPrefs.enabledKey) private var skyBehindCards = false
@@ -2100,6 +2108,13 @@ private struct SettingsPageContent: View, Equatable {
             // Each dial can be previewed without changing the background or colour profile.
             if NoopVisualStyle.skin == .forge {
                 scoreRingTiles
+                #if os(iOS)
+                // The ASCII look's picture above Today's dials (plan 9); the other looks draw none there.
+                if ScoreRingStyle.resolve(scoreRingStyleRaw) == .ascii {
+                    rowDivider
+                    todayPictureTiles
+                }
+                #endif
             } else {
                 scoreRingsRow
             }
@@ -2162,6 +2177,27 @@ private struct SettingsPageContent: View, Equatable {
     }
 
     #if os(iOS)
+    /// What stands above Today's dials in the ASCII look. Choosing one changes only that picture: the sky,
+    /// Sky behind cards and a photo backdrop keep their own settings.
+    private var todayPictureTiles: some View {
+        SettingsPreviewTiles(title: "Today picture",
+                             options: ForgeTodayIllustration.allCases.map { ($0.rawValue, Text($0.title)) },
+                             selection: $todayIllustrationRaw, columns: 2, height: 64) { raw in
+            let kind = ForgeTodayIllustration.resolve(raw)
+            if kind == .minimal {
+                // The dials alone: three quiet rings where the picture would be.
+                HStack(spacing: NoopMetrics.space2) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Circle().strokeBorder(StrandPalette.textTertiary, lineWidth: 3).frame(width: 30, height: 30)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ForgeTodayArt(kind: kind, height: 64, reveals: false)
+            }
+        }
+    }
+
     private var colorProfileTiles: some View {
         SettingsPreviewTiles(title: "Color profile", options: [
             (NoopVisualStyle.ForgeColorProfile.colorful.rawValue, Text("Colorful")),
@@ -2505,6 +2541,40 @@ private struct SettingsPageContent: View, Equatable {
     @ViewBuilder
     private var sceneMotifRow: some View {
         if NoopVisualStyle.skin == .forge {
+            #if os(iOS)
+            // Beside the scene's three landscapes, the two moving skies drawn in code (plan 9). One choice: a
+            // landscape picks the scene, a sky replaces it, and the landscape stays stored for coming back.
+            SettingsPreviewTiles(title: "Motif", options: [
+                (SceneMotif.alps.rawValue, Text("Alps")),
+                (SceneMotif.coast.rawValue, Text("Coast")),
+                (SceneMotif.meadow.rawValue, Text("Meadow")),
+            ] + ForgeBackdropStyle.allCases.filter(\.fillsPage).map { ($0.rawValue, Text($0.title)) },
+            selection: backdropMotifBinding, columns: 3) { raw in
+                switch ForgeBackdropStyle(rawValue: raw) {
+                case .clouds?, .halftone?:
+                    ForgeAnimatedBackdrop(style: ForgeBackdropStyle.resolve(raw), height: 68, fades: false, moves: false)
+                case .cloudscape?: ForgeAsciiSceneView<ForgeAsciiCloudScene>(moving: false, dark: colorScheme == .dark)
+                case .ocean?: ForgeAsciiSceneView<ForgeAsciiOceanScene>(moving: false, dark: colorScheme == .dark)
+                case .dotWave?: ForgeAsciiSceneView<ForgeAsciiDotWaveScene>(moving: false, dark: colorScheme == .dark)
+                case .scene?, nil: MotifPreview(motif: SceneMotif(rawValue: raw) ?? .alps)
+                }
+            }
+            .disabled(!showDayCycleBackground)
+            .opacity(showDayCycleBackground ? 1 : 0.45)
+            if showDayCycleBackground, ForgeBackdropStyle.resolve(backdropStyleRaw).fillsPage {
+                // Animated, or one still frame of the same picture. Reduce Motion stills it either way.
+                FormRow(label: "Background motion") {
+                    Picker("Background motion", selection: $backdropAnimated) {
+                        Text("Animated").tag(true)
+                        Text("Static").tag(false)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityLabel("Background motion")
+                }
+            }
+            #else
             SettingsPreviewTiles(title: "Motif", options: [
                 (SceneMotif.alps.rawValue, Text("Alps")),
                 (SceneMotif.coast.rawValue, Text("Coast")),
@@ -2514,10 +2584,29 @@ private struct SettingsPageContent: View, Equatable {
             }
             .disabled(!showDayCycleBackground)
             .opacity(showDayCycleBackground ? 1 : 0.45)
+            #endif
         } else {
             sceneMotifMenuRow
         }
     }
+
+    #if os(iOS)
+    /// One selection over the scene's landscape and the moving skies: a sky's name while one is chosen, else the
+    /// stored landscape. Picking a landscape returns to the scene.
+    private var backdropMotifBinding: Binding<String> {
+        Binding(get: {
+            let sky = ForgeBackdropStyle.resolve(backdropStyleRaw)
+            return sky == .scene ? sceneMotifRaw : sky.rawValue
+        }, set: { raw in
+            if let sky = ForgeBackdropStyle(rawValue: raw), sky != .scene {
+                backdropStyleRaw = sky.rawValue
+            } else {
+                backdropStyleRaw = ForgeBackdropStyle.scene.rawValue
+                sceneMotifRaw = raw
+            }
+        })
+    }
+    #endif
 
     private var sceneMotifMenuRow: some View {
         FormRow(label: "Motif") {

@@ -37,6 +37,12 @@ struct ForgeTodayView: View {
     /// The ring style, so the pinned bar's dots take the coloured rings' colours when those are drawn.
     @AppStorage(ScoreRingStyle.storageKey) private var ringStyleRaw = ScoreRingStyle.defaultStyle.rawValue
     private var usesASCII: Bool { ScoreRingStyle.resolve(ringStyleRaw) == .ascii }
+    @AppStorage(ForgeTodayIllustration.storageKey) private var illustrationRaw = ForgeTodayIllustration.defaultValue.rawValue
+    /// The ASCII look's picture above the dials, unless the wearer chose Minimal.
+    private var illustration: ForgeTodayIllustration? {
+        let kind = ForgeTodayIllustration.resolve(illustrationRaw)
+        return usesASCII && kind != .minimal ? kind : nil
+    }
     private var effortScale: EffortScale { UnitPrefs.resolveEffortScale(effortScaleRaw) }
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @AppStorage(UnitPrefs.distanceSystemKey) private var distanceSystemRaw = ""
@@ -184,6 +190,7 @@ struct ForgeTodayView: View {
                 ForgeWidgetGallery { addedWidget = $0 }
             }
             .scrollIndicators(.hidden)
+            .modifier(ForgeScrollPhaseWatch())
             .forgeDemoScrollAnchor()
             // Cards dissolve before they reach the clock and the tab bar, leaving the picture there, with nothing
             // painted over it. The picture lies over the two edges instead of a mask on the scroll view, which
@@ -489,7 +496,7 @@ struct ForgeTodayView: View {
 
     private var scoreCard: some View {
         VStack(spacing: 0) {
-            if usesASCII { ForgeHorizon() }
+            if let illustration { ForgeTodayArt(kind: illustration).padding(.top, NoopMetrics.space2) }
             VStack(spacing: NoopMetrics.space2) {
                 hero
                     .highPriorityGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in startEditingWidgets() })
@@ -498,7 +505,7 @@ struct ForgeTodayView: View {
                     }
                 dayAnswer
             }
-            .padding(.top, usesASCII ? 0 : NoopMetrics.space5)
+            .padding(.top, illustration != nil ? 0 : NoopMetrics.space5)
             .padding(.bottom, NoopMetrics.space5)
             .padding(.horizontal, NoopMetrics.space2)
         }
@@ -2595,15 +2602,37 @@ private struct ForgeTodayPinnedBar<Bar: View>: View {
     }
 }
 
+/// Tells the drawn sky whether Today is scrolling (iOS 18 and later; earlier the sky simply keeps its pace).
+/// The flag lives in `ForgeBackdropActivity`, which only the sky observes, so a scroll starting or stopping
+/// never re-evaluates the page.
+private struct ForgeScrollPhaseWatch: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollPhaseChange { _, phase in
+                let activity = ForgeBackdropActivity.shared
+                if activity.scrolling != phase.isScrolling { activity.scrolling = phase.isScrolling }
+            }
+        } else {
+            content
+        }
+    }
+}
+
 /// Today's picture again, over the top and bottom edges of the page, opaque where cards are gone and clear where
 /// they show fully. The top edge joins in once the rings have scrolled away.
 private struct ForgeTodayEdges: View {
     let chrome: ForgeTodayChrome
+    @AppStorage(SceneBackgroundPrefs.enabledKey) private var sky = ForgeDesignPrefs.skyDefaultInNewDesign
+    @AppStorage(ForgeBackdropStyle.storageKey) private var styleRaw = ForgeBackdropStyle.defaultValue.rawValue
+    @ObservedObject private var photo = BackgroundImageStore.shared
 
     var body: some View {
         let heroHidden = chrome.heroHidden || chrome.cardUnderClock
+        // Over a drawn sky the edges are plain canvas, so the animation is not run a second time here; the clock's
+        // band stays quiet and the bottom band steps aside, leaving the sky to the bottom of the screen.
+        let drawnSky = sky && !photo.isActive && ForgeBackdropStyle.resolve(styleRaw).fillsPage
         return Color.clear
-            .overlay { ForgeBackground(tab: .today, showsMotif: true) }
+            .overlay { ForgeBackground(tab: .today, showsMotif: !drawnSky) }
             .mask {
                 VStack(spacing: 0) {
                     LinearGradient(stops: heroHidden
@@ -2616,7 +2645,7 @@ private struct ForgeTodayEdges: View {
                     Color.clear
                     LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.45)],
                                    startPoint: .top, endPoint: .bottom)
-                        .frame(height: NoopMetrics.tileHeight + NoopMetrics.controlHeight)
+                        .frame(height: drawnSky ? 0 : NoopMetrics.tileHeight + NoopMetrics.controlHeight)
                 }
             }
             // One flat image, so scrolling under it only blends it instead of masking it again on each frame.
@@ -2624,36 +2653,6 @@ private struct ForgeTodayEdges: View {
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-    }
-}
-
-/// Original raster lettering. Only the image moves, once on entry, so the three tap targets stay put.
-private struct ForgeHorizon: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject private var motion = NoopMotionState.shared
-    @State private var revealed = false
-
-    var body: some View {
-        let visible = revealed || motion.poseStill(reduceMotion)
-        Image(decorative: "AsciiHorizon")
-            .resizable()
-            .scaledToFit()
-            .frame(maxHeight: NoopMetrics.tileHeight + NoopMetrics.space6)
-            .frame(maxWidth: .infinity)
-            // The ridges thin out toward the card's sides instead of stopping at its edge.
-            .mask {
-                LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.05),
-                                       .init(color: .black, location: 0.95), .init(color: .clear, location: 1)],
-                               startPoint: .leading, endPoint: .trailing)
-            }
-            .opacity(visible ? 1 : 0)
-            .offset(y: visible ? 0 : NoopMetrics.space3)
-            .padding(.top, NoopMetrics.space2)
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
-            .onAppear {
-                withAnimation(visible ? nil : .easeOut(duration: 0.72)) { revealed = true }
-            }
     }
 }
 
