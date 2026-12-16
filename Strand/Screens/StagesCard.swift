@@ -115,17 +115,14 @@ struct StageDetailView: View {
             // a real night with no restorative sleep), say so honestly under the breakdown rather than
             // presenting the suspect split as fact. Read straight from `ScoreConfidence.rest(...)` — the
             // SAME engine call the daily pass uses — so the badge can never disagree with the score.
-            if stageStagingIsLowConfidence(night) {
+            let notes = SleepView.stagingNotes(night, typicalAsleepMin: SleepView.typicalAsleepMin(repo.days))
+            if notes.lowConfidence {
                 stageLowConfidenceNote
             }
             // #345 follow-up: a night staged on SPARSE motion can UNDER-detect, but usually does not. Same
             // tiering as the Sleep tab (`SleepView.sparseStagingNote`): prominent only when the total reads
             // short, a quiet footnote otherwise, and never a second warning beside the partial-timeline one.
-            let coverage = stageCoverage(night)
-            let partialShown = coverage.map { $0 < HypnogramCoverage.minCoverage } ?? false
-            switch SleepView.sparseStagingNote(sparse: stageStagingIsSparse(night), asleepMin: night.stages.asleep,
-                                               typicalAsleepMin: SleepView.typicalAsleepMin(repo.days),
-                                               partialTimelineShown: partialShown) {
+            switch notes.sparse {
             case .prominent: stageIncompleteNote
             case .subtle:    stageSparseFootnote
             case .none:      EmptyView()
@@ -133,7 +130,7 @@ struct StageDetailView: View {
             // #1716 — a device-provided hypnogram whose records never all arrived leaves a HOLE in the
             // timeline while the session still spans the whole night, so a night we saw a fraction of
             // renders as a complete one. Say which fraction, exactly as the Sleep tab does.
-            if let coverage, partialShown {
+            if let coverage = notes.partialCoverage {
                 stagePartialNote(coverage)
             }
             // For an Oura-provided night, say plainly that this split is the ring's RAW on-device
@@ -239,39 +236,6 @@ struct StageDetailView: View {
             }
         }
         .accessibilityElement(children: .contain)
-    }
-
-    /// H9 — true when this night's staging is LOW-CONFIDENCE: a high-efficiency night (lots of measured
-    /// sleep) whose restorative (deep+REM) share is implausibly low, which the EEG-free classifier is far
-    /// more likely to have mis-staged than a genuine night with no deep or REM. Delegates to the engine's
-    /// pure `ScoreConfidence.rest(...)` H9 overload (efficiency in [0,1], seconds for the totals) so the UI
-    /// and the persisted Rest confidence agree by construction. Needs staged sleep + a real efficiency
-    /// reading; a pooled/no-stage or unknown-efficiency night is never flagged (its base tier already
-    /// reads honestly). (#H9)
-    private func stageStagingIsLowConfidence(_ night: Night) -> Bool {
-        let s = night.stages
-        guard let effPct = efficiencyPct(night) else { return false }
-        return SleepView.isStagingLowConfidence(
-            asleepMin: s.asleep, deepMin: s.deep, remMin: s.rem, efficiency: effPct / 100.0)
-    }
-
-    /// True when this night was staged on SPARSE motion coverage — the persisted `stagingSparse` flag the
-    /// engine sets from `SleepStager.isGravitySparse` (#345). Such a night can UNDER-detect: the gravity-only
-    /// spine fragments and sub-60-min pieces are dropped, so a real night collapses to a fraction. Reads the
-    /// day's REAL stored blocks (each carries the day's value), never the synthetic merged `session`; a nil
-    /// flag (imported / pre-migration night) is never flagged. Mirror in Kotlin.
-    private func stageStagingIsSparse(_ night: Night) -> Bool {
-        night.sourceBlocks.contains { $0.stagingSparse == true }
-    }
-
-    /// How much of this night's window its stage timeline actually accounts for, or nil when coverage is not
-    /// a measurable question for the payloads it was built from (#1716). Same shared group accumulation as
-    /// `SleepView.stageCoverage(_:)` — this host renders the same night and must not reach a different
-    /// verdict about it. Mirror in Kotlin.
-    private func stageCoverage(_ night: Night) -> Double? {
-        let group = SleepView.mainNightGroup(night.sourceBlocks,
-                                             habitualMidsleepSec: night.habitualMidsleepSec)
-        return HypnogramCoverage.groupFraction(group.isEmpty ? night.sourceBlocks : group)
     }
 
     /// The H9 low-confidence note shown beneath the stage breakdown — a warning-tinted badge plus a

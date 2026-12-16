@@ -694239,6 +694239,70 @@
         }
       }
     },
+    "This score is built on these stages, so read it as a rough estimate." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Wert beruht auf diesen Phasen, lies ihn also ebenfalls als grobe Schätzung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This score is built on these stages, so read it as a rough estimate."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta puntuación se basa en estas fases, así que tómala también como una estimación aproximada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce score repose sur ces phases : lis-le donc aussi comme une estimation approximative."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo punteggio si basa su queste fasi, quindi leggilo anch'esso come una stima approssimativa."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten wynik opiera się na tych fazach, więc traktuj go również jako przybliżone oszacowanie."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pontuação baseia-se nestas fases, por isso lê-a também como uma estimativa aproximada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта оценка основана на этих фазах, поэтому считай её тоже приблизительной."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个分数基于这些阶段，因此也请把它当作粗略估计。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個分數以這些階段為基礎，因此也請把它當作粗略估計。"
+          }
+        }
+      }
+    },
     "This session" : {
       "localizations" : {
         "de" : {

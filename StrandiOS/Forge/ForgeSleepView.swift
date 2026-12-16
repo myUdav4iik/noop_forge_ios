@@ -75,7 +75,9 @@ struct ForgeSleepView: View {
                                            rest: restValue(model), gap: ForgeNightNeed.gap(night, repo: repo),
                                            typicalAsleepMin: summaryFacts(night).typicalAsleepMin,
                                            latestWakeTs: model.night.session.endTs, showsStatus: loaded,
-                                           needMin: ForgeNightNeed.needMin(night, repo: repo))
+                                           needMin: ForgeNightNeed.needMin(night, repo: repo),
+                                           stagingNotes: SleepView.stagingNotes(
+                                               night, typicalAsleepMin: SleepView.typicalAsleepMin(repo.days)))
                             // The week right under the night, then the night itself in lanes with its pulse.
                             if let wakeKey {
                                 ForgeSleepWeekStrip(wakeDay: wakeKey, days: repo.days, needMin: need)

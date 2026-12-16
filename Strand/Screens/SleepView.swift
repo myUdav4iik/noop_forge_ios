@@ -739,7 +739,8 @@ struct SleepView: View {
             // a real night with no restorative sleep), say so honestly under the breakdown rather than
             // presenting the suspect split as fact. Read straight from `ScoreConfidence.rest(...)` — the
             // SAME engine call the daily pass uses — so the badge can never disagree with the score.
-            if stageStagingIsLowConfidence(night) {
+            let notes = Self.stagingNotes(night, typicalAsleepMin: Self.typicalAsleepMin(repo.days))
+            if notes.lowConfidence {
                 stageLowConfidenceNote
             }
             // #345 follow-up: when a night was staged on SPARSE motion coverage it can UNDER-detect — the
@@ -748,11 +749,7 @@ struct SleepView: View {
             // most such nights come out at a normal length, so the warning is only prominent when the total
             // actually reads short; otherwise a quiet footnote says the stages are rough. Distinct from the
             // H9 note above (a plausible-duration night with an off split).
-            let coverage = stageCoverage(night)
-            let partialShown = coverage.map { $0 < HypnogramCoverage.minCoverage } ?? false
-            switch Self.sparseStagingNote(sparse: stageStagingIsSparse(night), asleepMin: s.asleep,
-                                          typicalAsleepMin: Self.typicalAsleepMin(repo.days),
-                                          partialTimelineShown: partialShown) {
+            switch notes.sparse {
             case .prominent: stageIncompleteNote
             case .subtle:    stageSparseFootnote
             case .none:      EmptyView()
@@ -762,7 +759,7 @@ struct SleepView: View {
             // fraction of renders as a complete one. Say which fraction. This is the only place the
             // coverage guard becomes visible: the engine's matching Rest downgrade lands in a transient
             // `DayResult` field no screen reads, so the gate was otherwise correct and inert.
-            if let coverage, partialShown {
+            if let coverage = notes.partialCoverage {
                 stagePartialNote(coverage)
             }
             // For an Oura-provided night, say plainly that this split is the ring's RAW on-device
@@ -884,9 +881,9 @@ struct SleepView: View {
     /// and the persisted Rest confidence agree by construction. Needs staged sleep + a real efficiency
     /// reading; a pooled/no-stage or unknown-efficiency night is never flagged (its base tier already
     /// reads honestly). (#H9)
-    private func stageStagingIsLowConfidence(_ night: Night) -> Bool {
+    private static func stageStagingIsLowConfidence(_ night: Night) -> Bool {
         let s = night.stages
-        guard let effPct = efficiencyPct(night) else { return false }
+        guard let effPct = night.efficiencyPct else { return false }
         return SleepView.isStagingLowConfidence(
             asleepMin: s.asleep, deepMin: s.deep, remMin: s.rem, efficiency: effPct / 100.0)
     }
@@ -896,7 +893,7 @@ struct SleepView: View {
     /// spine fragments and sub-60-min pieces are dropped, so a real night collapses to a fraction. Reads the
     /// day's REAL stored blocks (each carries the day's value), never the synthetic merged `session`; a nil
     /// flag (imported / pre-migration night) is never flagged. Mirror in Kotlin.
-    private func stageStagingIsSparse(_ night: Night) -> Bool {
+    private static func stageStagingIsSparse(_ night: Night) -> Bool {
         night.sourceBlocks.contains { $0.stagingSparse == true }
     }
 
@@ -905,7 +902,7 @@ struct SleepView: View {
     /// GROUP via the SAME shared accumulation `analyzeDay` uses, threading the same learned habitual so the
     /// group resolves identically to the hero's — a per-row answer would be the wrong question for a
     /// fragmented night. Mirror in Kotlin.
-    private func stageCoverage(_ night: Night) -> Double? {
+    private static func stageCoverage(_ night: Night) -> Double? {
         let group = SleepView.mainNightGroup(night.sourceBlocks,
                                              habitualMidsleepSec: night.habitualMidsleepSec)
         return HypnogramCoverage.groupFraction(group.isEmpty ? night.sourceBlocks : group)
@@ -913,6 +910,30 @@ struct SleepView: View {
 
     /// How loudly to caption a night staged on sparse motion coverage.
     enum SparseStagingNote: Equatable { case none, subtle, prominent }
+
+    /// How far this night's staging can be trusted, as the stage card says it: the H9 low-confidence split, the
+    /// sparse-motion caveat and its loudness, and the stage timeline's coverage when it is partial. Decided here
+    /// once for every page that shows the night (the stage card and the iPhone Sleep head), so they cannot
+    /// disagree. Each part mirrors a downgrade of the night's Rest confidence (`ScoreConfidence.rest`).
+    struct StagingNotes: Equatable {
+        var lowConfidence = false
+        var sparse: SparseStagingNote = .none
+        /// The share of the night's window with stage data, when it is below `HypnogramCoverage.minCoverage`.
+        var partialCoverage: Double?
+
+        var isEmpty: Bool { !lowConfidence && sparse == .none && partialCoverage == nil }
+    }
+
+    /// The night's staging notes. `typicalAsleepMin` is `typicalAsleepMin(_:)` of the wearer's days.
+    static func stagingNotes(_ night: Night, typicalAsleepMin: Double?) -> StagingNotes {
+        let coverage = stageCoverage(night)
+        let partial = coverage.flatMap { $0 < HypnogramCoverage.minCoverage ? $0 : nil }
+        return StagingNotes(
+            lowConfidence: stageStagingIsLowConfidence(night),
+            sparse: sparseStagingNote(sparse: stageStagingIsSparse(night), asleepMin: night.stages.asleep,
+                                      typicalAsleepMin: typicalAsleepMin, partialTimelineShown: partial != nil),
+            partialCoverage: partial)
+    }
 
     /// A sparse night reads as possibly cut short only below this share of the wearer's typical sleep.
     nonisolated static let sparseShortFraction = 0.70

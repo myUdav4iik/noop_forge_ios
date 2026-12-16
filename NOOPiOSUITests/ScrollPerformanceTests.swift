@@ -149,6 +149,22 @@ final class ScrollPerformanceTests: XCTestCase {
         XCTAssertFalse(reset.exists, "Holding to read the chart zoomed or panned it.")
     }
 
+    /// On the wearer's store, whose nights are staged on sparse motion so far, the Sleep head says how far the
+    /// night's score can be trusted instead of showing it as fact. Real store only (`NOOP_SCROLL_STORE=real`): the
+    /// demo nights carry no sparse flag. Keeps a screenshot of the head.
+    @MainActor func testSleepHeadSaysWhenTheNightIsARoughEstimate() throws {
+        try XCTSkipUnless(usesRealStore, "The demo nights are not staged on sparse motion.")
+        let app = launch(["--demo-tab", "sleep"])
+        settle()
+        let caveat = element(in: app, labelContaining: "so read it as a rough estimate")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Sleep head"
+        shot.lifetime = .keepAlways
+        add(shot)
+        XCTAssertTrue(caveat.waitForExistence(timeout: 10),
+                      "The Sleep head shows a score for a sparse night without saying it is a rough estimate.")
+    }
+
     // MARK: - Helpers
 
     private enum BackToTop {

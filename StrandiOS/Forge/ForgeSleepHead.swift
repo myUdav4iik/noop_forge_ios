@@ -72,6 +72,10 @@ struct ForgeSleepHead: View {
     /// The need this night was scored with (`ForgeNightNeed.needMin`, the resolver behind `gap`), marked on the
     /// duration bar. Nil draws no bar.
     var needMin: Double? = nil
+    /// How far the night's staging, and so its Rest, can be trusted (`SleepView.stagingNotes`, the resolver the
+    /// classic stage cards read). Said under the ring, so a score from a night the analysis doubts is not read
+    /// as fact.
+    var stagingNotes = SleepView.StagingNotes()
 
     var body: some View {
         ForgeSceneHead(section: .sleep, height: 84) {
@@ -84,6 +88,9 @@ struct ForgeSleepHead: View {
                         .buttonStyle(LiquidPressStyle())
                     NavigationLink(value: ForgeRoute.rest(rest)) { ForgeHeadRestRing(rest: rest) }
                         .buttonStyle(LiquidPressStyle())
+                }
+                if !stagingNotes.isEmpty, night.stages.asleep > 0 {
+                    ForgeStagingNotes(notes: stagingNotes, scored: rest != nil)
                 }
             }
             .padding(.top, NoopMetrics.space2)
@@ -157,6 +164,58 @@ struct ForgeSleepHead: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The night's staging caveats, in the words of the classic stage card: the night may be cut short, only part of it
+/// has stages, its split looks like a staging miss, or its movement was patchy. With a score beside them, a last line
+/// says that the score rests on those stages.
+private struct ForgeStagingNotes: View {
+    let notes: SleepView.StagingNotes
+    let scored: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(.footnote, weight: .semibold))
+                .foregroundStyle(ForgeColor.restInk)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+                switch notes.sparse {
+                case .prominent:
+                    note("May be incomplete", "Your strap recorded little movement overnight (common on WHOOP 4.0), so this night may be under-detected and the sleep total can read short. Make sure the strap fully synced; the numbers are kept as-is.")
+                case .subtle:
+                    line("Movement data was patchy this night, so the stages are a rough estimate.")
+                case .none:
+                    EmptyView()
+                }
+                if let coverage = notes.partialCoverage {
+                    let pct = Int((coverage * 100).rounded(.down))
+                    note("Partly recorded", "Only \(pct)% of this night's window has stage data. The stage totals cover only that part of the night.")
+                }
+                if notes.lowConfidence {
+                    note("Low confidence", "This night scored high efficiency but very little deep or REM, more likely a staging estimate miss than a real restorative shortfall. The totals are kept as-is; read the split with care.")
+                }
+                if scored {
+                    line("This score is built on these stages, so read it as a rough estimate.")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.top, NoopMetrics.space1)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func note(_ title: LocalizedStringKey, _ message: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: NoopMetrics.spaceHalf) {
+            Text(title).font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.text)
+            line(message)
+        }
+    }
+
+    private func line(_ text: LocalizedStringKey) -> some View {
+        Text(text).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
