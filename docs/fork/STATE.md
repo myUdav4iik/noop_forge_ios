@@ -89,6 +89,19 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline s
   - Classification so far (phase 5 item 1): a difference between the estimate and the wearer's experience, made
     larger by the score's weighting, plus the missing confidence display. Not detection, not source selection,
     not a carried value. No formula change proposed: one night on a four-night strap is no evidence.
+- Today after `79a81ac52` on the phone: 59.5 fps, no hitches in five flings (the phone was back at about 60 fps,
+  as in the first pass, where Today had one 17 ms hitch in three of five). The back-to-back "before" run timed
+  out on a locked phone, so this is a comparison across sessions, not a measured A/B.
+- Phase 3–4 item 4, first part (`73f0ce571`): the iPhone Sleep head shows the night's staging caveats (sparse
+  motion, partial stage timeline, implausible split) in the classic card's words, plus "This score is built on
+  these stages, so read it as a rough estimate." (translated, names no score since the wearer picks the names).
+  One resolver, `SleepView.stagingNotes`, now feeds the classic Sleep tab, the classic Today `StagesCard` (its
+  private copies removed) and the head. `SleepStagingNotesTests` added, not run (needs the macOS build).
+  `testSleepHeadSaysWhenTheNightIsARoughEstimate` checks the caption on a real store; waiting for the phone.
+  Not done yet: the caveat beside the Sleep dial on Today, source (imported or calculated) and pending-sync
+  labels, and item 5 (the felt-sleep answer beside the measured result).
+- i18n gate against `origin/main` fails with 297 untranslated and 632 stale entries, the same with and without
+  this round: they come from the unpushed checkpoint `af7584f19` and the existing backlog.
 - Disk stays the limit: about 2.7 GB free (my result bundles and the watch-simulator build removed; the two
   `Packages/*/.build` indexing folders, 1.2 GB, were left alone). Next: the Sleep first-fling hitches, Today's
   pinned-bar re-evaluation and `load()` main-thread work, measured on the phone.
