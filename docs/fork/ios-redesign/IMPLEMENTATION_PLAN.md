@@ -74,6 +74,9 @@ shortfall, long wake-ups, slow onset and half deep and REM credit on sparse stag
 GRDB v122). Phase 3–4: the Sleep page asks how the night felt beside the score with **Correct sleep times**, names
 the score's source, reads its score through `DashboardRestScore` like Today, and Today's Sleep dial says
 "rough estimate" on a sparse night. **Review night** is the Sleep page itself; the cross-surface check is open.
+Phase 7: the date leads Today, Customize is the sliders icon, and calibration is said once under the Recovery
+dial with the explanation on the Recovery page (`0f421ae14`); repeated advice in the day card and feed is not yet
+checked.
 
 ## 6. Shared ASCII components
 
