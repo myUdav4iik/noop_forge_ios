@@ -111,6 +111,13 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline s
   Trace recipe: `xctrace record --device <udid> --template 'Time Profiler' --all-processes --time-limit 95s`
   while the scroll test runs, `dsymutil` the app binary, `xctrace symbolicate`, export the `time-profile` table.
   A 95 s trace is about 400 MB; the disk filled once during this round.
+- Phase 5 (owner's choice, 2026-12-16): the Rest score's duration falls three times as fast below 85% of the need,
+  wake bouts of 5+ min beyond the first cost 2 points (max 10), an onset over 20 min costs 0.5 points a minute (max
+  10), sparse-motion staging earns half the deep and REM term (`5d87b66e5`). Facts stored on the day (GRDB v122);
+  rides on AI-40, `DailyAnalysis` scoringVersion 3. Package tests pass (StrandAnalytics 3888, WhoopStore 1085,
+  StrandCore 1216); iOS device build compiles. Not yet checked on the wearer's nights: the free long wake-up and
+  the 20 min onset allowance are first choices to tune once the phone re-scores. A Garmin reading of one night
+  (owner's screenshot) staged deep+REM at 34% where NOOP read 66%: the reason for the half credit.
 - i18n gate against `origin/main` fails with 297 untranslated and 632 stale entries, the same with and without
   this round: they come from the unpushed checkpoint `af7584f19` and the existing backlog.
 - Disk stays the limit: about 2.7 GB free (my result bundles and the watch-simulator build removed; the two
