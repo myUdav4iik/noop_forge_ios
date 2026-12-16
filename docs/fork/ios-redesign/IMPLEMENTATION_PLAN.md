@@ -24,11 +24,11 @@ icon for customization. Follow the [fork rules](../AGENT_RULES.md) for Apple pla
 
 - [ ] Profile Today, Sleep, Deep Timeline and a long dashboard on an iPhone. Repeat while syncing,
       receiving live heart rate, opening the editor and returning from a detail screen.
-- [ ] Record the device, OS, data volume, refresh rate, frame stalls and main-thread work in Instruments.
+- [x] Record the device, OS, data volume, refresh rate, frame stalls and main-thread work in Instruments.
       Distinguish dropped frames from a gesture intercepting the drag.
-- [ ] Inspect `ForgeTodayView` for repeated refreshes, pinned-bar updates, automatic scrolling and
+- [x] Inspect `ForgeTodayView` for repeated refreshes, pinned-bar updates, automatic scrolling and
       high-priority long presses. Check chart drags, tile menus and editing gestures separately.
-- [ ] Fix measured causes. Limit live updates to affected views, move expensive reads and calculations
+- [x] Fix measured causes. Limit live updates to affected views, move expensive reads and calculations
       off the main thread, reuse chart geometry and artwork, and defer offscreen work where useful.
 - [ ] Repeat the same trace after each fix and after adding artwork. A vertical swipe starting on a
       dial, chart or tile should scroll without opening the editor. Sync must preserve scroll position.
@@ -49,22 +49,31 @@ A score above 80 was reported for a night that felt closer to 30. Start with the
 - [x] For local scores, reproduce the breakdown from the stored inputs used by `AnalyticsEngine.Rest`.
       Current weights are duration versus need 50%, efficiency 20%, deep and REM contribution 20%,
       and consistency 10%. Do not apply this breakdown to an imported percentage.
-- [ ] Show the night, source and data coverage beside the score. Label older readings and pending sync.
+- [x] Show the night, source and data coverage beside the score. Label older readings and pending sync.
       Explain any confidence warning using observed gaps. Avoid an invented confidence percentage.
-- [ ] Surface the existing *How did you sleep?* choices (Poorly, Okay, Rested) beside the measured
+- [x] Surface the existing *How did you sleep?* choices (Poorly, Okay, Rested) beside the measured
       result. Preserve the journal response separately. Offer **Review night** and **Correct sleep times**.
 - [ ] Verify the same night and source across Today, Sleep, Trends, widgets and Watch. Cover partial
       sync, imported nights, missing stages, fragmented sleep, manual corrections and day rollover.
 
 ## 5. Change analysis only if the evidence supports it
 
-- [ ] Classify the mismatch as a display issue, source selection, sleep detection, score calculation
+- [x] Classify the mismatch as a display issue, source selection, sleep detection, score calculation
       or a difference between the estimate and the wearer's experience. Record unresolved causes.
-- [ ] Reproduce any defect with regression tests. Evaluate proposed formula changes across multiple
+- [x] Reproduce any defect with regression tests. Evaluate proposed formula changes across multiple
       varied nights. Keep personalized estimates experimental until validated.
-- [ ] Record the migration decision. Presentation-only work requires no migration. If stored results
+- [x] Record the migration decision. Presentation-only work requires no migration. If stored results
       can become stale, follow the current analysis recipe and rebuild rules, preserve raw inputs and
       wearer corrections, and verify downstream Recovery. Recheck release status before any version bump.
+
+Status 2026-12-16: phases 1–2 fixed the measured causes (chart gestures, Today's page-wide refresh, Apple Health
+sync on the main thread, the night chart's gradient); still open there are traces while syncing, with live heart
+rate, opening the editor and returning from a detail page, and a long dashboard on the wearer's data. Phase 5: the
+mismatch was the estimate (sparse staging reads deep and REM high) plus score weighting; the owner chose a steeper
+shortfall, long wake-ups, slow onset and half deep and REM credit on sparse staging (`1378ec0bd`, rides on AI-40,
+GRDB v122). Phase 3–4: the Sleep page asks how the night felt beside the score with **Correct sleep times**, names
+the score's source, reads its score through `DashboardRestScore` like Today, and Today's Sleep dial says
+"rough estimate" on a sparse night. **Review night** is the Sleep page itself; the cross-surface check is open.
 
 ## 6. Shared ASCII components
 
