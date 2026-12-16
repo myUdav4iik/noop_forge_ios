@@ -945,6 +945,8 @@ final class Repository: ObservableObject {
             _ = await FoodDemoSeed.seedIfEmpty(store: opened, days: 28)
             // And the same four months of journal answers, leaning on the mornings just written.
             _ = await JournalDemoSeed.seedIfEmpty(store: opened)
+            // And, on request, a heart-rate curve, so the Deep Timeline and the day's heart-rate tile draw one.
+            if CommandLine.arguments.contains("--demo-heart") { await DemoHeartSeed.seedIfEmpty(store: opened) }
         }
         #endif
         return opened

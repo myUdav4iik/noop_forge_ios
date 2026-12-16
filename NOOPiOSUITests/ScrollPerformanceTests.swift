@@ -1,0 +1,206 @@
+import XCTest
+
+/// Scrolling on the iPhone pages the redesign plan names (docs/fork/ios-redesign/IMPLEMENTATION_PLAN.md, phases 1–2):
+/// how smoothly a fling scrolls, and whether a vertical swipe that starts on a dial, a tile or a chart scrolls the
+/// page instead of being taken by that view's own gesture.
+///
+/// Opt-in, like ScreenCaptureTests: it runs only when `NOOP_SCROLL_PERF=1` reaches the runner, so pass
+/// `TEST_RUNNER_NOOP_SCROLL_PERF=1` to xcodebuild (the command is in docs/fork/STATE.md). Each test starts cold with
+/// `--demo-data` (the synthetic demo account, no personal data) and `--demo-heart` (its heart-rate curve, which the
+/// Deep Timeline and the day's heart-rate tile draw) in English, so it belongs on a simulator or a test device, never
+/// on a phone that holds a wearer's store.
+///
+/// The fling tests report XCTest's scrolling metric per page. A simulator reports only the scroll's duration; frame
+/// rate and hitch time ratio come from a device. A Debug build is slower than what ships, so compare runs with each
+/// other rather than with the 60 or 120 fps target.
+/// The gesture tests fail when a swipe leaves the page where it was, opens the Today editor or zooms the chart.
+final class ScrollPerformanceTests: XCTestCase {
+
+    override func setUpWithError() throws {
+        guard ProcessInfo.processInfo.environment["NOOP_SCROLL_PERF"] == "1" else {
+            throw XCTSkip("Scroll checks are opt-in: pass TEST_RUNNER_NOOP_SCROLL_PERF=1 to xcodebuild.")
+        }
+        continueAfterFailure = false
+    }
+
+    // MARK: - Fling smoothness
+
+    @MainActor func testFlingToday() throws {
+        let app = launch(["--demo-tab", "today"])
+        try measureFlings(in: app, backToTop: .tab("Today"))
+    }
+
+    /// The long dashboard: the demo board with every kind of tile (`--demo-widgets`, 22 tiles).
+    @MainActor func testFlingTodayLongBoard() throws {
+        let app = launch(["--demo-widgets", "--demo-tab", "today"])
+        try measureFlings(in: app, backToTop: .tab("Today"))
+    }
+
+    @MainActor func testFlingSleep() throws {
+        let app = launch(["--demo-tab", "sleep"])
+        try measureFlings(in: app, backToTop: .tab("Sleep"))
+    }
+
+    @MainActor func testFlingHealth() throws {
+        let app = launch(["--demo-tab", "health"])
+        try measureFlings(in: app, backToTop: .tab("Health"))
+    }
+
+    @MainActor func testFlingDeepTimeline() throws {
+        let app = launch(["--demo-route", "fullday"])
+        try measureFlings(in: app, backToTop: .swipeDown)
+    }
+
+    // MARK: - A swipe that starts on a control scrolls
+
+    /// A swipe from the dials scrolls Today and leaves the editor shut, whether the finger moves at once or rests
+    /// a moment first (shorter than the 0.5 s hold that starts the editor). The first dial is named by the score
+    /// names the wearer chose, so either name is accepted.
+    @MainActor func testSwipeFromDialsScrollsToday() throws {
+        let app = launch(["--demo-tab", "today"])
+        let dial = app.buttons.matching(NSPredicate(format: "label IN %@", ["Recovery", "Charge"])).firstMatch
+        XCTAssertTrue(dial.waitForExistence(timeout: 30), "The first dial did not appear.")
+        settle()
+        for rest in [0.05, 0.3] {
+            assertSwipeScrolls(app, from: dial, restingFor: rest, marker: dial)
+            assertEditorClosed(app)
+            backToTop(app, .tab("Today"))
+        }
+    }
+
+    /// A swipe from a tile, here the day's heart-rate chart ("Your day") that leads the demo board, scrolls Today
+    /// and leaves the editor shut.
+    @MainActor func testSwipeFromTileScrollsToday() throws {
+        let app = launch(["--demo-widgets", "--demo-tab", "today"])
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Your day,")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "The day's heart-rate tile did not appear.")
+        settle()
+        bringIntoUpperHalf(tile, in: app)
+        for rest in [0.05, 0.3] {
+            assertSwipeScrolls(app, from: tile, restingFor: rest, marker: tile)
+            assertEditorClosed(app)
+            backToTop(app, .tab("Today"))
+            bringIntoUpperHalf(tile, in: app)
+        }
+    }
+
+    /// A vertical swipe from the Deep Timeline chart scrolls the page and does not pan or zoom the chart: its hint
+    /// keeps the un-zoomed wording and no Reset appears. The chart sits near the end of a short page, so the page is
+    /// scrolled to its end and the swipe goes down, back toward the top.
+    @MainActor func testVerticalSwipeFromDeepTimelineChartScrolls() throws {
+        let app = launch(["--demo-route", "fullday"])
+        let chart = element(in: app, labelContaining: "Heart rate, 24 hours")
+        settle()
+        if !chart.exists, element(in: app, labelContaining: "No heart rate here").exists {
+            throw XCTSkip("The Deep Timeline has no heart rate to draw: the store lacks the --demo-heart curve.")
+        }
+        XCTAssertTrue(chart.waitForExistence(timeout: 30), "The Deep Timeline chart did not appear.")
+        scrollToEnd(app)
+        assertSwipeScrolls(app, from: chart, restingFor: 0.05, marker: chart, upward: false)
+        XCTAssertFalse(app.buttons["Reset"].exists,
+                       "A vertical swipe from the chart zoomed it: Reset appeared.")
+        XCTAssertFalse(element(in: app, labelContaining: "Zoomed in").exists,
+                       "A vertical swipe from the chart zoomed it: the hint says it is zoomed in.")
+    }
+
+    // MARK: - Helpers
+
+    private enum BackToTop {
+        /// Tapping the selected tab again: its root page scrolls to the top without overscrolling, so a page with
+        /// pull to refresh never starts one between measurements.
+        case tab(String)
+        /// Swiping down: for a pushed page, where tapping the tab would leave it. Only for pages without pull to
+        /// refresh.
+        case swipeDown
+    }
+
+    @MainActor private func launch(_ arguments: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--demo-data", "--demo-heart", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            + arguments
+        app.launch()
+        return app
+    }
+
+    /// The first launch seeds the demo account and every launch reads the store: wait until the page has settled,
+    /// so a measurement is not of the first load.
+    private func settle() {
+        Thread.sleep(forTimeInterval: 4)
+    }
+
+    @MainActor private func measureFlings(in app: XCUIApplication, backToTop target: BackToTop) throws {
+        let page = app.scrollViews.firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 30), "The page has no scroll view.")
+        settle()
+        // One unmeasured round first, so the measurement does not include building the rows below the fold.
+        page.swipeUp(velocity: .fast)
+        backToTop(app, target)
+
+        let options = XCTMeasureOptions()
+        options.invocationOptions = [.manuallyStop]
+        options.iterationCount = 5
+        measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
+            page.swipeUp(velocity: .fast)
+            stopMeasuring()
+            backToTop(app, target)
+        }
+    }
+
+    @MainActor private func backToTop(_ app: XCUIApplication, _ target: BackToTop) {
+        switch target {
+        case .tab(let name):
+            app.tabBars.buttons[name].tap()
+        case .swipeDown:
+            for _ in 0..<3 { app.scrollViews.firstMatch.swipeDown(velocity: .fast) }
+        }
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Drags up (or down) from the middle of `start`, after resting `rest` seconds, and asserts that `marker` moved
+    /// with the page.
+    @MainActor private func assertSwipeScrolls(_ app: XCUIApplication, from start: XCUIElement, restingFor rest: Double,
+                                               marker: XCUIElement, upward: Bool = true,
+                                               file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(start.isHittable, "The swipe's starting view is not on screen.", file: file, line: line)
+        let before = marker.frame.minY
+        let from = start.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let to = from.withOffset(CGVector(dx: 0, dy: upward ? -260 : 260))
+        from.press(forDuration: rest, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0)
+        Thread.sleep(forTimeInterval: 1)
+        let moved = upward ? before - marker.frame.minY : marker.frame.minY - before
+        XCTAssertGreaterThan(moved, 120,
+                             "A swipe that rested \(rest) s on the view moved the page \(Int(moved)) pt.",
+                             file: file, line: line)
+    }
+
+    @MainActor private func assertEditorClosed(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(app.buttons["Add a widget"].exists, "The swipe opened the Today editor.", file: file, line: line)
+    }
+
+    /// Moves `target` into the upper half of the screen with swipes that start above it, so the swipe under test
+    /// has room to travel. The swipes start in the upper middle: lower down they can land on the floating tab bar.
+    @MainActor private func bringIntoUpperHalf(_ target: XCUIElement, in app: XCUIApplication) {
+        let window = app.windows.firstMatch
+        for _ in 0..<6 where target.frame.midY > window.frame.height * 0.5 {
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertLessThanOrEqual(target.frame.midY, window.frame.height * 0.5,
+                                 "The swipe's starting view could not be brought into the upper half.")
+    }
+
+    /// Scrolls the page to its end with swipes that start in the upper middle, above the views under test.
+    @MainActor private func scrollToEnd(_ app: XCUIApplication) {
+        let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        for _ in 0..<3 {
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)),
+                        withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    @MainActor private func element(in app: XCUIApplication, labelContaining text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+}
