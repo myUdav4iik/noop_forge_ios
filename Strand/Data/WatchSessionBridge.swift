@@ -181,6 +181,14 @@ final class WatchSessionBridge: NSObject, ObservableObject {
         let contentless = snap.scoreDay == nil && snap.charge == nil && snap.effort == nil
             && snap.rest == nil && snap.sleepSummary.isEmpty
         if contentless && !model.repo.loaded { return }
+        // Without a paired watch running the app, nothing below can leave the phone: the training pack, the
+        // bundle (fitness, goals, heart-rate trace) and its comparison were built on every dashboard change
+        // and then dropped by `send`. The snapshot is still mirrored, because the phone's own widgets and a
+        // cold start read it. A watch that appears later gets a forced push from the session callbacks.
+        guard watchCanReceive else {
+            mirror(snap)
+            return
+        }
 
         await checkTrainingPack(model: model, now: now, force: force)
         let bundle = await buildBundle(model: model, scores: scores, now: now)
@@ -197,15 +205,8 @@ final class WatchSessionBridge: NSObject, ObservableObject {
     @discardableResult
     private func send(_ bundle: WatchStateBundle, snapshot snap: WatchScoreSnapshot,
                       comparable: WatchStateBundle) -> Bool {
-        lastSent = snap
-        // Always mirror into the shared group: the phone's own widgets and a cold start read it.
-        snap.save()
-        let forgeDesign = ForgeDesignPrefs.isEnabled()
-        UserDefaults(suiteName: WatchScoreSnapshot.appGroupId)?.set(forgeDesign, forKey: WatchScoreSnapshot.forgeDesignKey)
-
-        guard let session, session.activationState == .activated else { return false }
-        isWatchReachable = session.isReachable
-        guard session.isPaired, session.isWatchAppInstalled else { return false }
+        let forgeDesign = mirror(snap)
+        guard let session, watchCanReceive else { return false }
         do {
             let bundleData = try bundle.encodedWithinBudget()
             var context = session.applicationContext
@@ -225,6 +226,24 @@ final class WatchSessionBridge: NSObject, ObservableObject {
             // Non-fatal: the next refresh tries again.
             return false
         }
+    }
+
+    /// Whether a push can reach a watch: an activated session with a paired watch that has the app.
+    private var watchCanReceive: Bool {
+        guard let session, session.activationState == .activated else { return false }
+        return session.isPaired && session.isWatchAppInstalled
+    }
+
+    /// Mirrors the snapshot into the shared group, which the phone's own widgets and a cold start read, with
+    /// or without a watch. Returns the design choice it stored, for the watch's application context.
+    @discardableResult
+    private func mirror(_ snap: WatchScoreSnapshot) -> Bool {
+        lastSent = snap
+        snap.save()
+        let forgeDesign = ForgeDesignPrefs.isEnabled()
+        UserDefaults(suiteName: WatchScoreSnapshot.appGroupId)?.set(forgeDesign, forKey: WatchScoreSnapshot.forgeDesignKey)
+        if let session, session.activationState == .activated { isWatchReachable = session.isReachable }
+        return forgeDesign
     }
 
     /// The bundle with the parts that tick on their own blanked: build time, the snapshot's `asOf` and
