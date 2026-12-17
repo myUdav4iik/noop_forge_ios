@@ -75,13 +75,38 @@ enum LiveEffort {
         // resolves it for the STORED day. The two meet in `effectiveEffort`, which takes the larger, so a live value on the
         // formula's yardstick would outvote an override set because the real maximum is above it.
         let maxHR = profile.effortHRmax
-        // #84: the same beat-supported HR the stored day is scored from; otherwise Today shows the larger,
-        // ungated live value over the corrected stored Effort (`effectiveEffort` takes the larger).
-        let hr = await repo.beatSupportedHRSamples(from: from, to: to, limit: LiveEffortScore.hrLimit)
         let rows = await repo.rawWorkoutRows(from: workout.from, to: workout.to)
+        // One dashboard change sets off Today, the Day reserve card, the home screen widget and the watch,
+        // and each asked for this score at the same moment: four reads of the day's whole heart rate and
+        // beats, and four scorings of identical rows. They now share one result while its inputs stand
+        // (`SharedResult`). The key is everything the score depends on, with the heart rate stood for by the
+        // fingerprint of the very union read below (its ids, counts, newest stamps, beats and families). The
+        // window's end is not in it: the score reads only the samples, and a later end with no new sample
+        // has the same fingerprint and the same score. An empty fingerprint cannot tell, so nothing is shared.
+        let fingerprint = await repo.hrFingerprintUnion(from: from, to: to)
         guard !Task.isCancelled else { return nil }
-        return await runUnescalated {
-            LiveEffortScore.score(hr: hr, workoutRows: rows, maxHR: maxHR, restingHR: restingHR)
+        let key = fingerprint.isEmpty ? nil
+            : SharedKey(from: from, maxHR: maxHR, restingHR: restingHR, heartRate: fingerprint, workouts: rows)
+        let value = await shared.value(for: key) {
+            // #84: the same beat-supported HR the stored day is scored from; otherwise Today shows the larger,
+            // ungated live value over the corrected stored Effort (`effectiveEffort` takes the larger).
+            let hr = await repo.beatSupportedHRSamples(from: from, to: to, limit: LiveEffortScore.hrLimit)
+            return await runUnescalated {
+                LiveEffortScore.score(hr: hr, workoutRows: rows, maxHR: maxHR, restingHR: restingHR)
+            }
         }
+        guard !Task.isCancelled else { return nil }
+        return value
     }
+
+    /// What today's live score depends on (see `today`).
+    private struct SharedKey: Equatable {
+        let from: Int
+        let maxHR: Double?
+        let restingHR: Double
+        let heartRate: String
+        let workouts: [WorkoutRow]
+    }
+
+    private static let shared = SharedResult<SharedKey, Double?>()
 }
