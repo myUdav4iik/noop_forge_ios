@@ -3,7 +3,41 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline swipe fixed)
+Last updated: 2026-12-17 (backend performance round, first steps)
+
+## Checkpoint 2026-12-17 (backend performance round, local on `main`)
+
+Owner's choice after the source review of the iPhone lag: background work before more UI. Order of the round:
+(1) no work for unchanged inputs, (2) one shared result for figures several surfaces compute, (3) no
+database wait on the main thread, (4) incremental Health sync, (5) a priority scheduler for launch and
+foreground work, (6) timings around the reads, then a device trace. Scoring, stored data and BLE stay as they are.
+
+Done, each a local commit, not pushed:
+- `095d37fd9` The steps/Effort refresh for today (every offload slice, workout finish, return to the app)
+  stops when its result matches the stored row; before, it always wrote and republished the 120-day caches.
+- `a8efedb09` The watch push builds the training pack and the bundle only when a paired watch has the app;
+  the score snapshot the phone's widgets read is still mirrored.
+- `0ab39236e` Today's live Effort is scored once for Today, Day reserve, the widget and the watch
+  (`SharedResult` in StrandCore), keyed on the HR union fingerprint, window start, HR max, resting rate
+  and workouts. Before, one dashboard change read the day's HR and beats four times.
+- `e2016cc5b` Registry reads off the main thread: `DeviceRegistryStore.fetchAll()` / `fetchActiveDeviceId()` (async);
+  the analysis engine, `Repository` and the StrandCore readers use them. The pool keeps two readers, so a
+  synchronous read on the main actor waited behind two background scans.
+- `96b91e5d3` Apple Health on return to the app: the full 30 days on the first return of a launch and every 6 hours,
+  otherwise from two days before the last sync (`HealthForegroundWindow`). Observer wakes are unchanged;
+  explicit syncs (Settings, onboarding) stay full.
+
+Not done yet: the scheduler (5), the narrow publish for a changed day (a changed value still republishes
+the 120-day caches and bumps `refreshSeq`, which reloads about 40 views), timings (6), the device trace.
+Remaining synchronous registry reads are rare (launch, device changes: `DeviceRegistry`, `BLEManager`).
+
+Checked: StrandCore `swift test` (1227, 2 skipped, 0 failures; new tests for the unchanged refresh,
+`SharedResult` and `HealthForegroundWindow`), WhoopStore `DeviceRegistryStoreTests` (32), NOOPiOS simulator
+build and Strand macOS build succeeded (compiled under Xcode 27.2, not the pinned 26.6), doc comment lint
+passes, Tools Python tests 18 failures as before (17 PyYAML, 1 i18n backlog). Not measured on the phone yet:
+no device trace or scroll run since these changes. `Tools/local-tests.sh` not run; nothing pushed. Disk about
+10 GB free after the builds, under the 15 GB a next build wants.
+- Analysis migration required: no.
 
 ## Release
 
