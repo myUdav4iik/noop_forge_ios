@@ -39,7 +39,7 @@ public enum ScoreProvenance {
         } else {
             sourceId = resolvedSource
         }
-        let brand = (try? registry.all())?.first(where: { $0.id == sourceId })?.brand
+        let brand = (try? await registry.fetchAll())?.first(where: { $0.id == sourceId })?.brand
         return Provider(sourceId: sourceId, brand: brand)
     }
 

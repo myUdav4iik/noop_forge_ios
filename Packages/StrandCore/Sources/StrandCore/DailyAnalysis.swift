@@ -970,8 +970,8 @@ public final class DailyAnalysis {
             // The Effort stored on recorded and confirmed sessions when they were saved, scored again on the
             // current rules (2026-11-25), after the daily step has stored each day's Effort resting rate.
             let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-            let reader = StoreReader(store: store, activeDeviceId: (try? registry.activeDeviceId()) ?? deviceId,
-                                     registeredWhoopIds: ((try? registry.all()) ?? []).compactMap {
+            let reader = StoreReader(store: store, activeDeviceId: (try? await registry.fetchActiveDeviceId()) ?? deviceId,
+                                     registeredWhoopIds: ((try? await registry.fetchAll()) ?? []).compactMap {
                                          $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame ? $0.id : nil
                                      })
             _ = try await WorkoutHeartRateFills.rescoreRecordedEffort(
@@ -985,8 +985,8 @@ public final class DailyAnalysis {
             }
         case .journalEffects:
             let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-            let reader = StoreReader(store: store, activeDeviceId: (try? registry.activeDeviceId()) ?? deviceId,
-                                     registeredWhoopIds: ((try? registry.all()) ?? []).compactMap {
+            let reader = StoreReader(store: store, activeDeviceId: (try? await registry.fetchActiveDeviceId()) ?? deviceId,
+                                     registeredWhoopIds: ((try? await registry.fetchAll()) ?? []).compactMap {
                                          $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame ? $0.id : nil
                                      })
             await JournalSources.run(reader: reader, days: days, now: now)
@@ -995,8 +995,8 @@ public final class DailyAnalysis {
             try await runAthleteModelPass(store: store, now: now, force: true)
         case .hiddenPatterns:
             let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-            let reader = StoreReader(store: store, activeDeviceId: (try? registry.activeDeviceId()) ?? deviceId,
-                                     registeredWhoopIds: ((try? registry.all()) ?? []).compactMap {
+            let reader = StoreReader(store: store, activeDeviceId: (try? await registry.fetchActiveDeviceId()) ?? deviceId,
+                                     registeredWhoopIds: ((try? await registry.fetchAll()) ?? []).compactMap {
                                          $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame ? $0.id : nil
                                      })
             await HiddenPatternsPass.run(reader: reader, now: now, force: true)
@@ -1014,8 +1014,8 @@ public final class DailyAnalysis {
             guard await AthleteModelPass.needsRun(store: store, today: today) else { return }
         }
         let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-        let reader = StoreReader(store: store, activeDeviceId: (try? registry.activeDeviceId()) ?? deviceId,
-                                 registeredWhoopIds: ((try? registry.all()) ?? []).compactMap {
+        let reader = StoreReader(store: store, activeDeviceId: (try? await registry.fetchActiveDeviceId()) ?? deviceId,
+                                 registeredWhoopIds: ((try? await registry.fetchAll()) ?? []).compactMap {
                                      $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame ? $0.id : nil
                                  })
         let nowTs = Int(now.timeIntervalSince1970)
@@ -1131,8 +1131,8 @@ public final class DailyAnalysis {
         let computedId = deviceId + "-noop"
 
         let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-        let devices = (try? registry.all()) ?? []
-        let activeId = (try? registry.activeDeviceId()) ?? deviceId
+        let devices = (try? await registry.fetchAll()) ?? []
+        let activeId = (try? await registry.fetchActiveDeviceId()) ?? deviceId
         // The span and the day this refresh writes are the ones the full pass uses, not the calendar day
         // (`CycleDayWindow`). They differed in sleep-onset mode, and since the write below only ever
         // raises the stored value, the hours between midnight and the wearer's bedtime — which belong to
@@ -1289,8 +1289,8 @@ public final class DailyAnalysis {
         let maxHR = maxHeartRateToday.bpm
         let fallbackId = deviceId
         let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-        let devices = (try? registry.all()) ?? []
-        let activeId = (try? registry.activeDeviceId()) ?? fallbackId
+        let devices = (try? await registry.fetchAll()) ?? []
+        let activeId = (try? await registry.fetchActiveDeviceId()) ?? fallbackId
 
         let analyticsProfile = profile.analyticsProfile()
         let dismissedBouts = repo.dismissedDetectedWorkoutWindows()
@@ -1975,12 +1975,12 @@ public final class DailyAnalysis {
         // caller omitting `ownerSource`), hence the different cause token; see `registryUnavailableLine`.
         let regDevices: [PairedDevice]
         do {
-            regDevices = try registry.all()
+            regDevices = try await registry.fetchAll()
         } catch {
             regDevices = []
             host.diagnostic(AnalyticsEngine.registryUnavailableLine(importedDeviceId: deviceId), domain: nil)
         }
-        let regActiveId = (try? registry.activeDeviceId()) ?? deviceId
+        let regActiveId = (try? await registry.fetchActiveDeviceId()) ?? deviceId
         // Rows under the canonical alias belong to whichever strap the alias inherited from. When the active
         // strap is a WHOOP 5, the alias is read with the WHOOP 5 transport precedence too (#2046).
         let activeWhoop5RR = (try? await store.isWhoop5RRSource(deviceId: regActiveId)) ?? false
@@ -4564,8 +4564,8 @@ public final class DailyAnalysis {
         // pass stored its scores; reruns only when an answer, an amount, a time or an outcome changed.
         do {
             let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-            let reader = StoreReader(store: store, activeDeviceId: (try? registry.activeDeviceId()) ?? deviceId,
-                                     registeredWhoopIds: ((try? registry.all()) ?? []).compactMap {
+            let reader = StoreReader(store: store, activeDeviceId: (try? await registry.fetchActiveDeviceId()) ?? deviceId,
+                                     registeredWhoopIds: ((try? await registry.fetchAll()) ?? []).compactMap {
                                          $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame ? $0.id : nil
                                      })
             await JournalSources.run(reader: reader)
@@ -4795,7 +4795,7 @@ public final class DailyAnalysis {
         let effortRestingHRByDay = await EffortRestingHR.stored(days: Array(Set(rows.map { dayKey($0.startTs) })),
                                                                 store: store, ids: [deviceId + "-noop"])
         // #84: on a WHOOP 4.0, a session is rescored only from HR seconds with beats behind them.
-        let active = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all())?.first { $0.id == deviceId }
+        let active = (try? await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll())?.first { $0.id == deviceId }
         let family = DeviceFamily.forRegistryDevice(model: active?.model, brand: active?.brand)
         // A manual row is eligible when it looks under-scored (negligible kcal, #137) OR it's missing
         // strain (the merged-workout case, where kcal is the SUM of inputs so it never looks under-scored

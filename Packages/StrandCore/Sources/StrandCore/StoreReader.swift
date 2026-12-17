@@ -310,7 +310,7 @@ public struct StoreReader: Sendable {
     /// `beatSupportedHRSamples` over an explicit id list in precedence order (a cycle's owners, one day owner).
     public static func beatSupportedHRSamples(store: WhoopStore, ids: [String], from: Int, to: Int,
                                               limit: Int) async -> [HRSample] {
-        let registry = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
+        let registry = (try? await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()) ?? []
         var sources: [HRBeatSupport.Source] = []
         for id in ids {
             let hr = (try? await store.hrSamples(deviceId: id, from: from, to: to, limit: limit)) ?? []
@@ -374,7 +374,7 @@ public struct StoreReader: Sendable {
     public func hrFingerprintUnion(from: Int, to: Int) async -> String {
         var parts: [String] = []
         // #84: the registry family decides whether an id's HR is beat-gated, so a model correction must move it.
-        let registry = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
+        let registry = (try? await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()) ?? []
         for id in rawPhysiologyReadIds {
             let fp = (try? await store.hrFingerprint(deviceId: id, from: from, to: to)) ?? (count: 0, maxTs: 0)
             // #84: every caller is a stress cache, and stress reads R-R (and, through the beat gate, which HR

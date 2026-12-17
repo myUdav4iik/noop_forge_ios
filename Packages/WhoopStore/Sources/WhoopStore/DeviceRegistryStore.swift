@@ -21,6 +21,18 @@ public struct DeviceRegistryStore: Sendable {
         try dbQueue.read { db in try Self.devices(db) }
     }
 
+    /// `all()` without holding the caller's thread. The store's pool keeps two readers, and a synchronous read
+    /// waits for a free one: behind two long background scans that wait landed on the main thread whenever
+    /// main-actor code read the registry. Prefer this from async code.
+    public func fetchAll() async throws -> [PairedDevice] {
+        try await dbQueue.read { db in try Self.devices(db) }
+    }
+
+    /// `activeDeviceId()` without holding the caller's thread (see `fetchAll`).
+    public func fetchActiveDeviceId() async throws -> String? {
+        try await dbQueue.read { db in try String.fetchOne(db, sql: Self.activeDeviceIdSQL) }
+    }
+
     /// The device list inside a read the caller already holds. One decode path, so a reader that needs
     /// the rows mid-transaction (`WhoopRowFold.offer`) cannot see them differently from `all()`.
     static func devices(_ db: Database) throws -> [PairedDevice] {

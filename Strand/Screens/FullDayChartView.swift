@@ -118,7 +118,7 @@ struct FullDayChartView: View {
         // before it does, against the default source alone, and land on that source's last day.
         .task(id: repo.deviceId) { await landOnLatestDayIfNeeded() }
         .task(id: metric) { await resolveMetricUnsupported() }   // #623
-        .task(id: repo.deviceId) { sourceName = repo.activeDeviceDisplayName() }
+        .task(id: repo.deviceId) { sourceName = await repo.activeDeviceDisplayName() }
     }
 
     /// #623: a SpO2/respiration track is "unsupported on this strap" only when it's a 5.0-family strap that
@@ -129,7 +129,7 @@ struct FullDayChartView: View {
     /// copy tells the reader their estimate is on the Health screen, which is true for a WHOOP 5 (the R-R
     /// RSA estimate runs) and false for a non-WHOOP device whose banked stream that estimate refuses.
     private func resolveMetricUnsupported() async {
-        guard repo.activeStrapIsWhoop5(), metric == .spo2 || metric == .respiration else {
+        guard await repo.activeStrapIsWhoop5(), metric == .spo2 || metric == .respiration else {
             metricUnsupported = false
             return
         }

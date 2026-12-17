@@ -41,7 +41,7 @@ public enum EnergyCorrections {
         let now = Int(Date().timeIntervalSince1970)
         // Live sessions were historically saved under "my-whoop" even when the strap has a physical device id; a
         // failed registry lookup must not silently drop an archived owner from a pass whose cursor is then committed.
-        let registered = try DeviceRegistryStore(dbQueue: store.registryWriter).all()
+        let registered = try await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()
             .filter { $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame }
             .map(\.id)
         let readIds = StoreReader.rawWhoopSourceIds(activeDeviceId: reader.activeDeviceId, registeredWhoopIds: registered)

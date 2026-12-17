@@ -1033,7 +1033,7 @@ final class Repository: ObservableObject {
 
     func nativeTrainingTrackers() async -> [SessionTrackerAttribution] {
         guard let store = await ensureStore() else { return [] }
-        let devices = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
+        let devices = (try? await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()) ?? []
         return devices.filter { $0.status != .archived && !$0.isImportSource }.map { device in
             var capabilities: TrainingSourceCapabilities = [.workoutEnvelope]
             if device.capabilities.contains(.hr) { capabilities.insert(.heartRate) }
@@ -2561,7 +2561,7 @@ final class Repository: ObservableObject {
         // #938: resolve each source id's strap family ONCE (skin-temp raw→°C is family-specific: 5/MG
         // centidegrees vs a 4.0 v24 raw ADC). Cheap registry snapshot; a positively-identified 4.0 maps to
         // `.whoop4`, everything else (5/MG, imports, unknown) to `.whoop5` — the prior /100 behaviour.
-        let familyById = Self.skinTempFamilies(store: store, ids: unionIds)
+        let familyById = await Self.skinTempFamilies(store: store, ids: unionIds)
         var perId: [[TrendPoint]] = []
         for id in unionIds {
             perId.append(await timelineRawMetric(metric: metric, store: store, source: id,
@@ -2578,8 +2578,8 @@ final class Repository: ObservableObject {
     /// raw→°C conversion. Reads the registry ONCE; the model-label → family mapping (and the `.whoop5`
     /// fallback for unknowns) lives in `DeviceFamily.forRegistryDevice` (#171, #1086). Best-effort: an unreadable
     /// registry yields an empty map, so every caller falls back to `.whoop5`.
-    private static func skinTempFamilies(store: WhoopStore, ids: [String]) -> [String: DeviceFamily] {
-        let devices = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
+    private static func skinTempFamilies(store: WhoopStore, ids: [String]) async -> [String: DeviceFamily] {
+        let devices = (try? await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()) ?? []
         var out: [String: DeviceFamily] = [:]
         for id in ids {
             let d = devices.first(where: { $0.id == id })
@@ -2599,9 +2599,9 @@ final class Repository: ObservableObject {
     /// estimate the ring cannot produce. Best-effort: no store / unreadable registry → `false`, i.e. the
     /// generic empty copy, which is the safe direction (`strapHasEverProduced` already returns `true`
     /// without a store, so this changes no behaviour for a WHOOP). Twin of Android's `FullDayChartScreen`.
-    func activeStrapIsWhoop5() -> Bool {
+    func activeStrapIsWhoop5() async -> Bool {
         guard let store else { return false }
-        let devices = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
+        let devices = (try? await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()) ?? []
         let d = devices.first(where: { $0.id == deviceId })
         return DeviceFamily.isWhoop5Registry(model: d?.model, brand: d?.brand)
     }
@@ -2611,9 +2611,9 @@ final class Repository: ObservableObject {
     /// registry row (the pre-registry seeded strap), so the caller keeps its legacy "My WHOOP" copy.
     /// Reads the registry, not a brand string compare: an active Oura ring must read "Oura …", not the
     /// hardcoded strap label it was shipped with. Twin of Android's `FullDayChartScreen` source pill.
-    func activeDeviceDisplayName() -> String? {
+    func activeDeviceDisplayName() async -> String? {
         guard let store else { return nil }
-        let devices = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
+        let devices = (try? await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()) ?? []
         return devices.first(where: { $0.id == deviceId })?.displayName
     }
 
@@ -3444,7 +3444,7 @@ final class Repository: ObservableObject {
     /// never be interpreted as removal of local workouts.
     func healthExportWorkouts(from: Int, to: Int) async throws -> [WorkoutRow] {
         guard let store = await ensureStore() else { throw CocoaError(.fileReadUnknown) }
-        _ = try DeviceRegistryStore(dbQueue: store.registryWriter).all()
+        _ = try await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()
         var rows: [WorkoutRow] = []
         for id in Self.deletableWorkoutNamespaces(rawIds: rawPhysiologyReadIds(store: store)) {
             rows += try await store.workouts(deviceId: id, from: from, to: to, limit: Int.max)
@@ -3481,7 +3481,7 @@ final class Repository: ObservableObject {
 
     func healthExportSleeps(from: Int, to: Int) async throws -> [CachedSleepSession] {
         guard let store = await ensureStore() else { throw CocoaError(.fileReadUnknown) }
-        _ = try DeviceRegistryStore(dbQueue: store.registryWriter).all()
+        _ = try await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()
         var byStart: [Int: CachedSleepSession] = [:]
         let ids = rawPhysiologyReadIds(store: store)
         for id in ids.reversed().map({ $0 + "-noop" }) + ids.reversed() {
@@ -3494,7 +3494,7 @@ final class Repository: ObservableObject {
 
     func healthExportDailies(from: String, to: String) async throws -> [DailyMetric] {
         guard let store = await ensureStore() else { throw CocoaError(.fileReadUnknown) }
-        _ = try DeviceRegistryStore(dbQueue: store.registryWriter).all()
+        _ = try await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()
         var byDay: [String: DailyMetric] = [:]
         let ids = rawPhysiologyReadIds(store: store)
         for id in ids.reversed().map({ $0 + "-noop" }) {
@@ -3510,7 +3510,7 @@ final class Repository: ObservableObject {
 
     func healthExportHeartRate(from: Int, to: Int) async throws -> [(ts: Int, bpm: Double)] {
         guard let store = await ensureStore() else { throw CocoaError(.fileReadUnknown) }
-        _ = try DeviceRegistryStore(dbQueue: store.registryWriter).all()
+        _ = try await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll()
         var values: [Int: Double] = [:]
         for id in rawPhysiologyReadIds(store: store).reversed() {
             for row in try await store.hrBuckets(deviceId: id, from: from, to: to, bucketSeconds: 60) { values[row.ts] = row.bpm }

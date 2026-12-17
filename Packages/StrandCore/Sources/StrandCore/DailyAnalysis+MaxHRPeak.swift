@@ -54,8 +54,8 @@ extension DailyAnalysis {
         guard let fromTs = midnightForDayKey(fromDay, offsetSec: tzOffset),
               let toTs = midnightForDayKey(toDay, offsetSec: tzOffset).map({ $0 + 86_400 }) else { return }
         let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-        let devices = (try? registry.all()) ?? []
-        let activeId = (try? registry.activeDeviceId()) ?? strapId
+        let devices = (try? await registry.fetchAll()) ?? []
+        let activeId = (try? await registry.fetchActiveDeviceId()) ?? strapId
         var ownerByDay: [String: String] = [:]
         var byDay: [String: Double] = [:]
         for row in workouts where row.startTs >= fromTs && row.startTs < toTs && row.endTs > row.startTs {

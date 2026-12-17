@@ -305,7 +305,7 @@ public actor DayCycleIntelligenceIntegration {
                         let rr = try? await store.rrFingerprint(deviceId: owner, from: window.onset - HRBeatSupport.windowS,
                                                                 to: hrEndInclusive + HRBeatSupport.windowS)
                         hrWitness.append("\(owner)~rr=\(rr.map { "\($0.count):\($0.maxTs)" } ?? "unread")")
-                        let row = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all())?.first { $0.id == owner }
+                        let row = (try? await DeviceRegistryStore(dbQueue: store.registryWriter).fetchAll())?.first { $0.id == owner }
                         let family = DeviceFamily.forRegistryDevice(model: row?.model, brand: row?.brand)
                         hrWitness.append("\(owner)~fam=\(family.map { "\($0)" } ?? "-")")
                         // With no beats in the window, the gate reads whether the strap records beats around

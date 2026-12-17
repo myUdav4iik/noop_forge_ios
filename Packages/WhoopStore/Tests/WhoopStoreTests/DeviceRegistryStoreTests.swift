@@ -39,6 +39,19 @@ final class DeviceRegistryStoreTests: XCTestCase {
         XCTAssertEqual(try store.activeDeviceId(), "my-whoop")
     }
 
+    /// The async reads answer exactly what the synchronous ones do.
+    func testAsyncReadsMatchTheSynchronousOnes() async throws {
+        let store = DeviceRegistryStore(dbQueue: try makeDB())
+        try store.add(PairedDevice(id: "polar-1", brand: "Polar", model: "H10", sourceKind: .liveBLE,
+                                   capabilities: [.hr, .hrv], status: .paired, addedAt: 1, lastSeenAt: 1))
+        try store.setActive("polar-1")
+        let fetched = try await store.fetchAll()
+        XCTAssertEqual(fetched, try store.all())
+        let active = try await store.fetchActiveDeviceId()
+        XCTAssertEqual(active, "polar-1")
+        XCTAssertEqual(active, try store.activeDeviceId())
+    }
+
     func testSetActiveEnforcesSingleActive() throws {
         let store = DeviceRegistryStore(dbQueue: try makeDB())
         try store.add(PairedDevice(id: "polar-1", brand: "Polar", model: "H10", sourceKind: .liveBLE,

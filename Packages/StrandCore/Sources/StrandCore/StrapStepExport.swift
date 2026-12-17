@@ -29,8 +29,8 @@ public enum StrapStepExport {
                                    fromTs: Int, nowTs: Int, written: [String: String],
                                    calendar: Calendar = .current) async throws -> [Day] {
         let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-        let devices = try registry.all()
-        let activeId = (try? registry.activeDeviceId()) ?? activeDeviceId
+        let devices = try await registry.fetchAll()
+        let activeId = (try? await registry.fetchActiveDeviceId()) ?? activeDeviceId
         // The day's own figure leaves out swims, rides and rows (`DailyAnalysis.stepExclusionSpans`); what is
         // written leaves out the same time, or the health store would show more steps than NOOP.
         let reader = StoreReader(store: store, activeDeviceId: activeDeviceId, registeredWhoopIds: devices.map(\.id))
