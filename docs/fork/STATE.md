@@ -138,6 +138,10 @@ Last updated: 2026-12-16 (iPhone plan phases 0–2: device pass, Deep Timeline s
   `wip/ascii-video-backdrops` (`90d4e1a6d`): on the phone the sky did not move, undiagnosed. Next, by the owner's
   choice: the theme across the app and the other screens (plan 10a), a few more static backgrounds, then the
   dial audit and chart consistency.
+- Plan 10a item 1, first pass (2026-12-17): `docs/fork/ios-redesign/THEME_REVIEW.md`, from a simulator capture
+  (`artifacts/screens/theme-20261217`, not committed). The light pass stopped after 13 of 38 core pages when the
+  simulator died ("Mach error -308"); the tab roots were then captured in dark alone. 16 differences with
+  proposed rules, waiting for the owner.
 
 ## Checkpoint 2026-12-16 (iPhone planning only)
 

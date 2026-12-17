@@ -190,6 +190,9 @@ standard before more Today work. Track each page in the [inventory](INVENTORY.md
 - [ ] Photograph every tab and its main pages on the phone in dark and light, read-only with launch arguments,
       and write one difference list against Today and the section directions in PLAN.md: page head, accent
       use, card surface and radius, type (mono figures, title sizes), spacing, empty and loading states.
+      First pass 2026-12-17 on the simulator: [THEME_REVIEW.md](THEME_REVIEW.md), 16 items with proposed rules,
+      waiting for the owner's confirmation. Still to capture: 25 core pages, You in dark, the Nutrition tab
+      past its setup sheet.
 - [ ] One overall theme: the same header pattern on every tab (title or date, one actions row), the same card
       surface, chips, buttons and section titles from the shared kit (`ForgeTheme`, `ForgeKit`,
       `ForgeComponents`), and no page with its own one-off colours or sizes. Check Increase Contrast and Reduce
