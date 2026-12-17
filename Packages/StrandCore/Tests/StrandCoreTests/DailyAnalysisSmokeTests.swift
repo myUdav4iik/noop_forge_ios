@@ -738,6 +738,38 @@ final class DailyAnalysisSmokeTests: XCTestCase {
                        "the refresh never lowers the stored value; the next full pass decides")
     }
 
+    /// A refresh that would store what is already stored writes nothing and reloads no screen. Every offload
+    /// slice and every return to the app asks for this refresh, and most of them bring nothing new for the day.
+    func testAnActivityRefreshThatChangesNothingDoesNotReloadTheScreens() async throws {
+        let store = try await WhoopStore.inMemory()
+        let (start, day) = try await seedYesterday(store, walk: true, lowHour: false)
+        let services = StoreServices(reader: StoreReader(store: store, activeDeviceId: "my-whoop",
+                                                         registeredWhoopIds: []))
+        let host = Host()
+        host.dayCycleMode = .midnight
+        let engine = DailyAnalysis(services: services, profile: Profile(), deviceId: "my-whoop", host: host,
+                                   messages: { "\($0)" })
+        let lateThatDay = Date(timeIntervalSince1970: TimeInterval(start + 23 * 3_600))
+
+        await engine.analyzeRecent(maxDays: 2, force: true, allowDayReuse: false)
+        _ = try await store.updateDailyStrains([(day: day, strain: 0)], deviceId: "my-whoop-noop")
+        let beforeFirst = services.refreshes
+        let first = await engine.refreshCurrentDayActivity(now: lateThatDay)
+        XCTAssertTrue(first)
+        XCTAssertEqual(services.refreshes, beforeFirst + 1, "a changed Effort reloads the screens once")
+        let stored = try await storedEffort(store, day)
+
+        let second = await engine.refreshCurrentDayActivity(now: lateThatDay)
+        XCTAssertTrue(second, "the day still has activity, so the refresh still reports it")
+        XCTAssertEqual(services.refreshes, beforeFirst + 1, "nothing changed, so nothing is reloaded")
+        let unchanged = try await storedEffort(store, day)
+        XCTAssertEqual(unchanged, stored, accuracy: 1e-9)
+
+        _ = try await store.updateDailyStrains([(day: day, strain: 0)], deviceId: "my-whoop-noop")
+        _ = await engine.refreshCurrentDayActivity(now: lateThatDay)
+        XCTAssertEqual(services.refreshes, beforeFirst + 2, "a stored value that moved reloads again")
+    }
+
     // MARK: - Rebuild
 
     /// The daily step returns only once the heal re-pass a pass queued for itself has finished. The queue

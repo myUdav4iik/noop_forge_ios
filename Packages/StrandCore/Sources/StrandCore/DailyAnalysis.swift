@@ -1220,12 +1220,22 @@ public final class DailyAnalysis {
         // the previous cycle's evening into today's figure and the floor made it permanent. Both now take
         // their span from `CycleDayWindow`, which is what keeps this line honest.
         let strain = activity.strain.map { max($0, existing?.strain ?? 0) }
+        let strainLog = strain.map { String(format: "%.1f", $0) } ?? "nil"
+        let stepsLog = activity.steps.map(String.init) ?? "nil"
+        // The write keeps a stored field wherever this refresh has no value (`upsertDailyActivity`), so a
+        // result that matches the stored row would change nothing. Most calls end here: every offload slice
+        // and every return to the app asks for this refresh. Writing and reloading anyway republished the
+        // screens' 120-day caches, and on a changed value that set off every screen, the widget and the watch.
+        if Self.activityRefreshChangesNothing(strain: strain, steps: activity.steps, existing: existing) {
+            host.diagnostic(
+                "activity refresh day=\(day) owner=\(owner) unchanged effort=\(strainLog) steps=\(stepsLog)",
+                domain: nil)
+            return activity.strain != nil || activity.steps != nil
+        }
         do {
             _ = try await store.upsertDailyActivity(
                 day: day, strain: strain, steps: activity.steps, deviceId: computedId)
             await repo.refresh(days: 120)
-            let strainLog = strain.map { String(format: "%.1f", $0) } ?? "nil"
-            let stepsLog = activity.steps.map(String.init) ?? "nil"
             host.diagnostic(
                 "activity refresh day=\(day) owner=\(owner) hr=\(hr.count) stepsRaw=\(stepSamples.count) "
                     + "effort=\(strainLog) steps=\(stepsLog)", domain: nil)
@@ -1234,6 +1244,18 @@ public final class DailyAnalysis {
             host.diagnostic("activity refresh failed day=\(day): \(error.localizedDescription)", domain: nil)
             return false
         }
+    }
+
+    /// Whether the activity write would leave the stored row as it is. A nil value is not written (the store
+    /// keeps the field), so only the values this refresh has are compared; with neither value nothing is
+    /// written at all, and without a stored row there is always something to write.
+    nonisolated static func activityRefreshChangesNothing(strain: Double?, steps: Int?,
+                                                          existing: DailyMetric?) -> Bool {
+        guard strain != nil || steps != nil else { return true }
+        guard let existing else { return false }
+        if let strain, existing.strain != strain { return false }
+        if let steps, existing.steps != steps { return false }
+        return true
     }
 
     /// Resumable, on-upgrade Effort-only rescore (#313 PART B). The Effort hero gauge + numbers
