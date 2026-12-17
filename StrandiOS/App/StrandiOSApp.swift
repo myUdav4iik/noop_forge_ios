@@ -638,7 +638,7 @@ struct StrandiOSApp: App {
                     HealthWritebackBackgroundScheduler.updateSchedule(
                         isAuthorized: await health.hasWriteAuthorization())
                     await HealthSyncRefreshCoordinator.run(
-                        sync: { await health.sync() },
+                        sync: { await health.foregroundSync() },
                         refresh: {
                             await model.refreshAfterAppleHealthSync(
                                 authorized: health.auth == .authorized)

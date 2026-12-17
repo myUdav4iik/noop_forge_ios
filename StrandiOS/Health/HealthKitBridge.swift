@@ -77,6 +77,9 @@ final class HealthKitBridge: ObservableObject {
     /// just ran already read its window. Paired with `lastSync` (the time). Reset to 0 by a failed sync,
     /// so a failure never lets a later wake be skipped on the strength of it.
     private var lastSyncDays = 0
+    /// When a sync last covered the full foreground window (`HealthForegroundWindow.fullDays`) successfully
+    /// on this run. In memory on purpose: the first return of every launch reads the full window.
+    private var lastFullWindowSyncAt: Date?
     /// How long an observer wake will accept a just-completed sync instead of running its own.
     ///
     /// Six sample types carry `enableBackgroundDelivery(frequency: .hourly)`, and two of them —
@@ -853,6 +856,15 @@ final class HealthKitBridge: ObservableObject {
 
     // MARK: - Read → store
 
+    /// The sync a return to the app runs: the full window on the first return of a launch and every
+    /// `HealthForegroundWindow.fullInterval`, otherwise from two days before the last sync. The observer wakes
+    /// keep bringing what changes in between.
+    @discardableResult
+    func foregroundSync(now: Date = Date()) async -> Bool {
+        await sync(days: HealthForegroundWindow.days(now: now, lastFullAt: lastFullWindowSyncAt,
+                                                     lastSyncAt: lastSync))
+    }
+
     /// Pull the last `days` of Apple Health into the on-device store under the `apple-health` source,
     /// then write NOOP's own computed metrics back into Health. Safe to call repeatedly (idempotent
     /// upserts keyed by day).
@@ -1265,6 +1277,9 @@ final class HealthKitBridge: ObservableObject {
             // Record the window alongside the time: an observer wake may only stand down for a sync that
             // actually covered ITS days (see `observerCoalesceWindow`). Set on the success path only.
             if !repairingHistory { lastSyncDays = days }
+            if !repairingHistory, explicitStart == nil, days >= HealthForegroundWindow.fullDays {
+                lastFullWindowSyncAt = lastSync
+            }
             lastError = nil
             // This pass read and wrote back everything a locked one could have owed.
             if !repairingHistory { (syncOwedAfterUnlock, writeBackOwedAfterUnlock) = (false, false) }
