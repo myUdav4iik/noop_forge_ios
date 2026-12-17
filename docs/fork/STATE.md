@@ -34,7 +34,8 @@ Remaining synchronous registry reads are rare (launch, device changes: `DeviceRe
 Checked: StrandCore `swift test` (1227, 2 skipped, 0 failures; new tests for the unchanged refresh,
 `SharedResult` and `HealthForegroundWindow`), WhoopStore `DeviceRegistryStoreTests` (32), NOOPiOS simulator
 build and Strand macOS build succeeded (compiled under Xcode 27.2, not the pinned 26.6), doc comment lint
-passes, Tools Python tests 18 failures as before (17 PyYAML, 1 i18n backlog). Not measured on the phone yet:
+passes, Tools Python tests 18 failures as before (17 PyYAML, 1 i18n backlog). Debug build of `1994fc55e`
+installed on the owner's iPhone 13 Pro at the owner's request (2026-12-17). Not measured on the phone yet:
 no device trace or scroll run since these changes. `Tools/local-tests.sh` not run; nothing pushed. Disk about
 10 GB free after the builds, under the 15 GB a next build wants.
 - Analysis migration required: no.
