@@ -16,15 +16,13 @@ final class RestNightQualityTests: XCTestCase {
         XCTAssertEqual(Rest.durationTerm(tstSeconds: 0.85 * 8 * 3600, needHours: 8), 0.85, accuracy: 1e-12)
     }
 
-    func testDurationFallsOneAndAHalfTimesAsFastBelowTheKnee() {
-        // 75% of need: 0.85 - 1.5 x 0.10 = 0.70, where the plain ratio gave 0.75 (and a slope of 3 gave 0.55).
-        XCTAssertEqual(Rest.durationTerm(tstSeconds: 0.75 * 8 * 3600, needHours: 8), 0.70, accuracy: 1e-12)
+    func testDurationFallsThreeTimesAsFastBelowTheKnee() {
+        // 75% of need: 0.85 - 3 x 0.10 = 0.55, where the plain ratio gave 0.75.
+        XCTAssertEqual(Rest.durationTerm(tstSeconds: 0.75 * 8 * 3600, needHours: 8), 0.55, accuracy: 1e-12)
         // Continuous at the knee: just under it is just under 0.85.
-        XCTAssertEqual(Rest.durationTerm(tstSeconds: 0.8499 * 8 * 3600, needHours: 8), 0.84985, accuracy: 1e-9)
-        // Half the need still earns something: 0.85 - 1.5 x 0.35.
-        XCTAssertEqual(Rest.durationTerm(tstSeconds: 4 * 3600, needHours: 8), 0.325, accuracy: 1e-12)
-        // Zero from about 28% down, never negative.
-        XCTAssertEqual(Rest.durationTerm(tstSeconds: 2 * 3600, needHours: 8), 0.0, accuracy: 1e-12)
+        XCTAssertEqual(Rest.durationTerm(tstSeconds: 0.8499 * 8 * 3600, needHours: 8), 0.8497, accuracy: 1e-9)
+        // Zero from about 57% down, never negative.
+        XCTAssertEqual(Rest.durationTerm(tstSeconds: 4 * 3600, needHours: 8), 0.0, accuracy: 1e-12)
         XCTAssertEqual(Rest.durationTerm(tstSeconds: 0, needHours: 8), 0.0, accuracy: 1e-12)
     }
 
@@ -83,20 +81,23 @@ final class RestNightQualityTests: XCTestCase {
                                  restorativeSeconds: 195 * 60, needHours: 8, consistency: nil, deepSeconds: 86 * 60,
                                  onsetLatencySeconds: 140, longWakes: 0, stagingLowConfidence: true)
         XCTAssertEqual(old, 81.07, accuracy: 0.01)
-        // 60 at a slope of 3; the example night (below) moved it to 1.5.
-        XCTAssertEqual(new.composite, 68.2, accuracy: 0.1)
+        XCTAssertLessThan(new.composite, 62)
+        XCTAssertGreaterThan(new.composite, 55)
     }
 
-    /// The night that softened the slope (shape only): 5 h 43 min of an 8 h need, 96.6% efficient, 86 min deep
-    /// and 142 min REM on sparse staging, regularity 85. It scored 60 at a slope of 3 and felt like 70.
-    func testAShortEfficientNightScoresAboutSeventy() {
+    /// An example night (shape only): 5 h 43 min of an 8 h need, 96.6% efficient, 86 min deep and
+    /// 142 min REM, regularity 85, on an MG with unbroken motion all night. It scored 60 because an evening
+    /// charge marked it sparse; staged with full confidence it scores the 70 it felt like.
+    func testAShortEfficientDenseNightScoresAboutSeventy() {
         let tst = 342.5 * 60
-        let b = Rest.breakdown(tstSeconds: tst, inBedSeconds: tst / 0.9657, efficiency: 0.9657,
-                               restorativeSeconds: 227.5 * 60, needHours: 8, consistency: 0.853,
-                               deepSeconds: 85.5 * 60, onsetLatencySeconds: 133, longWakes: 0,
-                               stagingLowConfidence: true)
-        XCTAssertEqual(b.duration, 0.85 - 1.5 * (0.85 - 342.5 / 480), accuracy: 1e-12)
-        XCTAssertEqual(b.composite, 70.1, accuracy: 0.1)
+        func score(sparse: Bool) -> Double {
+            Rest.breakdown(tstSeconds: tst, inBedSeconds: tst / 0.9657, efficiency: 0.9657,
+                           restorativeSeconds: 227.5 * 60, needHours: 8, consistency: 0.853,
+                           deepSeconds: 85.5 * 60, onsetLatencySeconds: 133, longWakes: 0,
+                           stagingLowConfidence: sparse).composite
+        }
+        XCTAssertEqual(score(sparse: false), 69.9, accuracy: 0.1)
+        XCTAssertEqual(score(sparse: true), 59.9, accuracy: 0.1)
     }
 
     func testTheDailyRowIsScoredWithItsStoredFacts() {

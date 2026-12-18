@@ -2071,8 +2071,9 @@ public final class DailyAnalysis {
         // left days with exercise at an Effort near zero from unchanged inputs; this re-derives the window once.
         // 3 (2026-12-16): the Rest score charges a steep shortfall, long wake bouts and a long onset, and gives
         // sparse-motion stages half credit; a build that already ran AI-40 re-derives its window once.
-        // 4 (2026-12-18): the shortfall falls 1.5 times as fast below the knee, not 3; same re-derivation.
-        let scoringVersion = 4
+        // 4 (2026-12-18): the shortfall fell 1.5 times as fast below the knee, not 3; same re-derivation.
+        // 5 (2026-12-18): back to 3, and the sparse-motion flag is read over the main night, not the window.
+        let scoringVersion = 5
         // Every day this pass will walk, in the same derivation the loop below uses, so the per-day
         // weight map is keyed identically to the days it is looked up by.
         let scanDayKeys = (0..<maxDays).map {

@@ -416,7 +416,9 @@ public enum AnalysisRecipe {
     // The rebuild re-scores every day; a build that already ran AI-40 re-derives its daily window once
     // (`DailyAnalysis` scoringVersion 3) and keeps older days as they were until the next recipe. Imported nights
     // carry no facts and are charged only the steeper shortfall. 2026-12-18 (a 5 h 43 min night felt like
-    // 70 and scored 60): the shortfall falls 1.5 times as fast below the knee instead of three times, scoringVersion 4.
+    // 70 and scored 60): the cause was the sparse-motion flag, read over the whole analysis window, so an evening
+    // charge marked an unbroken night sparse and halved its deep and REM credit. It is read over the main night
+    // now (scoringVersion 5); a brief 1.5 shortfall slope (scoringVersion 4) is back to 3.
     public static let currentVersion = 40
 
     /// The first recipe whose migration is the full rebuild. A store below it may still owe the legacy

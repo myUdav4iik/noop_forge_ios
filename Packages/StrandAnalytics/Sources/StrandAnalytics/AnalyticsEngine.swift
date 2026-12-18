@@ -721,8 +721,14 @@ public enum AnalyticsEngine {
         let hasStagedSleep = (deepS + remS) > 0
         // #345: gravity-sparse computed ONCE — reused by the Rest score's staging confidence, the sleep-motion
         // trace below AND the Rest confidence guard, so they can never diverge and isGravitySparse runs only
-        // once per day.
-        let gravitySparse = SleepStager.isGravitySparse(gravity, hr: hr)
+        // once per day. Over the main night only: a gap elsewhere in the window (an evening charge) says
+        // nothing about how this night was staged. No main night falls back to the window, as before.
+        let gravitySparse: Bool = {
+            guard let nightStart = mainGroup.map(\.start).min(), let nightEnd = mainGroup.map(\.end).max() else {
+                return SleepStager.isGravitySparse(gravity, hr: hr)
+            }
+            return SleepStager.isGravitySparse(gravity, hr: hr, from: nightStart, to: nightEnd)
+        }()
         let restScore: Double? = tstS <= 0 ? nil : Rest.composite(
             tstSeconds: tstS,
             inBedSeconds: inBedS,
@@ -1434,13 +1440,13 @@ public enum AnalyticsEngine {
 
         // ── Night-quality terms (AI-40, 2026-12-16, chosen after a short night scored 81) ──
         /// Share of the sleep need below which a shortfall costs more than its share: above it the duration
-        /// term is the plain ratio, below it the term falls `shortfallSlope` times as fast (0 at about 28%).
+        /// term is the plain ratio, below it the term falls `shortfallSlope` times as fast (0 at about 57%).
         ///
-        /// The slope was 3 at first (0 at about 57%). For example, a 5 h 43 min night of an 8 h need,
-        /// 97% efficient, scored 60 where it felt like 70. At 1.5 that night scores about 70 and the 5 h 53 min
-        /// night that started the change (81 under the plain ratio, too high) about 68.
+        /// Briefly 1.5, after a 5 h 43 min night of an 8 h need scored 60 where it felt like 70.
+        /// That night's real fault was the sparse-motion flag (read over the whole window, so an evening charge
+        /// halved its deep and REM credit); with the flag read over the night it scores 70 at a slope of 3.
         public static let shortfallKnee: Double = 0.85
-        public static let shortfallSlope: Double = 1.5
+        public static let shortfallSlope: Double = 3.0
         /// Minutes from the start of the night to the first sleep that cost nothing (a usual onset).
         public static let freeOnsetMinutes: Double = 20
         /// Points per minute of onset beyond `freeOnsetMinutes`, at most `maxOnsetPenalty`.

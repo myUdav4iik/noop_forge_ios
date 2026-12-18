@@ -464,6 +464,15 @@ public enum SleepStager {
         return largestGapS(grav.map { $0.ts }) > Double(maxGapMin * 60)
     }
 
+    /// `isGravitySparse` over the night itself, `start...end` (the main night's bounds), rather than the whole
+    /// analysis window. The window runs from the previous afternoon to noon, so a strap taken off to charge in
+    /// the evening left a gap that marked a night of unbroken motion sparse, and since AI-40 that halves the
+    /// night's deep and REM credit. On an MG, five nights in a row read sparse with no gap over a
+    /// second inside any of them, from evening gaps of 39 to 263 minutes.
+    public static func isGravitySparse(_ grav: [GravitySample], hr: [HRSample], from start: Int, to end: Int) -> Bool {
+        isGravitySparse(grav.filter { $0.ts >= start && $0.ts <= end }, hr: hr.filter { $0.ts >= start && $0.ts <= end })
+    }
+
     /// True when HR stays in the sleep band (≤ baseline × hrSleepBandMult) across (a, b], used to
     /// decide whether a pure gravity gap is a real wake or just a dropout. With no baseline or no
     /// HR in the interval, the answer is false (cannot vouch for the gap → treat as a real break).
