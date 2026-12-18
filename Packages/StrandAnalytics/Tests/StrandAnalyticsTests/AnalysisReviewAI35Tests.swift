@@ -96,7 +96,7 @@ final class AnalysisReviewAI35Tests: XCTestCase {
         let at9 = AnalyticsEngine.Rest.composite(daily: night, inputs: .init(needHours: 9, consistency: nil))!
         XCTAssertLessThan(at9, at8)
         // 450 of 480 min is above the 85% knee (0.9375); 450 of 540 is below it, so the steep shortfall
-        // applies there: 0.85 - 3 x (0.85 - 0.8333) = 0.80 (AI-40).
-        XCTAssertEqual(at8 - at9, 50 * (450.0 / 480 - 0.80), accuracy: 0.01)
+        // applies there: 0.85 - 1.5 x (0.85 - 0.8333) = 0.825 (AI-40, slope 1.5 since 2026-12-18).
+        XCTAssertEqual(at8 - at9, 50 * (450.0 / 480 - 0.825), accuracy: 0.01)
     }
 }

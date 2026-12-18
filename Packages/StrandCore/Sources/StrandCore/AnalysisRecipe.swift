@@ -415,7 +415,8 @@ public enum AnalysisRecipe {
     // day (GRDB v122: `longWakes`, `sleepOnsetMin`, `stagingSparse`) so every screen scores what the pass scored.
     // The rebuild re-scores every day; a build that already ran AI-40 re-derives its daily window once
     // (`DailyAnalysis` scoringVersion 3) and keeps older days as they were until the next recipe. Imported nights
-    // carry no facts and are charged only the steeper shortfall.
+    // carry no facts and are charged only the steeper shortfall. 2026-12-18 (a 5 h 43 min night felt like
+    // 70 and scored 60): the shortfall falls 1.5 times as fast below the knee instead of three times, scoringVersion 4.
     public static let currentVersion = 40
 
     /// The first recipe whose migration is the full rebuild. A store below it may still owe the legacy

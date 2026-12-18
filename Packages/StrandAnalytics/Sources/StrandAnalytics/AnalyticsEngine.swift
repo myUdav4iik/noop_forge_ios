@@ -1434,9 +1434,13 @@ public enum AnalyticsEngine {
 
         // ── Night-quality terms (AI-40, 2026-12-16, chosen after a short night scored 81) ──
         /// Share of the sleep need below which a shortfall costs more than its share: above it the duration
-        /// term is the plain ratio, below it the term falls `shortfallSlope` times as fast (0 at about 57%).
+        /// term is the plain ratio, below it the term falls `shortfallSlope` times as fast (0 at about 28%).
+        ///
+        /// The slope was 3 at first (0 at about 57%). For example, a 5 h 43 min night of an 8 h need,
+        /// 97% efficient, scored 60 where it felt like 70. At 1.5 that night scores about 70 and the 5 h 53 min
+        /// night that started the change (81 under the plain ratio, too high) about 68.
         public static let shortfallKnee: Double = 0.85
-        public static let shortfallSlope: Double = 3.0
+        public static let shortfallSlope: Double = 1.5
         /// Minutes from the start of the night to the first sleep that cost nothing (a usual onset).
         public static let freeOnsetMinutes: Double = 20
         /// Points per minute of onset beyond `freeOnsetMinutes`, at most `maxOnsetPenalty`.
