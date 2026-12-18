@@ -41,6 +41,11 @@ Checked: NOOPiOS simulator build, macOS `PostBackfillPacingTests` + `LogPublishC
 lint. The Strand macOS app was not rebuilt after the signposts. Not on the phone yet. Disk about 6 GB free
 (the WhoopStore package build cache, 1.7 GB, was deleted; it rebuilds on demand).
 
+Sleep score (2026-12-18, `8ebe2aba5`, a 5 h 43 min night felt like 70 and scored 60): below 85% of the
+need the duration term falls 1.5 times as fast as the plain ratio, not 3. Rides on unshipped AI-40 (no bump);
+`DailyAnalysis` scoringVersion 4 re-derives the daily window once. StrandAnalytics `swift test` 3889 pass.
+Installed on the phone together with the performance commits (Debug, compiled under Xcode 27.2).
+
 Not done yet: the scheduler (5), the narrow publish for a changed day (a changed value still republishes
 the 120-day caches and bumps `refreshSeq`, which reloads about 40 views), timings (6), the device trace.
 Remaining synchronous registry reads are rare (launch, device changes: `DeviceRegistry`, `BLEManager`).
