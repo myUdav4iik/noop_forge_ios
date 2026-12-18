@@ -793,7 +793,11 @@ final class AppModel: ObservableObject {
                 // `force:false` fingerprint gate repeatedly entered the 21-day pipeline. The cadence is
                 // only a UI backstop; real sync/import/edit paths already request their authoritative
                 // recompute. Keep this pass strictly current-day and field-scoped.
+                let seqBefore = self.repo.refreshSeq
                 await self.refreshCurrentDayActivity()
+                // The activity refresh reloads the screens only when today's steps or Effort changed. This loop is
+                // also the backstop for a writer that did not reload them, so it reloads when that pass did not.
+                if self.repo.refreshSeq == seqBefore { await self.repo.refresh(days: 120) }
                 if !effortMaintenanceStarted {
                     effortMaintenanceStarted = true
                     // Exact-day HR + strain only, newest first. Seven days per resumable generation and
