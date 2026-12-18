@@ -160,7 +160,7 @@ final class WatchSessionBridge: NSObject, ObservableObject {
         var nextForce = force
         repeat {
             queuedPush = false
-            await pushOnce(from: model, force: nextForce)
+            await PerfSignpost.interval("WatchPush") { await pushOnce(from: model, force: nextForce) }
             nextForce = queuedForce
             queuedForce = false
         } while queuedPush

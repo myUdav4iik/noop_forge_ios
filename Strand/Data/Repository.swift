@@ -1398,7 +1398,9 @@ final class Repository: ObservableObject {
             activeRefreshWaiters = pendingRefreshWaiters
             pendingRefreshDays = 0
             pendingRefreshWaiters = []
+            let interval = PerfSignpost.begin("DashboardRefresh")
             await performRefresh(days: activeRefreshDays)
+            interval.end()
             let completed = activeRefreshWaiters
             activeRefreshWaiters = []
             activeRefreshDays = 0

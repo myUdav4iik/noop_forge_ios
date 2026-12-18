@@ -1115,7 +1115,9 @@ public final class DailyAnalysis {
         }
         let task = Task { @MainActor [weak self] in
             guard let self else { return false }
-            return await self.performCurrentDayActivityRefresh(now: now)
+            return await PerfSignpost.interval("ActivityRefresh") {
+                await self.performCurrentDayActivityRefresh(now: now)
+            }
         }
         currentDayActivityRefreshTask = task
         let updated = await task.value

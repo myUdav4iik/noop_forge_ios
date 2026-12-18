@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import WidgetKit
+import StrandCore
 
 extension WidgetSnapshot {
     /// The ACTIVE device's charge for the widget (#2075).
@@ -39,6 +40,8 @@ extension WidgetSnapshot {
     /// carry that prior score (Today labels it "Last night"); Rest / Effort may not.
     @MainActor
     static func publish(from model: AppModel) async {
+        let interval = PerfSignpost.begin("WidgetPublish")
+        defer { interval.end() }
         await refreshWidgetPresence()
         let days = model.repo.days
         let now = Date()

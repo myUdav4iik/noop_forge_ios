@@ -861,7 +861,9 @@ final class HealthKitBridge: ObservableObject {
     /// keep bringing what changes in between.
     @discardableResult
     func foregroundSync(now: Date = Date()) async -> Bool {
-        await sync(days: HealthForegroundWindow.days(now: now, lastFullAt: lastFullWindowSyncAt,
+        let interval = PerfSignpost.begin("HealthForegroundSync")
+        defer { interval.end() }
+        return await sync(days: HealthForegroundWindow.days(now: now, lastFullAt: lastFullWindowSyncAt,
                                                      lastSyncAt: lastSync))
     }
 

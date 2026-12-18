@@ -90,6 +90,8 @@ enum LiveEffort {
         let value = await shared.value(for: key) {
             // #84: the same beat-supported HR the stored day is scored from; otherwise Today shows the larger,
             // ungated live value over the corrected stored Effort (`effectiveEffort` takes the larger).
+            let interval = PerfSignpost.begin("LiveEffortScore")
+            defer { interval.end() }
             let hr = await repo.beatSupportedHRSamples(from: from, to: to, limit: LiveEffortScore.hrLimit)
             return await runUnescalated {
                 LiveEffortScore.score(hr: hr, workoutRows: rows, maxHR: maxHR, restingHR: restingHR)
