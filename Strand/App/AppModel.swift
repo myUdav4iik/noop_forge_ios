@@ -1071,6 +1071,32 @@ final class AppModel: ObservableObject {
         _ = await intelligence.refreshCurrentDayActivity()
     }
 
+    /// When the paced current-day refresh last ran (monotonic uptime), and whether its trailing run is queued.
+    private var lastPacedActivityRefreshAt: TimeInterval?
+    private var pacedActivityRefreshQueued = false
+
+    /// Today's steps and Effort after an offload slice, at most once per
+    /// `PostBackfillPacing.activityRefreshSeconds`. A slice inside the window queues one trailing refresh at
+    /// its end, so the newest slice is never left out however the chain ends.
+    private func pacedCurrentDayActivityRefresh() async {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let wait = PostBackfillPacing.activityRefreshWait(now: now, lastRunAt: lastPacedActivityRefreshAt) else {
+            lastPacedActivityRefreshAt = now
+            await refreshCurrentDayActivity()
+            return
+        }
+        guard !pacedActivityRefreshQueued else { return }
+        pacedActivityRefreshQueued = true
+        Task { @MainActor [weak self] in
+            // `try?`: a cancelled sleep still clears the flag and refreshes, or no later slice could queue one.
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard let self else { return }
+            self.pacedActivityRefreshQueued = false
+            self.lastPacedActivityRefreshAt = ProcessInfo.processInfo.systemUptime
+            await self.refreshCurrentDayActivity()
+        }
+    }
+
     /// A post-offload refresh is past its cheap half and waiting out the chain, or running its heavy
     /// pass. A second slice of the same chain re-enters here (every slice stamps `lastSyncedAt`), and
     /// without this every slice would start its own wait and they would all fall through together the
@@ -1086,8 +1112,9 @@ final class AppModel: ObservableObject {
         // calendar day and writes only steps/Effort; it is intentionally independent of the multi-day
         // sleep/recovery pass below, which may take minutes on a large local library or be deferred by
         // iOS. It is also what keeps the screen moving during a long offload, which is the job Android's
-        // five-minute pacing cap does there — see PostBackfillPacing.
-        await refreshCurrentDayActivity()
+        // five-minute pacing cap does there — see PostBackfillPacing. Paced to once a minute while the
+        // chain runs (`activityRefreshSeconds`), with one trailing refresh for the slices in between.
+        await pacedCurrentDayActivityRefresh()
         // A pass is already waiting out this chain or scoring it: re-arm one follow-up and leave. Without
         // the latch, a ten-minute chain's dozens of slices each started a wait of their own.
         if postOffloadRefreshInFlight {

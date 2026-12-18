@@ -32,8 +32,9 @@ import Foundation
 /// Android caps the wait at five minutes so "a long offload shows fresh values on the way". The chain
 /// above ran about ten, so that cap would have published a partial night at 07:57 — later than today,
 /// and still wrong. Here the cap is half an hour and serves only as a safety valve against a chain that
-/// never goes quiet, because the cheap current-day refresh (steps, Effort) runs per slice regardless and
-/// is what actually keeps the screen moving during a long offload. The rule is the same; the number
+/// never goes quiet, because the cheap current-day refresh (steps, Effort) runs during the chain regardless
+/// (at most once per `activityRefreshSeconds`) and is what actually keeps the screen moving during a long
+/// offload. The rule is the same; the number
 /// answers a different question on each platform, and the two tests pin their own.
 enum PostBackfillPacing {
 
@@ -46,6 +47,23 @@ enum PostBackfillPacing {
 
     /// How often the wait re-checks.
     static let pollSeconds: TimeInterval = 0.5
+
+    /// During a chain, today's steps and Effort are refreshed at most this often. Each slice brings new heart
+    /// rate, so each refresh changes the stored value and republishes the dashboard, which reloads every
+    /// screen, the widget and the watch: a chain of dozens of slices did that dozens of times while the
+    /// wearer watched it sync. Once a minute still keeps the figures moving, and the pass after the chain
+    /// writes the final values.
+    static let activityRefreshSeconds: TimeInterval = 60
+
+    /// Whether the current-day refresh runs now (nil) or how long to wait before the one trailing refresh
+    /// that carries the slices which landed meanwhile. The two instants come from one monotonic clock; a
+    /// clock that went backwards runs now rather than waiting out a window measured across it.
+    static func activityRefreshWait(now: TimeInterval, lastRunAt: TimeInterval?) -> TimeInterval? {
+        guard let lastRunAt else { return nil }
+        let elapsed = now - lastRunAt
+        guard elapsed >= 0, elapsed < activityRefreshSeconds else { return nil }
+        return activityRefreshSeconds - elapsed
+    }
 
     /// All three instants must come from ONE monotonic clock, as the Kotlin twin requires: measured
     /// across two clocks a tick apart, "quiet" can be a rounding artefact rather than an observation.

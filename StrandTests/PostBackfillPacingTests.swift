@@ -8,6 +8,24 @@ import XCTest
 /// numbers; the quiet window is shared, the cap is not, and `PostBackfillPacing` says why.
 final class PostBackfillPacingTests: XCTestCase {
 
+    func testTheFirstActivityRefreshOfAChainRunsAtOnce() {
+        XCTAssertNil(PostBackfillPacing.activityRefreshWait(now: 100, lastRunAt: nil))
+    }
+
+    func testASliceInsideTheMinuteWaitsForTheTrailingRefresh() {
+        XCTAssertEqual(PostBackfillPacing.activityRefreshWait(now: 115, lastRunAt: 100), 45)
+        XCTAssertEqual(PostBackfillPacing.activityRefreshWait(now: 100, lastRunAt: 100), 60)
+    }
+
+    func testASliceAfterTheMinuteRunsAtOnce() {
+        XCTAssertNil(PostBackfillPacing.activityRefreshWait(now: 160, lastRunAt: 100))
+        XCTAssertNil(PostBackfillPacing.activityRefreshWait(now: 400, lastRunAt: 100))
+    }
+
+    func testAClockThatWentBackRunsAtOnce() {
+        XCTAssertNil(PostBackfillPacing.activityRefreshWait(now: 90, lastRunAt: 100))
+    }
+
     func testTheQuietWindowIsTenSecondsAndTheCapIsHalfAnHour() {
         XCTAssertEqual(PostBackfillPacing.quietSeconds, 10)
         XCTAssertEqual(PostBackfillPacing.maxWaitSeconds, 1_800)
