@@ -3,7 +3,7 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-17 (backend performance round, first steps)
+Last updated: 2026-12-18 (backend performance round, second pass)
 
 ## Checkpoint 2026-12-17 (backend performance round, local on `main`)
 
@@ -26,6 +26,20 @@ Done, each a local commit, not pushed:
 - `96b91e5d3` Apple Health on return to the app: the full 30 days on the first return of a launch and every 6 hours,
   otherwise from two days before the last sync (`HealthForegroundWindow`). Observer wakes are unchanged;
   explicit syncs (Settings, onboarding) stay full.
+
+Second pass (2026-12-18), local commits:
+- `9cba855fe` `LiveState.logRevision` is no longer `@Published` (own publisher, read by the Live log card and
+  Test Centre): each log tick, up to four a second during a sync, re-evaluated the ~70 views that observe
+  `LiveState`.
+- `05ce70d71` The Deep Timeline card's "Now" pulse, the Sleep page's body clock and the Training page's import
+  no longer make whole views observe `LiveState` / `AppModel` (both publish the live heart rate).
+- `e1fe78f11` During an offload chain today's steps/Effort refresh runs at most once a minute, with one
+  trailing run (`PostBackfillPacing.activityRefreshWait`); before, every slice republished the dashboard.
+- `ac04b6487` Signposts (subsystem NOOP, category Performance) around the dashboard refresh, the activity
+  refresh, the live Effort score, the widget and watch publishes and the foreground Health sync.
+Checked: NOOPiOS simulator build, macOS `PostBackfillPacingTests` + `LogPublishCoalesceTests` (20 pass), doc
+lint. The Strand macOS app was not rebuilt after the signposts. Not on the phone yet. Disk about 6 GB free
+(the WhoopStore package build cache, 1.7 GB, was deleted; it rebuilds on demand).
 
 Not done yet: the scheduler (5), the narrow publish for a changed day (a changed value still republishes
 the 120-day caches and bumps `refreshSeq`, which reloads about 40 views), timings (6), the device trace.
