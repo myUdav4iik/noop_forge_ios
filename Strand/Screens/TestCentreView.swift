@@ -1161,7 +1161,7 @@ private struct TestModeRow: View {
                     .buttonStyle(.plain).font(StrandFont.mono).foregroundStyle(StrandPalette.accent)
             }
         }
-        .onReceive(live.$logRevision) { revision in
+        .onReceive(live.logRevisionPublisher) { revision in
             // Only a guided row that is on counts anything; the others need not run again per log line.
             if on, case .guided = mode.capture { logRevision = revision }
         }
@@ -1441,7 +1441,9 @@ private final class LiveReadoutTicker: ObservableObject {
     /// Starts passing changes on. A second call is ignored, so it can sit in `onAppear`.
     func attach(_ live: LiveState) {
         guard subscription == nil else { return }
-        subscription = live.objectWillChange
+        // The log ticks on its own publisher, not through `objectWillChange`; the panels read its tail.
+        subscription = live.objectWillChange.map { _ in () }
+            .merge(with: live.logRevisionPublisher.map { _ in () })
             .throttle(for: .seconds(1), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] _ in
                 MainActor.assumeIsolated { self?.tick &+= 1 }

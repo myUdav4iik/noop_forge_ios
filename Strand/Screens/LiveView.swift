@@ -1617,6 +1617,9 @@ private struct LiveLogCard: View {
     @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var model: AppModel
     @StateObject private var logBuilder = LogBuilder()
+    /// The last `LiveState.logRevision` this card drew. The log's tick no longer passes through
+    /// `objectWillChange`, so storing it here is what redraws the tail when lines arrive.
+    @State private var logRevisionSeen: UInt64 = 0
     /// Backgrounded, nothing is on screen to keep current, and a `LiveState` publish still re-evaluates this
     /// body because an `ObservableObject` invalidates every observer on ANY published change, not only the
     /// property a view reads. So what is cut is the COST of that re-evaluation, which is what the CPU limit
@@ -1691,6 +1694,8 @@ private struct LiveLogCard: View {
     ///
     /// `scrollTo` still addresses the true last index, which is always inside the tail.
     private var logScroller: some View {
+        // Read so SwiftUI ties this body to the stored revision (see `logRevisionSeen`).
+        _ = logRevisionSeen
         let tail = LiveState.renderedTail(live.log, tailLines: Self.renderedTailLines)
         return ScrollViewReader { proxy in
             ScrollView {
@@ -1709,8 +1714,10 @@ private struct LiveLogCard: View {
             .frame(height: 200)
             // On `logRevision`, not `log.count` (#2547). The revision is monotonic and ticks exactly once per
             // coalesced publish; the count plateaus while the ring trims, so it can stay equal across an
-            // append and skip a scroll.
-            .onChangeCompat(of: live.logRevision) { _ in
+            // append and skip a scroll. It arrives on its own publisher (it no longer passes through
+            // `objectWillChange`), and storing it is what re-renders the tail above.
+            .onReceive(live.logRevisionPublisher) { revision in
+                logRevisionSeen = revision
                 if let last = live.log.indices.last { proxy.scrollTo(last, anchor: .bottom) }
             }
         }

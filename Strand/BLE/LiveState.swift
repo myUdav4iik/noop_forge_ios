@@ -521,10 +521,21 @@ public final class LiveState: ObservableObject {
 
     /// Ticks when the log has changed, at most once per `publishCoalesceSeconds` however fast lines arrive.
     ///
-    /// This is the property SwiftUI observes for the log. The Android twin is
-    /// `boundedRevision(ble.logRevision, coalesceMs = 250)` in `TestCentreScreen.kt`, which throttles the
-    /// same way; this brings the platforms level.
-    @Published public private(set) var logRevision: UInt64 = 0
+    /// The Android twin is `boundedRevision(ble.logRevision, coalesceMs = 250)` in `TestCentreScreen.kt`, which
+    /// throttles the same way; this brings the platforms level.
+    ///
+    /// Deliberately NOT `@Published`: a published tick fired this object's `objectWillChange`, and about
+    /// seventy views observe `LiveState` for the heart rate, the battery or the link. Up to four times a
+    /// second while a sync logged its chunks, every one of them was re-evaluated for a log nobody on screen
+    /// was reading (Today's day heart-rate chart rebuilt its whole series each time). The views that show the
+    /// log subscribe to `logRevisionPublisher` instead.
+    public private(set) var logRevision: UInt64 = 0 {
+        didSet { logRevisionSubject.send(logRevision) }
+    }
+    private let logRevisionSubject = PassthroughSubject<UInt64, Never>()
+    /// Each new `logRevision`, on the main actor. The only signal that the log changed: it does not pass
+    /// through `objectWillChange`.
+    public var logRevisionPublisher: AnyPublisher<UInt64, Never> { logRevisionSubject.eraseToAnyPublisher() }
 
     // MARK: - Connection status (single source of truth, #266)
 
