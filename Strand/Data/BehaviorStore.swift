@@ -69,6 +69,20 @@ final class BehaviorStore: ObservableObject {
     /// Weekdays the alarm fires on (Calendar weekday numbers: 1 = Sun … 7 = Sat). An empty set means
     /// "every day" — the backward-compatible default for anyone upgrading from before per-day scheduling.
     @Published var smartAlarmWeekdays: Set<Int> { didSet { d.set(Array(smartAlarmWeekdays).sorted(), forKey: K.alarmWeekdays) } }
+    /// "Use the phone's alarm" (`PhoneAlarmFollow`): the strap alarm buzzes at the phone alarm a Shortcuts automation
+    /// hands over (`SetStrapAlarmIntent`) instead of the schedule above, which is kept for when this is off.
+    @Published var smartAlarmFollowsPhone: Bool { didSet { d.set(smartAlarmFollowsPhone, forKey: K.alarmFollowsPhone) } }
+    /// The phone alarm the strap follows, epoch seconds, as the automation last handed it over; nil when none.
+    @Published var phoneAlarmEpoch: Int? {
+        didSet {
+            if let phoneAlarmEpoch { d.set(phoneAlarmEpoch, forKey: K.phoneAlarmEpoch) } else { d.removeObject(forKey: K.phoneAlarmEpoch) }
+        }
+    }
+
+    /// The defaults key `phoneAlarmEpoch` lives under, for `SetStrapAlarmIntent` when no store exists yet.
+    nonisolated static let phoneAlarmEpochKey = "behavior.phoneAlarmEpoch"
+    /// The defaults key `smartAlarmFollowsPhone` lives under, for the same reader.
+    nonisolated static let followsPhoneKey = "behavior.smartAlarmFollowsPhone"
 
     // MARK: Illness early-warning
     @Published var illnessWatch: Bool { didSet { d.set(illnessWatch, forKey: K.illness) } }
@@ -115,6 +129,8 @@ final class BehaviorStore: ObservableObject {
         static let alarmOn = "behavior.smartAlarmEnabled"
         static let alarmTime = "behavior.smartAlarmMinutes"
         static let alarmWeekdays = "behavior.smartAlarmWeekdays"
+        static let alarmFollowsPhone = BehaviorStore.followsPhoneKey
+        static let phoneAlarmEpoch = BehaviorStore.phoneAlarmEpochKey
         // "behavior.smartAlarmWindow" retired: it was stored but never read (no wake-window
         // watcher ever shipped). The defaults key is left orphaned on purpose — harmless, and
         // preserved should a real light-sleep watcher ever land.
@@ -150,6 +166,8 @@ final class BehaviorStore: ObservableObject {
         // Stored as a plain [Int]; only valid weekday numbers (1…7) are kept so a corrupted defaults
         // entry can never schedule against a bogus day. Empty (or all 7) = every day.
         smartAlarmWeekdays = Set((d.array(forKey: K.alarmWeekdays) as? [Int] ?? []).filter { (1...7).contains($0) })
+        smartAlarmFollowsPhone = d.object(forKey: K.alarmFollowsPhone) as? Bool ?? false
+        phoneAlarmEpoch = d.object(forKey: K.phoneAlarmEpoch) as? Int
         illnessWatch = d.object(forKey: K.illness) as? Bool ?? false
         batteryAlerts = d.object(forKey: K.batteryAlerts) as? Bool ?? true
         batteryPredictiveAlerts = d.object(forKey: K.batteryPredictiveAlerts) as? Bool ?? true
@@ -163,7 +181,7 @@ final class BehaviorStore: ObservableObject {
     /// Epoch SECONDS the Charge build-up was last manually reset from, or 0 if never. Reads the SAME
     /// canonical key the analytics engine folds against (`Baselines.recoveryBaselineEpochKey`) — no
     /// second source of truth. The "Recalibrate Charge baseline" Settings button writes it (and the
-    /// sibling HRV epoch) via `recalibrateChargeBaseline()`.
+    /// sibling HRV epoch) via `Baselines.recalibrateRecoveryBaselines()`.
     var chargeBaselineEpoch: Double { Baselines.recoveryBaselineEpoch(d) }
 
     /// True once the user has manually recalibrated their Charge baseline. Lets a surface (e.g. the
@@ -171,12 +189,4 @@ final class BehaviorStore: ObservableObject {
     /// not a silent cold-start.
     var didRecalibrateCharge: Bool { chargeBaselineEpoch > 0 }
 
-    /// Restart the ~4-night Charge build-up from `now`: re-anchor every baseline that feeds Charge
-    /// (HRV plus resting HR / respiration / skin temp) WITHOUT deleting any stored day. Delegates to
-    /// the single cross-platform source of truth so iOS, macOS and the Android twin stay in lockstep.
-    /// After calling this the next baseline computation re-seeds from tonight, so Today honestly shows
-    /// the calibrating/building state again. The caller is responsible for kicking a recompute + refresh.
-    func recalibrateChargeBaseline(now: Double = Date().timeIntervalSince1970) {
-        Baselines.recalibrateRecoveryBaselines(now: now, defaults: d)
-    }
 }

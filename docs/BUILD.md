@@ -430,6 +430,12 @@ The attestations come from `publish-ios-release.yml` and `fork-testing-build.yml
 
 This fork has no Android app since 2026-12-15 ([`ANDROID.md`](ANDROID.md)); nothing here builds an APK.
 
+For sideloading, use the signed `.apk` from the Assets section of the GitHub release. The app requires
+Android 8 or later and a device that supports 64-bit ARM apps (`arm64-v8a`). If Android reports a
+package parsing error, compare the downloaded APK against the matching `.sha256` asset. A report
+with the APK filename, checksum result, phone model, Android version and exact installer message
+helps narrow down the cause.
+
 ---
 
 ## Testing

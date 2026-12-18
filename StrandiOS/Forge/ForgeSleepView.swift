@@ -33,6 +33,8 @@ struct ForgeSleepView: View {
     @State private var restByDay: [String: Double] = [:]
     @State private var historyRange: HistoryRange = .month
     @ObservedObject private var layoutStore = ForgePageLayoutStore.sleep
+    @State private var historyMetric: SleepTrendMetric = .hours
+    @State private var consistencyByDay: [String: Double] = [:]
     @State private var loaded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -166,6 +168,8 @@ struct ForgeSleepView: View {
             loaded = true
             let series = await repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource, days: 400)
             restByDay = Dictionary(series.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
+            let consistency = await repo.exploreSeries(key: "sleep_consistency", source: Repository.whoopSource, days: 400)
+            consistencyByDay = Dictionary(consistency.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
         }
         .task(id: nightOffset) {
             defer {
@@ -581,6 +585,14 @@ struct ForgeSleepView: View {
 
     // MARK: History
 
+    private static let dayParser: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
     /// Hours asleep night by night with the sleep need as a dotted line, as in the prototype.
     private var history: some View {
         let points: [(Date, Double)] = repo.days.suffix(historyRange.days).compactMap { d in
@@ -662,14 +674,6 @@ struct ForgeSleepView: View {
             GoalsContextCard(context: .sleep)
         }
     }
-
-    private static let dayParser: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .gregorian)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
 
     // MARK: Alarm and naps
 

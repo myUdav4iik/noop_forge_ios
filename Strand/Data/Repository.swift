@@ -126,6 +126,8 @@ enum SleepEditFailure: Error, Equatable {
     case ownerUnresolved
     /// The store transaction failed or matched a different number of rows than planned; nothing was written.
     case writeFailed
+    /// A backup restore replaced the database file and the app has not been relaunched; nothing was written.
+    case storeReplaced
 }
 
 /// Read model over the on-device WhoopStore. Opens its own handle (WAL + busy-timeout makes the
@@ -270,6 +272,20 @@ final class Repository: ObservableObject {
     @Published private(set) var hydrationSeq = 0
     func noteHydrationChanged() { hydrationSeq += 1 }
 
+    /// Bumped at the end of every daily-analysis pass. The pass writes derived series (AgeLess, training load,
+    /// what works, the diet plan's inputs) that none of the merged caches hold, so when it scored no new day
+    /// `refresh()` finds nothing changed and `refreshSeq` stays put: the Today widgets that read those series
+    /// sat empty until the next launch. Widgets over derived data reload on `derivedReload` instead.
+    @Published private(set) var analysisRevision = 0
+    func noteAnalysisPassFinished() { analysisRevision &+= 1 }
+
+    /// What a view over derived series reloads on: a data refresh, a finished analysis pass or a committed
+    /// energy-model window (the food targets and the energy card are priced from it).
+    struct DerivedReload: Hashable { let data: Int; let analysis: Int; let energy: Int }
+    var derivedReload: DerivedReload {
+        DerivedReload(data: refreshSeq, analysis: analysisRevision, energy: energyPresentationRevision)
+    }
+
     /// Bumped after an energy-model window commits. Energy is stored outside the merged daily caches,
     /// so `refreshSeq` cannot describe this change; dashboards use this narrow signal to refresh calories.
     @Published private(set) var energyPresentationRevision = 0
@@ -324,10 +340,13 @@ final class Repository: ObservableObject {
         // and a body-data or basal-formula change is exactly what schedules this pass. Pricing it with
         // the profile from before the change would store the old basal under a new revision.
         let profile = ProfileStore.persistedAnalyticsProfile
+        let revisionBefore = energyPresentationRevision
         await refreshWhoopEnergyModel(coveringStart: from, profile: profile)
         // `refreshWhoopEnergyModel` publishes when it wrote; a window with no heart rate returns
-        // early, and the bands still moved.
-        noteEnergyPresentationChanged()
+        // early, and the bands still moved. One bump per pass: when a bump already went out after this pass
+        // began, every reader re-reads after the change that scheduled it, so a second one only restarted the
+        // energy readers again (code-health 2026-12-17, item 6).
+        if energyPresentationRevision == revisionBefore { noteEnergyPresentationChanged() }
     }
 
     /// Bumped whenever a period-start row is logged or removed. Cycle surfaces use this lightweight
@@ -567,31 +586,6 @@ final class Repository: ObservableObject {
         return await storeReader(store).gravitySamplesUnion(from: from, to: to, limit: limit)
     }
 
-    /// Step-counter samples for `[from, to]` from the one raw WHOOP namespace that holds the most of them,
-    /// active strap first on a tie.
-    ///
-    /// Unlike gravity, two straps' counters can never be merged by timestamp: each is its own running
-    /// total, so interleaving them turns every switch into a large false increment. The experimental step
-    /// filter comparison therefore reads a single namespace per window.
-    func stepSamplesFromBusiestSource(from: Int, to: Int) async -> [StepSample] {
-        guard let store = await storeHandle() else { return [] }
-        var best: [StepSample] = []
-        for id in rawPhysiologyReadIds(store: store) {
-            let rows = (try? await store.stepSamples(deviceId: id, from: from, to: to, limit: Int.max)) ?? []
-            if rows.count > best.count { best = rows }
-        }
-        return best
-    }
-
-    /// Phone step total for `[from, to)` from the hourly Apple Health buckets, nil when none exist.
-    func appleStepTotal(from: Int, toExclusive: Int) async -> Int? {
-        guard let store = await storeHandle(),
-              let rows = try? await store.appleStepHours(
-                  deviceId: Self.appleHealthSource, fromTs: from, toTs: toExclusive - 1),
-              !rows.isEmpty else { return nil }
-        return rows.reduce(0) { $0 + $1.steps }
-    }
-
     /// Gravity lists merged by timestamp, active strap first (`StoreReader`).
     nonisolated static func mergeGravityByTs(_ lists: [[GravitySample]]) -> [GravitySample] {
         StoreReader.mergeGravityByTs(lists)
@@ -666,11 +660,7 @@ final class Repository: ObservableObject {
     /// (`totalSleepMin != nil`); otherwise the logical-day row (preserving the #144 anti-blank guard).
     /// `localKey == logicalKey` (the common daytime case) collapses to the plain logical-day lookup.
     nonisolated static func resolveToday(days: [DailyMetric], logicalKey: String, localKey: String) -> DailyMetric? {
-        if localKey != logicalKey,
-           let localRow = days.last(where: { $0.day == localKey && $0.totalSleepMin != nil }) {
-            return localRow
-        }
-        return days.last(where: { $0.day == logicalKey })
+        TodaySnapshot.resolveTodayRow(days: days, logicalKey: logicalKey, localKey: localKey)
     }
 
     /// #911: the SINGLE anchor every off-dashboard surface (Home/Lock widget, the watch snapshot AND the
@@ -697,15 +687,8 @@ final class Repository: ObservableObject {
     nonisolated static func widgetRows(
         days: [DailyMetric], logicalKey: String, localKey: String
     ) -> (recoveryRow: DailyMetric?, metricRow: DailyMetric?) {
-        let todayRow = resolveToday(days: days, logicalKey: logicalKey, localKey: localKey)
-        let recoveryRow: DailyMetric?
-        if todayRow?.recovery != nil {
-            recoveryRow = todayRow
-        } else {
-            let carriedKey = todayRow?.day ?? logicalKey
-            recoveryRow = days.last(where: { $0.recovery != nil && $0.day < carriedKey })
-        }
-        return (recoveryRow, todayRow ?? recoveryRow)
+        let rows = TodaySnapshot.resolveRows(days: days, logicalKey: logicalKey, localKey: localKey)
+        return (rows.recoveryRow, rows.metricRow)
     }
 
     /// Live-clock convenience over the pure `widgetAnchor`: resolves the anchor for `now` (defaults to the
@@ -729,6 +712,27 @@ final class Repository: ObservableObject {
     /// #1051-shaped memo for the anchor resolve on the high-frequency live surfaces. Not @Published — pure
     /// bookkeeping, never drives the UI (like `todayHistoryWideLoadedSeq`).
     private var widgetAnchorMemo = WidgetAnchorMemo()
+
+    /// `cachedTodayRings`'s memo: the rings it last resolved and what they were resolved from.
+    private var todayRingsMemo: (seq: Int, logicalKey: String, localKey: String, floor: String?,
+                                 rings: (charge: Double?, effort: Double?))?
+
+    /// Charge and the stored Effort as Today's rings resolve them (`TodaySnapshot`): the calibrating state and the
+    /// recalibration floor included, Effort from today's own row, never from a carried night. For the live surfaces
+    /// that redraw on every heart-rate tick (the Live Activity), so it resolves again only when the days, the day or
+    /// a recalibration move.
+    func cachedTodayRings(now: Date = Date()) -> (charge: Double?, effort: Double?) {
+        let logicalKey = Self.logicalDayKey(now), localKey = Self.localDayKey(now)
+        let floor = TodaySnapshot.storedRecalibrationFloor()
+        if let memo = todayRingsMemo, memo.seq == refreshSeq, memo.logicalKey == logicalKey,
+           memo.localKey == localKey, memo.floor == floor {
+            return memo.rings
+        }
+        let snapshot = TodaySnapshot.make(repo: self, now: now, restSeries: [])
+        let rings = (charge: snapshot.charge.pct, effort: snapshot.storedEffort)
+        todayRingsMemo = (refreshSeq, logicalKey, localKey, floor, rings)
+        return rings
+    }
 
     /// Memoized `widgetAnchor(days: self.days)` for the Live Activity's ~1-3 Hz `onReceive` closures, which
     /// otherwise re-derive the anchor (two `DateFormatter` formats + up to two full-history scans) on every
@@ -959,6 +963,12 @@ final class Repository: ObservableObject {
     /// Expose the shared store handle (used by the importer to persist mapped rows).
     func storeHandle() async -> WhoopStore? { await ensureStore() }
 
+    /// The Today warning when the strap's history stops arriving (`StrapSyncHealth`, shared with Android).
+    func strapSyncWarning(facts: StrapLinkFacts, now: Date = Date()) async -> StrapSyncWarning? {
+        guard facts.hasStrap, let store = await storeHandle() else { return nil }
+        return await StrapSyncHealth.read(store: store, deviceId: deviceId, facts: facts, now: now)
+    }
+
     // MARK: - Native training
 
     /// Seeds only NOOP-owned exercise metadata. Routines remain an explicit user choice so opening
@@ -1072,16 +1082,6 @@ final class Repository: ObservableObject {
     func saveNativeTrainingProgram(_ program: TrainingProgram) async throws {
         guard let store = await ensureStore() else { throw RepositoryTrainingError.storeUnavailable }
         try await store.upsertTrainingProgram(program)
-    }
-
-    /// A whole plan at once: the plan, its routines, then its week, in one transaction.
-    ///
-    /// The order matters and the store owns it: a scheduled day points at a routine, so writing the
-    /// week before the routines exist loses the plan.
-    func saveNativeTrainingPlan(_ program: TrainingProgram,
-                                routines: [TrainingRoutine]) async throws {
-        guard let store = await ensureStore() else { throw RepositoryTrainingError.storeUnavailable }
-        try await store.upsertTrainingPlan(program, routines: routines)
     }
 
     func deleteNativeTrainingProgram(_ id: UUID) async throws {
@@ -1507,29 +1507,36 @@ final class Repository: ObservableObject {
         // loaded once, skip the re-publish and the `refreshSeq` bump entirely , assigning an equal value to
         // an @Published prop still fires objectWillChange, so the skip must cover the assignments too. This
         // is what stops the analyze-tail's burst of refresh() calls each re-firing TodayView.loadAll().
+        // Each cache is compared once, here, and the flags reused below.
+        let importedSleepChanged = merged.importedSleep != importedSleep
+        let chargeBaselinesChanged = merged.chargeBaselines != chargeBaselines
+        let chargeInputsChanged = merged.chargeBaselineInputs != chargeBaselineInputs
+        let restTraitsChanged = merged.restTraits != restTraits
+        let sleepsChanged = merged.sleeps != sleeps
+        let vitalRowsChanged = merged.vitalRows != vitalRows
+        let freshnessChanged = merged.freshness != freshness
         let unchanged = loaded
             && merged.days == days
-            && merged.chargeBaselines == chargeBaselines
-            && merged.chargeBaselineInputs == chargeBaselineInputs
-            && merged.restTraits == restTraits
-            && merged.sleeps == sleeps
-            && merged.importedSleep == importedSleep
-            && merged.vitalRows == vitalRows
-            && merged.freshness == freshness
+            && !chargeBaselinesChanged && !chargeInputsChanged && !restTraitsChanged && !sleepsChanged
+            && !importedSleepChanged && !vitalRowsChanged && !freshnessChanged
         guard !unchanged else { return }
 
-        // One consistent publish per refresh: assign every cache, flip `loaded`, then bump `refreshSeq` so
-        // the intraday-updating views reload exactly once for this real change.
-        self.importedSleep = merged.importedSleep
+        // One consistent publish per refresh: assign every cache that moved, flip `loaded`, then bump
+        // `refreshSeq` so the intraday-updating views reload exactly once for this real change. An equal
+        // `@Published` assignment still sends `objectWillChange` to every observer of the repository, so the
+        // caches that did not move are left alone (code-health 2026-12-17, item 6). `days` is the exception: it
+        // is assigned on every publish, as before, because `AppModel`'s `repo.$days` sink re-runs the illness,
+        // Effort-target and bedtime checks on each publish, and those read the clock, not only the rows.
+        if importedSleepChanged { self.importedSleep = merged.importedSleep }
         self.days = merged.days
-        self.chargeBaselines = merged.chargeBaselines
-        if merged.chargeBaselineInputs != chargeBaselineInputs { chargeBaselinesByDay = [:] }
+        if chargeBaselinesChanged { self.chargeBaselines = merged.chargeBaselines }
+        if chargeInputsChanged { chargeBaselinesByDay = [:] }
         self.chargeBaselineInputs = merged.chargeBaselineInputs
-        self.restTraits = merged.restTraits
-        self.sleeps = merged.sleeps
-        self.vitalRows = merged.vitalRows
-        self.freshness = merged.freshness
-        self.loaded = true
+        if restTraitsChanged { self.restTraits = merged.restTraits }
+        if sleepsChanged { self.sleeps = merged.sleeps }
+        if vitalRowsChanged { self.vitalRows = merged.vitalRows }
+        if freshnessChanged { self.freshness = merged.freshness }
+        if !loaded { self.loaded = true }
         // Drop the Explorer's cross-catalog memo rather than leaving it to be evicted lazily by a key
         // mismatch: its key is about to go stale, and lazy eviction only frees the memory when the NEXT
         // scan replaces it — so a user who opens Explore once and never returns keeps a whole catalog of
@@ -1979,7 +1986,11 @@ final class Repository: ObservableObject {
         // does. What stays here is the one thing that is this platform's own: WHERE the "the wearer
         // deleted this" markers live, which on Apple is UserDefaults and on Android the store's own table.
         let priorTombstones = dismissedSleepSpans
-        let result = await SleepNightEdit.editTimes(
+        // `editTimesExplained` also says what the store observed when it refused, for the log line below.
+        // Without it every refusal after planning read "refused: writeFailed", and a swapped database file,
+        // a row a concurrent pass had just replaced and an SQLite error were one and the same line (tester
+        // report 2026-12-15).
+        let (result, refusalDetail) = await SleepNightEdit.editTimesExplained(
             store: store, ownerIds: sleepOwnerIds, group: group,
             newStartTs: newStartTs, newEndTs: newEndTs, allowRelocation: allowRelocation,
             now: Int(Date().timeIntervalSince1970),
@@ -2001,12 +2012,16 @@ final class Repository: ObservableObject {
         case .failure(let why):
             logSleepChange("Sleep edit", blocks: group.count,
                            window: (start: newStartTs, end: newEndTs),
-                           outcome: "refused: \(why.rawValue)")
+                           outcome: "refused: \(why.rawValue)" + (refusalDetail.map { " (\($0))" } ?? ""))
             // `noBlocks` cannot reach a caller that passes the displayed night's own blocks, and reads to
             // the wearer as the same thing as a row that could not be found.
-            return .failure(why == .invalidWindow ? .invalidWindow
-                            : why == .noOverlap ? .noOverlap
-                            : why == .writeFailed ? .writeFailed : .ownerUnresolved)
+            switch why {
+            case .invalidWindow: return .failure(.invalidWindow)
+            case .noOverlap: return .failure(.noOverlap)
+            case .writeFailed: return .failure(.writeFailed)
+            case .storeReplaced: return .failure(.storeReplaced)
+            case .noBlocks, .ownerUnresolved: return .failure(.ownerUnresolved)
+            }
         case .success(let done):
             logSleepChange("Sleep edit", blocks: group.count,
                            window: (start: newStartTs, end: newEndTs),
@@ -2134,18 +2149,6 @@ final class Repository: ObservableObject {
         logSleepChange("Sleep undo", blocks: snapshots.count, window: nil, outcome: "saved")
         sleepPresentationRevision &+= 1
         await refresh()
-    }
-
-    /// Read the single owned sleep row for `detectedStartTs`, resolving the namespace exactly as
-    /// `deleteSleepSession` does (computed first, imported fallback). Returns the row plus the owning
-    /// deviceId so undo can restore it into that same namespace.
-    private func ownedSleepRowSnapshot(store: WhoopStore, detectedStartTs: Int) async -> SleepDeletionSnapshot? {
-        // The resolution itself is shared (`SleepNightEdit.snapshot`): the same owner order the reads use,
-        // plus the per-epoch motion and band-state series, which the session type does not carry and a
-        // delete would otherwise drop for good.
-        await SleepNightEdit.snapshot(store: store, ownerIds: sleepOwnerIds,
-                                      detectedStartTs: detectedStartTs)
-            .map(SleepDeletionSnapshot.init(retired:))
     }
 
     /// Durable "user deleted this night" tombstones as "startTs:endTs" strings, persisted in UserDefaults
@@ -3080,8 +3083,8 @@ final class Repository: ObservableObject {
     static let journalDeviceId = "noop-journal"
 
     /// The questions the user has merged, as `norm(folded) → target` plus the merge order, refreshed
-    /// from the persisted catalog. Cached because every journal read consults it; the catalog is
-    /// edited from the UI, which calls `journalAliasesChanged()` below.
+    /// from the persisted catalog. Cached because every journal read consults it; merging now goes
+    /// through `JournalBook` in the core, so this catalog no longer changes while the app runs.
     private var journalAliasCache: (map: [String: String], order: [String: Int])?
 
     private func journalAliases() -> (map: [String: String], order: [String: Int]) {
@@ -3090,12 +3093,6 @@ final class Repository: ObservableObject {
         let fresh = (JournalCatalogStore.aliasMap(items), JournalCatalogStore.aliasOrder(items))
         journalAliasCache = fresh
         return fresh
-    }
-
-    /// Called by the catalog UI after a merge / un-merge so the next read folds by the new rule.
-    func journalAliasesChanged() {
-        journalAliasCache = nil
-        journalItemsCache = nil
     }
 
     private var journalItemsCache: [JournalCatalogItem]?
@@ -3264,18 +3261,6 @@ final class Repository: ObservableObject {
                                          languageTag: Self.journalLanguageTag)
     }
 
-    /// One day's native answers (question → answeredYes) for the 13.1 morning sheet. A
-    /// targeted read: the merged list carries no deviceId, so it can't distinguish native rows.
-    func nativeJournalAnswers(day: String) async -> [String: Bool] {
-        guard let store = await ensureStore() else { return [:] }
-        let rows = (try? await store.journalEntries(deviceId: Self.journalDeviceId,
-                                                    from: day, to: day)) ?? []
-        let answers = Dictionary(rows.map { ($0.question, $0.answeredYes) },
-                                 uniquingKeysWith: { _, last in last })
-        let aliases = journalAliases()
-        return JournalMerge.foldDay(answers, aliases: aliases.map, aliasOrder: aliases.order)
-    }
-
     /// One day's native numeric values (question → value) for the 13.1 morning sheet's rating.
     /// Only rows that carry a numericValue appear; a plain yes/no answer is absent.
     func nativeJournalNumeric(day: String) async -> [String: Double] {
@@ -3299,20 +3284,6 @@ final class Repository: ObservableObject {
         // Entries made on the journal page since the journal plan of 2026-12-07 are events, not rows.
         let events = (try? await store.journalEvents(from: from, to: to)) ?? []
         return Set(rows.map { $0.day }).union(events.filter { $0.source == JournalEvent.Source.manual }.map(\.day))
-    }
-
-    /// The questions answered natively on each day of [from, to], merged wordings folded the same way
-    /// the logging card folds one day. Backs the journal's week strip. Read-only.
-    func nativeJournalAnsweredByDay(from: String, to: String) async -> [String: Set<String>] {
-        guard let store = await ensureStore() else { return [:] }
-        let rows = (try? await store.journalEntries(deviceId: Self.journalDeviceId,
-                                                    from: from, to: to)) ?? []
-        let aliases = journalAliases()
-        var byDay: [String: [String: Bool]] = [:]
-        for r in rows { byDay[r.day, default: [:]][r.question] = r.answeredYes }
-        return byDay.mapValues {
-            Set(JournalMerge.foldDay($0, aliases: aliases.map, aliasOrder: aliases.order).keys)
-        }
     }
 
     /// Union; the NATIVE row wins per (day, question) , the in-app answer is the user's most recent

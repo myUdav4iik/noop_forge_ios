@@ -184,6 +184,10 @@ enum ForgeFont {
     }
 
     static let body = Font.system(.subheadline)
+    /// A row's name and figures in a card (a stage, its share and length): body size at semibold.
+    static let rowLabel = Font.system(.subheadline, weight: .semibold)
+    /// The clock marks under a timeline.
+    static let axis = Font.system(.caption2, weight: .medium)
     static let caption = Font.system(.footnote)
     static let overDate = Font.system(.footnote, weight: .semibold)
 }
@@ -345,6 +349,13 @@ private struct ForgeTodayMotif: View {
     var raise: CGFloat = 0
 
     var body: some View {
+        scene
+            // Calmer than the painting itself (calm-chrome round, owner 2026-12-14): the rings are the colour on
+            // this page, the morning behind them is atmosphere.
+            .saturation(Self.saturation)
+    }
+
+    @ViewBuilder private var scene: some View {
         let hour = Calendar.current.component(.hour, from: Date())
         let height = behindCards ? Self.height : Self.heroHeight
         let fades = !behindCards
@@ -363,7 +374,9 @@ private struct ForgeTodayMotif: View {
     /// Taller than any iPhone, so the picture always reaches the sheet.
     private static let height: CGFloat = 960
     /// Down to just under the rings card, where the scene has faded out.
-    private static let heroHeight: CGFloat = 520
+    private static let heroHeight: CGFloat = 384
+    /// How much of the painting's colour the page keeps.
+    private static let saturation: Double = 0.7
 }
 
 // MARK: - Glass cards
@@ -391,6 +404,8 @@ struct ForgeCardModifier: ViewModifier {
     var radius: CGFloat = ForgeRadius.card
     var padding: CGFloat = NoopMetrics.cardPadding
     var wash: Color? = nil
+    /// Whether card washes are drawn at all (off since the calm-chrome round).
+    static let drawsWash = false
     /// The redesign's glass when no Card transparency was ever chosen.
     static let defaultGlassPercent = CardAppearancePrefs.forgeDefaultPercent
     @AppStorage(CardAppearancePrefs.opacityKey) private var opacityPercent = ForgeCardModifier.defaultGlassPercent

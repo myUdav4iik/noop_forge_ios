@@ -71,15 +71,290 @@ no device trace or scroll run since these changes. `Tools/local-tests.sh` not ru
 
 ## Release
 
-- Shipped: **13.0.0** (`v13.0.0-dx`), analysis recipe AI-39.
-- In progress: **13.1.0**, not released. It ships only on the owner's word.
-- Analysis recipe on `main`: **AI-40** (`b0df330b2`), unreleased. Every 13.1 analysis change rides on AI-40;
-  no further bump before 13.1 ships.
+- Shipped: **13.1.1** (`v13.1.1-dx`, 2026-12-16, run 49729473635 on `e0d532394`, sideload source `b0b5808c0`):
+  IPA, full IPA, macOS zip and Android APK. Before it 13.1.0 (2026-12-14). Analysis recipe AI-40, shipped with 13.1.0;
+  13.1.1 carries no bump (the edited-night heal from `054bfa4bb` re-stages the affected nights itself).
+- Checked for 13.1.1: `Tools/local-tests.sh` on tree `52c9317ba` (NoopCoreJNI, macOS StrandTests, iOS tests, both
+  Android builds) under Xcode 27.2, 762 Tools tests, i18n gate; on GitHub the release run (pinned Xcode, all
+  package tests) and Android CI, Core Linux, Source Hygiene, i18n Coverage and Tools Python on `e0d532394`.
+  Not checked on a device: the 13.1.1 build itself.
+- Next analysis change needs AI-41 (AI-40 has shipped).
 
 ## Working branch
 
-`feature/gedaechtnis-coach` holds the local 13.1 work. The original Training Studio branch
-(`feature/training-studio`) is on `origin/main`; `feature/strapless-devices` stays local and unmerged.
+`feature/forge-polish` is the working branch and equals `origin/main` (`b0b5808c0`, 2026-12-16, 13.1.1). The Hermes
+worktree `Noop-hermes` beside the main checkout (branch `bot/noop`) is fast-forwarded to the same commit. Cleanup on
+2026-12-15: Codex's uncommitted work was committed, `merge-2026-12-12` (phone alarm, sleep history picker,
+nightly VACUUM, migration progress, interrupted backups) merged and its worktree removed, the ryanbr worktree
+and the finished Codex and design worktrees removed, eight branches deleted. Kept unmerged on purpose:
+`feature/strapless-devices` (+ `fix/offload-wrist-log`), `local/fw-flash-lab`, the coach branches
+(`claude/continue-previous-session-07be89`, `claude/ai-coach-baustellen-b783e2`,
+`claude/semantic-memory-audit-ec0d27`, `feature/coach-performance-and-cost`) and
+`feature/training-load-instruments`, for the owner to look at.
+
+Agent bridge (plan 2, branch `feature/agenten-bruecke`, worktree only, unpushed, 2026-12-16): the self-hosted
+push moved into the new package `Packages/StrandPush` (protocol 1.1 with the `food` and `foodScore` streams,
+registry, cursors, day hashes, cycle, endpoint rule, agent inbox for food blocks handed only to the preview
+through `PushFoodInbox`). Android drives it through `push.*` JNI ops (`CorePushBridge.kt`); the Kotlin
+protocol, DAO and progress store are gone. The iPhone has the page under Data & Backup (Experimental, off) and
+runs on open, after an offload and from a best-effort refresh. Owner decisions 2026-12-16 built in: the inbox
+is the one accepted exception to #1314 (decisions.md, FORK_GUIDE), plain HTTP only to numeric local and
+Tailscale addresses (names, `*.ts.net` included, need HTTPS), the day's nutrition score pushed as `foodScore`
+(`FoodDayScores` in StrandCore, the Food page's `FoodQuality.day`). Review round: food window bound 14,000 /
+16 MiB with 1,000 per day (`LOCAL_DAY_TOO_LARGE`), the inbox runs whatever the push outcome, queued blocks
+reach a receiver when it installs. Checked: StrandPush 111 tests, NoopCoreJNI `CorePushTests` 9, Tools tests
+except the i18n gate (new iOS literals need an Xcode build to enter the catalog). Not checked: Android compile
+and unit tests, iOS and macOS build, any device, any real receiver. Plan 1 hooks its preview to
+`PushFoodInbox.shared.install(_:)` / `SelfHostedPushRunner.takeFoodBlocksForPreview()` on iOS and
+`FoodBlockPreviewHandOff.receiver` on Android, and fills `portionId`.
+
+Pot from ingredients plus agent bridge, joined (branch `feature/topf-und-bruecke`, worktree
+`.claude/worktrees/agent-a6d093aaa9800ca0b`, unpushed, 2026-12-16): plan 1 (`feature/topf-aus-zutaten`), plan 2
+(`feature/agenten-bruecke`) and the matcher fix (`fix/topf-match`, worktree `.claude/worktrees/topf-match`) merged,
+the inbox wired to the block preview. A table food is green only when the chat's check values agree (spec,
+Matching); a synonym table and state-aware ranking pick the plain ingredient (67-row table test). The chat block
+screens were redone in calm chrome on iOS and Android, all strings in nine languages. Checked: StrandCore 1324 tests,
+NOOPiOS simulator build under the local Xcode with demo data (block preview, pot portion, journal portion, score
+counting a portion's ingredients), Android `compileFullDebugKotlin` without the Swift core, i18n gate. Not checked:
+`Tools/local-tests.sh`, the Android APK with the core and its unit tests, macOS build, any device, any real receiver,
+real ChatGPT/Gemini chats against the template.
+
+Wrist alerts (PR #124 by @Partixel, branch `feature/wrist-alerts`, worktree `.claude/worktrees/wrist-alerts`,
+unpushed, 2026-12-17): the pull request merged with its commits (`9e86f7597`), then its rules moved into the core
+(`QuietHours` with the lead before bedtime and the end at waking, `WristAlertRepeat` with a five-minute hard stop,
+`WristAlertPolicy`, `StrapBuzz`, the `wrist.*` JNI ops). Android is the shell around them with the review fixes
+(group summaries never buzz, ongoing posts only on their first post, alert-once updates stay silent); goal notices
+keep the quiet hours again. The iPhone takes the same quiet hours, an inactivity buzz until tapped and the 4.0 buzz
+count. Release notes: thank @Partixel. Checked: StrandAnalytics, WhoopProtocol and NoopCoreJNI tests for the new
+pieces, Android `compileFullDebugKotlin` and the `com.noop.notif` unit tests without the Swift core, Tools tests,
+i18n gate. Not checked: any Xcode build (iOS, macOS), the Android APK with the core, a real strap's buzz counts,
+the notification listener on a phone.
+
+Tester fixes on main (Discord, 2026-12-15): sleep times that would not save (two causes reproduced in tests:
+a backup restored without a relaunch, and two lanes with one onset; the log now names the cause, every sleep
+write refuses a replaced store file), the iPhone profile photo, activity detection settings in the backup,
+exercise names in nine languages (core `ExerciseTitles`, 1349 names per language checked for real gym names;
+instructions stay English), and the night chart on the Sleep page switchable between lanes and the Mac's
+stages graph on iOS and Android. Code-reviewed before the push. Checked: package tests, Tools tests, i18n gate,
+Android compile and unit tests, macOS StrandTests and iOS build under Xcode 27.2 (not the pinned Xcode); a
+Debug build is on the owner's iPhone without the last review fixes. Not checked on a device: any of the
+above. Open: soccer is detected on no platform (nothing to port from the Mac); whether activity detection
+should default to on (decided off on 2026-10-31); Android shows no notification for an activity detected in a
+background sync; which of the two sleep causes the tester hit (needs their next log).
+
+2026-12-14 evening (calm chrome, branch `feature/forge-polish`, local only): the shared components follow
+`docs/fork/design/calm-chrome-2026-12-14.md` on iOS and Android. Tile glow off (only the score rings glow), card and
+tile washes off, plain symbols instead of coloured squares and tinted discs, bell with a small dot instead of glow and
+pulse, sentence case for ring labels and live heart rate, Today scene and Food photo at 70 % saturation. Checked:
+iOS simulator and macOS builds, Android compile, Tools tests, i18n gate, doc lint; Today and Health looked at in the
+simulator (light). Not checked: dark mode after the change, Android on a device or emulator, `Tools/local-tests.sh`.
+Photo round afterwards (same day): iOS light and dark (Today, Food, Training, Health) and Android Today in the
+emulator. Fixed in it: Android section labels in sentence case everywhere (shared overline style, 66 forced capitals
+removed), seven filled squares on Android advice and training rows, empty states without a disc on both platforms,
+the Training tab in its page's orange on iOS and per-tab colours on Android as on iOS. Seen but open: the Android
+demo app hangs ("isn't responding") in the emulator, also before this round (first record 16:43 with the old build);
+not looked into further, no root to read the trace.
+
+Coach round (same day, calm chrome): the header's coach button shows the coach's own portrait instead of a
+sparkle on every page (iOS `ForgeCoachButton`, Android `ForgeHeaderCoachButton`), the chat's large portrait
+lost its blurred glow and thick ring (1 pt hairline on both platforms), the error note keeps red only on its
+mark with the retry in the accent, and the not-connected state shows the portrait instead of a sparkle. Checked
+in the simulator (light); Android compiled, not photographed. Follow-up the same day with a local stand-in provider (chat and settings seen with
+real replies): the chat portrait is about 70 % larger (176 pt / dp in an empty chat), the provider pill in the
+coach settings is a plain status line, the follow-up chip "Why is my charge low today?" became "Why is my
+Recovery low today?" (German said "deine Charge"), and Today's advice card turns a list item's dash into a
+bullet. The Android list follow-up is covered in the Today advice round below.
+
+Today advice round: the default mountain scene fades out above the advice text. The coach's note reads in primary
+ink, and list continuations line up with their text. Android uses its existing Coach Markdown renderer for the
+note instead of stripping emphasis. The Momentum heading uses a quiet count and a plain check control on both
+phones. The iPhone simulator build and photos in light and dark passed under Xcode 27.2.
+The Android demo build and nine Coach Markdown tests passed, with a multiline sample note photographed
+in light and dark. The carried Recovery caption now uses the canvas text colour below the shorter scene.
+On 2026-12-15, the iPhone card gained a preview of up to three list items or a short excerpt, with
+Read more opening the original note in Coach. A four-item fixture confirmed the cap in the simulator.
+Analysis migration required: no.
+
+Settings round: the index opens on search, then one group for profile and strap. Navigation glyphs and
+group surfaces are neutral, with the strap ring still showing its live or last known level. Shared
+settings groups use the same flat surfaces, and Android follows the iPhone's page layout with controls
+directly under the header. Seven short choices in Language & Units use segmented controls on Android
+as on iPhone, and Appearance shows a preview for each theme mode.
+The updated iPhone simulator build and Android demo build passed. The Android emulator opened search
+from the Settings index, opened Training from its row and changed Appearance to its dark preview.
+The photo pass covered 27 paired Settings routes. The Android demo still showed the earlier emulator
+ANR on the Goals settings cold start, so that screen could not be visually confirmed there.
+All nine macOS Settings search tests and nine Android Coach Markdown tests passed, along with the
+translation gate and source checks.
+Analysis migration required: no.
+
+Health and icon colour follow-up (2026-12-15): on iOS and Android the Health tab starts with the
+vitals summary and any out-of-range card in the default layout. Live readings sit below the
+summary and remain available when vitals are hidden. The rearrange hint sits with the page controls.
+Forge Settings glyphs follow the Coloured icons preference on flat surfaces.
+The iPhone simulator showed a vitals alert above Live readings. The Android emulator showed the
+empty vitals summary above Live readings. Settings glyphs were photographed in both switch states
+on each platform. The iPhone build, Android demo build, and the Android Coach Markdown suite passed.
+Analysis migration required: no.
+
+Vital warning follow-up (2026-12-15): the Health warning card uses the Heart page's range display.
+The card names the vital and shows its measurement, direction and deviation, with the point placed
+against the verified range. When a matching range cannot be resolved, the card shows the measurement
+and an outside-range label. The measurement date and Coach actions remain available.
+The summary uses a smaller type hierarchy. A long press on a vital tile opens its editor, and a labelled
+control below the grid also opens it. The comparison uses a neutral band and the chosen accent for the
+point. The iPhone simulator and Android emulator builds passed and showed below- and above-range examples.
+Analysis migration required: no.
+
+Training Load polish (2026-12-15): the usual range is a neutral band with a dot for the current load,
+and an entirely unmeasured zero cardio total is omitted beside its explanation. Android opens with
+the strength and cardio standing and the weekly calendar, followed by its existing advice and settings.
+The iPhone and Android demo builds passed; both views were checked. The Android demo had no
+current training data, so its populated comparison bar was not visually checked.
+Analysis migration required: no.
+
+Training Load calendar redesign (2026-12-15): Forge opens with two rolling seven-day totals and a
+selectable calendar week. Strength and cardio keep separate rows, units and personal comparisons.
+Selecting a day reveals recorded sessions or the planned entry, using the existing training-week readout.
+The usual range, history and development open on demand below the calendar.
+The iOS build (Xcode 27.2), Android demo build, two Android week-reader tests, i18n and source checks
+passed. Simulator photos show the calendar and planned entry on both phones. The current demo week
+had no measured sessions and the interactive Simulator window was unavailable, so populated bars and
+day navigation were not visually checked.
+Analysis migration required: no.
+
+Populated calendar photo pass (2026-12-15): a temporary copy of the demo store supplied two lifting
+sessions and measured heart-rate traces in both lanes. iOS and Android showed daily bars and the
+same rolling totals (42.9 weighted sets and 674 cardio points). The photo pass caught a shifting
+bar baseline on iOS when a lane lacked a usual-day line; the iOS simulator rebuild and follow-up
+photo confirmed the fix. The original iPhone simulator store was restored and the emulator stopped.
+Analysis migration required: no.
+
+Forge load calendar polish (2026-12-15): iOS and Android display the localized date interval,
+distinguish the selected day by a quiet surface, and match the comparison key to the dashed line.
+The shorter chart and two-line session rows keep the selected day's details together.
+The iOS build, Android demo build and calendar reader tests passed. Both populated screenshots
+show the compact rows and localized interval. The demo run displays 57 cardio points on iOS and
+56 on Android, as in the earlier capture.
+Analysis migration required: no.
+
+13.1.0 report follow-up (same branch): the shared training plan tool declares the required exercise ID.
+Gemini sends the shared schema in the API's JSON Schema field, which supports the plan's open objects.
+Coach settings on Apple and Android explain the eligible ChatGPT Plus or Pro plan before sign-in.
+The Android sideload guide names the signed APK, device requirements and checksum for installer reports.
+The shared regression failed for all four tool request formats before the fix and passed afterwards.
+The focused macOS Gemini tests and iOS simulator build passed under Xcode 27.2.
+Android resource compilation and the i18n gate passed.
+Live provider requests and the reported APK install on the affected phone remain unverified.
+Analysis migration required: no.
+
+## Checkpoint 2026-12-17 morning (tester report and owner's list, local only, not pushed)
+
+Branch `feature/forge-polish`, 44 commits over `origin/main` (which carries 3 roadmap-feed bot commits on top,
+so a rebase comes before any push). `Tools/local-tests.sh` passed on 46a971b62 (stamped tree e42756c7f): every
+package, the macOS and iOS apps under Xcode 27.2 (not the pinned Xcode), and Android. The Tools tests pass
+after the screen-map fix (762), the i18n audit and the doc comment lint pass.
+
+- A tile and the page it opens state one figure (Discord report: VO2max 46.0 against 52.8, SpO2 93 against
+  95 % on Android). VO2max pages read the measured line on both platforms; Android's vital pages read the core
+  series their tiles read; fitness age and vitality on Android read `CoreTile.history`; the iPhone's HRV,
+  resting HR, breathing and SpO2 pages read the tiles' source precedence (`BodyVitalSigns.precedencePoints`).
+  Not checked on the tester's data.
+- #129: Charge in the weekly report as daily bars with last week as a mark, both platforms.
+- Removed: the journal head on both platforms, six unreachable Android files with their tests, the dormant
+  Lift Log's iPhone screens, controller and Live Activity. `LiftSessionEngine` and `LiftSessionPersistence`
+  stay (shared into the core) and are now unused: the owner decides whether they go.
+- #87: the schema notes say @79 carries the optical saturation bits and @86 does not; a reply to magnetarQ is
+  drafted in the backlog, not posted.
+- The iPhone time-asleep page takes the newest night from `ForgeRecentSleep.withLatestNight` as its tile does
+  (66807d736). `Tools/local-tests.sh` passed again on 66807d736 (stamped tree 243229dc3).
+- A Debug build of 7d80ec913's tree plus the #87 notes is on the owner's iPhone (06:41).
+
+## Checkpoint 2026-12-17 night (night shift, second round, local only, not pushed)
+
+Three more commits on top of `1efc45e6f`: `3b9236875` removes the Android files no code or test reaches
+(ForgeExerciseProviderAcknowledgements, which AcknowledgementsPage had replaced, TodayDayNav and DayNavBar,
+RollingStepsAverage, LiftEntities); `aacd34974` removes Apple code no target reaches (three screens and about
+fifty helpers; palette tokens, property wrappers, ProjectInfo, MuscleMap and NoCoachMemoryIndex stay);
+`b996f8ade` gives two NoopCoreJNI tests a fixed noon clock, since both failed a run that crossed midnight.
+Later the same night `64580a363` removed package functions and types nothing calls (StudioConstants and
+nutrition figures stay) and `b2a342397` fixed a source path in PRIVACY_SECURITY.md.
+Checked: `Tools/local-tests.sh` passed on `b2a342397` (stamped tree `466a53db1`, every package leg, app and
+Android) under Xcode 27.2, not the pinned Xcode.
+
+Third round, same night: `0fe64c92a` removes Android helpers and prefs no code reads (ForgeJournalHead stays: a
+finished journal header never placed, the owner decides); `436a65a2d` moves the Profile and About cards out of
+SettingsView.swift (5,447 to 4,244 lines); `fdd6513f1` splits CoachSettingsView.swift into four files (3,299 to
+1,300); `3c557869e` moves Android's manual workout dialog out of WorkoutsScreen.kt; `769cb3af8` adds the first
+tests for StudioCoachReader and fixes StudioDay, which rolled "2026-13-01" or "2026-02-30" into another day;
+`9ff4a4893` applies the same rule to the coach's goal target date. `Tools/local-tests.sh` passed on `769cb3af8`
+(stamped tree `07c5df6b4`). Merging `feature/strapless-devices` meets one conflict in `CoreCall.swift` (its
+three new ops belong in `CoreCall.swift` beside `device.deleteData` and in `CoreCall+Read.swift` beside
+`read.tileHistory`); the other open branches merge cleanly.
+
+Fourth round, same night: `86c57d7d4` splits WorkoutsView.swift (2,411 to 1,707 lines), `7f4615506` moves
+TrainingLoadModel into its own file, `0135f72ee` adds the code-health report for 2026-12-17 (measured on this
+branch), `d9b32a8b3` takes two more groups out of SettingsView.swift (now 3,910 lines; Calculations and Lab stay
+because `feature/strapless-devices` changes them), `25603a3c0` removes the private helpers that report found
+unused and `74b3ba5aa` corrects the Lift Log note. `Tools/local-tests.sh` passed on `74b3ba5aa` (stamped tree
+`2fd2f2b2a`). Open for the owner: whether the dormant Lift Log (decision 2026-09-17) goes entirely, now that
+its list screen and session bar are gone. Later `50fae0c18` moved the strap and diagnostics cards into SettingsView+Device.swift
+(SettingsView.swift now 3,280 lines); `Tools/local-tests.sh` passed on it (stamped tree `e7337cc40`). Left for the owner: the unreachable Android files that still
+carry unit tests (some are parity oracles), and splitting the coach's deep-data tools out of AICoach.swift
+while another session works on the coach.
+
+## Checkpoint 2026-12-16 late (night shift, branch `feature/forge-polish`, local only, not pushed)
+
+Ten commits on top of `origin/main` (`88fda00b8`..`7cef91b2b`), none pushed:
+- `1f552e0be` coach: a reply cut at the output limit says so on every provider path, the limit is 8192 and
+  Gemini 2.5 gets a thinking budget below it (Discord report: Spanish reply cut mid-sentence on Android).
+- `ba3ba3ce0` steps: a steps tile opens the fused step history it shows (Refs #131).
+- `900aea32f` Android: Today's live heart tile opens Live, Live's "Manage devices" opens Devices (#125, #126).
+- Code health 2026-12-14: `4f1b6ec65` CoreCall's store-backed switch in six group files (265 ops before and
+  after); `bfe368e06` no `!!` left in com.noop.core (`CoreJson.kt` readers); `b651f87d8` and `03ddddce3` dead
+  code on Android and Apple; `2172754ad` i18n baseline pruned; `3793b45ad` TrainingHubView split into four
+  files; `7cef91b2b` FiveMGSettingsCard out of SettingsView.
+- #133 needed nothing: fixed in 13.1.1 by `959dcea1f`.
+
+Checked: `Tools/local-tests.sh` passed on `7cef91b2b` (stamped tree `14d5986c0`: StrandAnalytics, StrandCore,
+NoopCoreJNI, the Tools benches, macOS StrandTests, iOS tests, both Android builds and unit tests) under Xcode
+27.2, not the pinned Xcode; 762 Tools tests, i18n gate, doc-comment lint. Not checked on a device: any of it.
+Open for the owner: #129 (iOS also draws Charge in the weekly report as a line, bars would be a design
+choice), #132 (Calm me buzzes once per target beat and the strap seems to take one command a second; needs a
+strap), the Android acknowledgements page lacks the exercise-provider credit (`ForgeExerciseProviderAcknowledgements`
+is built but unreached).
+
+## Checkpoint 2026-12-14 later (Today polish round, branch `feature/forge-polish`, local only)
+
+- Audit of Today with every widget, light, dark and card transparency 0, 78 and 100 (unslop). Seven faults
+  fixed on iOS and Android: the pinned bar's Charge dot now takes its ring's band colour; the Last night strip
+  uses the stage colours its legend names (Android already did); the sleep-debt line reads "this week" in
+  German and Russian; the first-run card waits for the store's first refresh; widgets over derived series
+  reload when an analysis pass finishes (`Repository.analysisRevision`, `derivedReload`) or the energy model
+  commits; the week plan widget counts the training plan's routines as planned; the food targets are no
+  longer cached past an energy-model commit.
+- Next, decided with the owner: a walk through every tab (light, dark, transparency 0) into one finding list,
+  then one direction for the whole app, applied to the shared components first and to both platforms.
+  The design findings on Today (tile washes, five tinted header buttons, tracked caps, three night formats,
+  glows in dark mode, the daytime sky in dark mode) wait for that round.
+
+## Checkpoint 2026-12-14 (13.1.0 released)
+
+- Second release run 49176537815 passed: package tests, iOS IPA, macOS zip, Android APK, sideload source
+  (`4f68a5737`). The journal crash was a test helper (`attributesOfItem[.size] as! Int`) faulting under the
+  runner's older Swift runtime; it now reads `URLResourceValues.fileSize`. App code was not affected.
+- Still open: replies on #69, #111 and #114; the temporary page /forge/13-1/ to be removed on the owner's word;
+  `ci/journal-crash` and `ci/13-1-check` test branches left on origin (push deletions are not allowed here).
+
+## Checkpoint 2026-12-13 late (first 13.1 release run)
+
+- Release run 49165276171 on `b77ad2478` failed in the package tests and published nothing.
+- Fixed locally in `a40b80768`, not pushed: six keyed labels showed their key in English, the arrange board
+  wiggled under reduced motion, two test expressions too slow to type-check and one SQL digit separator.
+- Open: `ActiveWorkoutJournalTests.testAStoreAppendsOnlyNewSamplesAndTheHeaderStaysTheSameSize` ends the run with
+  signal 11 on the release runner only. It passes locally with Swift 6.4.1, 6.4.2, under AddressSanitizer and on
+  the iOS 17.5 simulator. Next: run it on the runner from a test branch (needs the owner's OK to push).
+- Temporary showcase page live at dx23876.github.io/forge/13-1/, to be removed 2026-12-14.
 
 ## Checkpoint 2026-12-16 (iPhone plan phases 0–2, local on `main`)
 
@@ -743,6 +1018,42 @@ iPhone) on `feature/cycle-rise-and-oura-gen`, 2026-12-10: the parts that do not 
   length only from logged starts, rides on AI-40 (computed on read, no rebuild step). Open: without a logged
   period the engine's phase word still comes from single-night edges. Harness outside the repo.
 
+## Checkpoint 2026-12-10 afternoon (torn backups)
+
+- On `fix/backup-interrupted` (from `origin/main` `ea355aefd`), committed locally, not pushed: a folder backup is
+  written as `<name>.noopbak.partial`, read back, then renamed; leftovers are removed on the next run (core, iOS,
+  Android). iOS runs the daily catch-up only in the foreground. Package tests and `compileFullDebugKotlin` pass;
+  the app targets are not compiled yet and `Tools/local-tests.sh` has not run.
+- Cause found for the owner's missing nights (12-07 to 12-10): another NOOP-family app on the same iPhone took
+  the strap's banked records first. No code change for that.
+
+`feature/system-alarm` (2026-12-10, local commits, not pushed): see "Strap alarm follows the phone alarm" below.
+
+## Strap alarm follows the phone alarm (`feature/system-alarm`, 2026-12-10, local)
+
+- Setting "Use the phone's alarm" on the strap alarm, both platforms, default off. Decisions in the core
+  (`StrandAnalytics/PhoneAlarmFollow`, tested; Android through `alarm.follow.plan` / `alarm.follow.remember`):
+  the phone alarm replaces the own schedule (kept for when the setting is off); no phone alarm means the strap
+  stays quiet, no fallback to the schedule; the strap buzzes at the phone alarm's time (no lead, no window);
+  alarms more than a week out are not armed.
+- Android: `SystemAlarmFollower` reads `AlarmManager.getNextAlarmClock` (broadcast receiver, screen open, switch
+  on); NOOP's own phone wake (`SmartAlarmScheduler.setAlarmClock`) is recognised by its show intent and never
+  followed; the core keeps the wearer's later alarm when NOOP's own is next. Re-arms the strap only while the
+  app's view model lives; otherwise at the next bond (same as every strap-alarm change before).
+- iOS: apps cannot read Clock alarms, so App Intents "Set Strap Alarm" (time) and "Clear Strap Alarm" take the
+  time from a personal Shortcuts automation; "Set Strap Alarm" also turns the setting on (setting up the
+  automation is the choice to follow); the Alarms screen has the switch and plain setup steps. Following
+  the phone alarm cancels the backup notification (the phone rings itself). Mac: no setting.
+- One resolver: `NextStrapAlarm.resolve` (arming, Alarms screen, Today line) and `AppViewModel.strapAlarmPlan`
+  (arming, strap card). The source "from your phone alarm" is stated once (iOS: the hero's date line).
+- Owner left the open choices to the agent (2026-12-10): no phone alarm keeps the strap quiet, same moment as
+  the phone, Shortcuts turn the setting on, AlarmKit not built for now (the phone alarm already rings).
+- Not built, possible later: AlarmKit (iOS 26+) backup ring at the strap alarm time. Needs an
+  `NSAlarmKitUsageDescription` in `project.yml`, an authorization request, `AlarmManager.shared.schedule` with a
+  fixed schedule replaced on every `applySmartAlarm`, and cancel on disarm; all behind `if #available(iOS 26, *)`.
+- Unverified: everything on a real strap; the Android broadcast and the own-alarm filter on a device; the
+  Shortcuts recipe (the "Get All Alarms" step) on a real iPhone.
+
 ## Checkpoint 2026-12-10 morning (the "left as is" differences closed)
 
 - On `merge/prs-2026-12-09`, one commit on top of `9dd3c687f`; pushed after `Tools/local-tests.sh` passes.
@@ -789,6 +1100,19 @@ iPhone) on `feature/cycle-rise-and-oura-gen`, 2026-12-10: the parts that do not 
   untracked `artifacts/`). Still on GitHub: 17 finished remote branches only the owner can delete.
 - Disk: 6.8 GB free, under the 15 GB build floor. Free space before the next build.
 - Sections below that say "not pushed" or "local" describe work that is on `main` now; their open points stand.
+
+## Nightly store compaction (agent branch `worktree-agent-a3f9e5dfa5db8f986`, local, not pushed)
+
+- Core: `StoreCompaction` (WhoopStore) runs a VACUUM when the free pages are at least 15 % of the file and
+  200 MiB, with twice the live data plus 256 MiB free on the volume, `temp_store = FILE` for the run (MEMORY
+  would hold the whole compacted store in RAM), refusing an unindexed rowid table with gaps (VACUUM renumbers
+  those), and truncating the WAL afterwards. `StoreContentDigest` gives per-table counts and hashes.
+- Triggers: iOS `StoreCompactionBackgroundScheduler` (BGProcessingTask, external power, `.storecompact`),
+  Android `StoreCompactionWorker` (charging, idle, storage not low; ops `storage.compact`,
+  `storage.compactStop`). Both uncompiled: no Xcode or Gradle build ran on this branch.
+- Real data (2026-11-28 store copy): 5.35 GB, 5.58 GB after the migrations (566 s), 2.58 GB after the
+  compaction (135 s); every table's rows and hash identical (rowids too), integrity and quick check ok; backup
+  round trip in `BackupRoundTripBenchTests`.
 
 ## Packages for 13.1
 

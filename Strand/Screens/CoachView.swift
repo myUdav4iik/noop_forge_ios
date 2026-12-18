@@ -1548,8 +1548,8 @@ struct CoachView: View {
         let ready = retryCountdown <= 0
         Button { coach.regenerate() } label: {
             Label(ready ? "Retry" : "Retry in \(retryCountdown)s", systemImage: "arrow.clockwise")
-                .font(StrandFont.footnote)
-                .foregroundStyle(StrandPalette.statusCritical)
+                .font(StrandFont.footnote.weight(.semibold))
+                .foregroundStyle(StrandPalette.accent)
                 .opacity(ready ? 1 : 0.6)
         }
         .buttonStyle(.plain)
@@ -1575,9 +1575,11 @@ struct CoachView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(StrandPalette.statusCritical)
                     .accessibilityHidden(true)
+                // The red stays on the mark; a whole paragraph in red shouted about a state (offline) that
+                // only asks for a retry (calm-chrome round, 2026-12-14).
                 Text(message)
                     .font(StrandFont.subhead)
-                    .foregroundStyle(StrandPalette.statusCritical)
+                    .foregroundStyle(StrandPalette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
@@ -1592,8 +1594,8 @@ struct CoachView: View {
             case .reauthenticate:
                 Button { activeSheet = .settings } label: {
                     Label("Enter your key again", systemImage: "key")
-                        .font(StrandFont.footnote)
-                        .foregroundStyle(StrandPalette.statusCritical)
+                        .font(StrandFont.footnote.weight(.semibold))
+                        .foregroundStyle(StrandPalette.accent)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Open settings to enter your API key again")

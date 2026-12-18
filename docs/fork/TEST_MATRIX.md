@@ -27,6 +27,7 @@ A suite counts as running when push/PR CI, a `local-tests.sh` leg (required by `
 | `Packages/StrandCore` | swift test (StrandCoreTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
 | `Packages/StrandDesign` | swift test (StrandDesignTests) | – | `local-tests.sh` (when it or a package it depends on changes) | `publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
 | `Packages/StrandImport` | swift test (StrandImportTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
+| `Packages/StrandPush` | swift test (StrandPushTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
 | `Packages/StrandTraining` | swift test (StrandTrainingTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
 | `Packages/StrandUtterance` | swift test (StrandUtteranceTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
 | `Packages/StrandWatchLink` | swift test (StrandWatchLinkTests) | `core-linux.yml` › test (push main · PR, path-filtered) | `local-tests.sh` (when it or a package it depends on changes) | `fork-release.yml` → `core-linux.yml` › test<br>`fork-testing-build.yml` → `core-linux.yml` › test<br>`publish-ios-release.yml` → `swift-packages.yml` › test | `swift-packages.yml` › test |
@@ -71,6 +72,7 @@ Calls that skip a test at run time (`XCTSkip`, Python `skip…`), per file. A ne
 
 | File | Count |
 |---|---|
+| `Packages/StrandCore/Tests/StrandCoreTests/BackupRoundTripBenchTests.swift` | 1 |
 | `Packages/StrandCore/Tests/StrandCoreTests/EnergyRealDataComparisonTests.swift` | 1 |
 | `Packages/StrandCore/Tests/StrandCoreTests/ProjectFeedTests.swift` | 1 |
 | `Packages/StrandCore/Tests/StrandCoreTests/RawHistoryArchiveReplayTests.swift` | 2 |
@@ -79,7 +81,8 @@ Calls that skip a test at run time (`XCTSkip`, Python `skip…`), per file. A ne
 | `Packages/WhoopProtocol/Tests/WhoopProtocolTests/Whoop5RawOpticalTests.swift` | 1 |
 | `Packages/WhoopStore/Tests/WhoopStoreTests/BackupSettingsTests.swift` | 1 |
 | `Packages/WhoopStore/Tests/WhoopStoreTests/CompactPushedStreamsBenchTests.swift` | 1 |
-| `Packages/WhoopStore/Tests/WhoopStoreTests/CompactSampleLayoutBenchTests.swift` | 1 |
+| `Packages/WhoopStore/Tests/WhoopStoreTests/CompactSampleLayoutBenchTests.swift` | 2 |
+| `Packages/WhoopStore/Tests/WhoopStoreTests/HostWriteTrackerTests.swift` | 1 |
 | `StrandTests/AlarmWakeTimeLabellingTests.swift` | 1 |
 | `StrandTests/EnergyRefreshWindowTests.swift` | 3 |
 | `StrandTests/ImportInboxCleanupTests.swift` | 1 |

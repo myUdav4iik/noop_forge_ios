@@ -32,12 +32,21 @@ enum UpstreamMigrationBridge {
         ("v48-ecg-waveform", "v81-ecg-waveform"),
     ]
 
-    /// Records the fork identifiers for already-applied upstream migrations. A no-op on a fresh file,
-    /// on a fork-created store, and on every launch after the first bridged one.
+    /// Fork migrations renamed after they had run on a device under their first name: old → new. Applied
+    /// with `equivalents`, but kept apart from it, because `equivalents` also marks a store as created by
+    /// upstream (`openedFromUpstreamMigrations`) and a renamed fork migration says nothing of the kind.
+    /// `v122-daily-rest-night-facts` was written beside `v122-food-pot-portions` on another branch and
+    /// renumbered after v124 when the two met (2026-12-18).
+    static let renamed: [(old: String, new: String)] = [
+        ("v122-daily-rest-night-facts", "v125-daily-rest-night-facts"),
+    ]
+
+    /// Records the fork identifiers for already-applied upstream migrations and renamed fork migrations. A
+    /// no-op on a fresh file, on a store with neither, and on every launch after the first bridged one.
     static func adopt(_ writer: some DatabaseWriter) throws {
         try writer.write { db in
             guard try db.tableExists("grdb_migrations") else { return }
-            for pair in equivalents {
+            for pair in equivalents + renamed.map({ (upstream: $0.old, fork: $0.new) }) {
                 try db.execute(sql: """
                     INSERT OR IGNORE INTO grdb_migrations(identifier)
                     SELECT ? WHERE EXISTS(SELECT 1 FROM grdb_migrations WHERE identifier = ?)

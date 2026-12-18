@@ -5,6 +5,7 @@ import UserNotifications
 import UIKit
 import StrandAnalytics
 import StrandCore
+import StrandPush
 import StrandTraining
 import WhoopStore
 import WhoopProtocol
@@ -203,6 +204,16 @@ struct StrandiOSApp: App {
             await HevyAutoImportRunner.runIfDue(repo: model.repo)
         })
         HevyAutoImportBackgroundScheduler.schedule()
+        // The nightly store compaction: a VACUUM while the phone charges, when the core finds it worth it
+        // (`StoreCompaction`). Registered before launch finishes and permitted in project.yml, like the others.
+        StoreCompactionBackgroundScheduler.register(store: { [weak model] in
+            await model?.repo.storeHandle()
+        }, syncRunning: { [weak model] in
+            model?.live.backfilling ?? false
+        }, log: { [weak model] line in
+            model?.live.append(log: AppModel.stamped(line))
+        })
+        StoreCompactionBackgroundScheduler.schedule()
         // Phone unlocks and locks, read by the sleep detector as wake.
         PhoneUseRecorder.shared.start(repo: model.repo)
         let bridge = HealthKitBridge(
@@ -233,6 +244,9 @@ struct StrandiOSApp: App {
         }
         NotificationPresenter.shared.onJournalTapped = { [weak services] in
             services?.router.openJournal()
+        }
+        NotificationPresenter.shared.onStressCheckInTapped = { [weak services] in
+            services?.router.openBreathe()
         }
         JournalReminder.refresh()
         // The pull gesture's sources, set once here for the same reason `AppModel.healthWriteBack` is a
@@ -321,8 +335,20 @@ struct StrandiOSApp: App {
         // scenePhase pass below starts the offload and wrote to Health in parallel with it, so a night
         // synced on open only reached Health at the next launch. Weak so the scene owns the bridge's
         // lifetime; the bridge no-ops unless Health was authorized.
+        // Self-hosted push (Experimental, off by default): reads the same store, runs after an offload, on open
+        // and from its own best-effort background refresh. It does nothing while push is not set up.
+        SelfHostedPushRunner.shared.storeProvider = { [weak model] in await model?.repo.storeHandle() }
+        // Food blocks from the agent inbox join the Food page's queue (`FoodBlockInbox`, the app group's defaults),
+        // which the shortcut fills too; the page opens each in the preview. Installing hands over any waiting ones.
+        // A text the queue could not keep (no app-group defaults) stays in the push inbox's own queue (`deferred`).
+        PushFoodInbox.shared.install { text in
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .rejected(reason: "empty") }
+            return FoodBlockInbox.put(text) ? .accepted : .deferred
+        }
+        SelfHostedPushBackgroundScheduler.register()
         model.healthWriteBack = { [weak bridge, weak model] in
             _ = await bridge?.writeBackAfterNewData()
+            await SelfHostedPushRunner.shared.runIfReady()
             // New data is also the moment a workout note or the evening recap may be due (new design only).
             await model?.coach.runForgeNotesInBackground()
             // A night that just arrived takes "last night is missing" back off the page.
@@ -522,6 +548,8 @@ struct StrandiOSApp: App {
                 // AppModel publishes smoothed HR frequently. Keep the alert observer in a zero-sized leaf
                 // so those publishes never invalidate the WindowGroup's full navigation hierarchy.
                 .overlay { ShortcutHealthImportAlertHost(model: model) }
+                // The first launch after an update that copies the raw streams: progress, and the screen kept on.
+                .overlay { StoreMigrationOverlay() }
                 // Bring the watch link up once at launch (WCSession ignores a redundant activate), then
                 // push the first snapshot so a watch that's already on-wrist gets current scores without
                 // waiting for the next foreground. activate() is idempotent + a no-op where WC isn't
@@ -645,6 +673,7 @@ struct StrandiOSApp: App {
                         }
                     )
                     await PlanReconciliationCoordinator.reconcile(repo: model.repo)
+                    await SelfHostedPushRunner.shared.runIfReady()
                     await GoalTrackingStore.shared.refresh(repo: model.repo)
                     await WidgetSnapshot.publish(from: model)
                     // Push the wrist on the SAME refresh as the Home-screen widget so the watch, the
@@ -675,6 +704,7 @@ struct StrandiOSApp: App {
                 // or the next launch to drain it. Re-submitting on the way out costs nothing when
                 // nothing is owed, because it is skipped entirely.
                 if RescoreBackgroundScheduler.isRescoreOwed { RescoreBackgroundScheduler.schedule() }
+                SelfHostedPushBackgroundScheduler.schedule()
                 // #114: capture the LAST in-app live state on the way out so the Home widget matches what
                 // the user just saw — its battery/HR/score otherwise lag to the last FOREGROUND refreshSeq
                 // bump. One reload per app-exit is low-frequency and well within WidgetKit's daily budget.

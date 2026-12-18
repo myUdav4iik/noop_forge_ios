@@ -19,6 +19,8 @@ final class ForgeFoodModel {
     /// (`FoodTargets.dayGoal` does the laying). Kept because the plan pages show where a goal came from.
     private(set) var plannedCalories: FoodTargets.Calories?
     private(set) var baseCalories: FoodTargets.Calories?
+    /// The wearer's fixed calorie goal, read from the core (`CalorieGoal`, D2); nil follows the plan.
+    private(set) var fixedKcal: Double?
     /// The shown day's calorie goal: the diet plan's for that day when there is one (a fasting day has its own),
     /// otherwise the base goal. One resolver for the plate, the figures and the week strip.
     var calories: FoodTargets.Calories? { calories(for: day) }
@@ -35,7 +37,7 @@ final class ForgeFoodModel {
         return FoodTargets.dayGoal(
             planDay: planDay(day).map { .init(calories: $0.calories, macros: $0.macros) },
             planResolved: resolvedWithoutDayContext(day),
-            fixedKcal: d.double(forKey: FoodTargets.Keys.calories), energyPlan: plannedCalories,
+            fixedKcal: fixedKcal, energyPlan: plannedCalories,
             proteinPercent: share(FoodTargets.Keys.proteinPercent, split.protein),
             carbsPercent: share(FoodTargets.Keys.carbsPercent, split.carbs),
             fatPercent: share(FoodTargets.Keys.fatPercent, split.fat))
@@ -114,6 +116,12 @@ final class ForgeFoodModel {
 
     /// Whole meals kept as favourites, most recently used first (2026-11-21).
     private(set) var savedMeals: [FoodSavedMeal] = []
+    /// Pots of meal prep with portions left first, then the most recently changed (plan "Topf aus Zutaten").
+    var pots: [FoodRecipe] = []
+    /// The name of every dish a logged portion can belong to, the hidden single plates' included (`FoodPot.dishNames`).
+    var dishNames: [String: String] = [:]
+    /// The hidden single plates' recipe ids: the diary offers to keep those dishes.
+    var hiddenDishIds: Set<String> = []
     /// Starred foods, for the favourites bar and the stars in the add sheet.
     private(set) var favouriteFoods: [FoodItem] = []
     private(set) var favouriteIds: Set<String> = []
@@ -153,8 +161,6 @@ final class ForgeFoodModel {
     @ObservationIgnored private var strapBurnKcal: Double?
     /// The real burn from completely logged days and the weight trend, or what it still needs (owner, 2026-11-10).
     private(set) var expenditure: DietExpenditure.Outcome?
-    /// The shown day is marked as completely logged.
-    private(set) var dayComplete = false
     /// The way to the goal weight, or holding, from the weight trend.
     private(set) var progress: DietProgress.Progress?
 
@@ -318,7 +324,7 @@ final class ForgeFoodModel {
     }
 
     /// Bumped on every successful add, so the page can answer it with a tap of haptics.
-    private(set) var savedRevision = 0
+    var savedRevision = 0
 
     func load(repo: Repository, profile: UserProfile) async {
         guard let store = await repo.storeHandle() else { return }
@@ -333,7 +339,9 @@ final class ForgeFoodModel {
                                            formulaTdeeKcal: energy.formulaTdee(profile: profile),
                                            dailyDeltaKcal: energy.targetDailyKcal)
         plannedCalories = planned
-        baseCalories = FoodTargets.calories(fixedKcal: UserDefaults.standard.double(forKey: FoodTargets.Keys.calories), plan: planned)
+        // The fixed goal lives in the core; the value this phone kept before is handed over the first time (D2).
+        fixedKcal = await CalorieGoal.read(store: store, adopting: UserDefaults.standard.double(forKey: FoodTargets.Keys.calories))
+        baseCalories = FoodTargets.calories(fixedKcal: fixedKcal, plan: planned)
         person = DietPerson(weightKg: profile.weightKg, heightCm: profile.heightCm > 0 ? profile.heightCm : nil,
                             age: profile.age > 0 ? Int(profile.age) : nil,
                             male: profile.sex.lowercased() == "male" ? true : profile.sex.lowercased() == "female" ? false : nil)
@@ -368,7 +376,7 @@ final class ForgeFoodModel {
         let today = Repository.localDayKey(.now)
         let from = Repository.localDayKey(Calendar.current.date(byAdding: .day, value: -(DietExpenditure.windowDays - 1),
                                                                 to: .now) ?? .now)
-        let complete = (try? await store.foodCompleteDays(from: from, to: today)) ?? []
+        let complete = await FoodDayComplete.days(store: store, from: from, to: today, today: today)
         // What the energy plan counts per day: a typed day value or an import wins over the food log there, so it
         // does here too (one intake per day, wherever it is read).
         let intake = (await NutritionReads.nutritionByDay(store: store, from: from, to: today))
@@ -518,22 +526,6 @@ final class ForgeFoodModel {
         }
     }
 
-    /// Marks the shown day as completely logged, or takes it back; only marked days count toward the real burn.
-    ///
-    /// The mark follows the STORE, not the tap. It used to be set either way, so a write the store
-    /// refused left the day looking marked while the burn kept counting it as incomplete, and the
-    /// disagreement only showed on the next read.
-    func setDayComplete(_ complete: Bool, repo: Repository) async {
-        guard let store = await repo.storeHandle() else { return }
-        if (try? await store.setFoodDayComplete(day, complete)) != nil {
-            dayComplete = complete
-        } else {
-            dayComplete = ((try? await store.foodCompleteDays(from: day, to: day)) ?? []).contains(day)
-        }
-        await loadTracker(repo: repo, store: store)
-        resolvePlan()
-    }
-
     /// Switches what the plan's usual burn comes from. The weekly adjustments so far start again at zero, since
     /// they corrected a gap the new figure already contains.
     func setBurnSource(_ source: DietPlan.BurnSource, repo: Repository) async {
@@ -561,10 +553,9 @@ final class ForgeFoodModel {
         await reload(store: store)
     }
 
-    private func reload(store: WhoopStore) async {
+    func reload(store: WhoopStore) async {
         summary = await FoodLog.day(store: store, day)
         publishWidget()
-        dayComplete = ((try? await store.foodCompleteDays(from: day, to: day)) ?? []).contains(day)
         await resolveGroups(store: store)
         await findHabit(store: store)
         await loadFavourites(store: store)
@@ -746,9 +737,12 @@ final class ForgeFoodModel {
         return kept
     }
 
+    /// Deletes entries. An entry of a pot portion takes its whole portion with it, which goes back to the pot (N1):
+    /// a portion is one dish, logged and removed as one.
     func delete(_ entries: [FoodLogEntry], repo: Repository) async {
         guard let store = await repo.storeHandle() else { return }
-        await FoodHealthSync.removed(await FoodLog.delete(store: store, ids: entries.map(\.id)))
+        await FoodHealthSync.removed(await FoodPot.delete(store: store, ids: entries.map(\.id)))
+        await loadPots(store: store)
         await reload(store: store)
     }
 
@@ -764,7 +758,9 @@ final class ForgeFoodModel {
     func makeRecipe(name: String, from entries: [FoodLogEntry], servings: Double, repo: Repository) async -> Bool {
         guard let store = await repo.storeHandle(),
               let recipe = FoodLog.recipe(name: name, from: entries, servings: servings) else { return false }
-        return (try? await store.saveFoodRecipe(recipe)) ?? false
+        let saved = (try? await store.saveFoodRecipe(recipe)) ?? false
+        await loadPots(store: store)
+        return saved
     }
 
     func setFavourite(_ item: FoodItem, on: Bool, repo: Repository) async {
@@ -778,6 +774,7 @@ final class ForgeFoodModel {
 
     private func loadFavourites(store: WhoopStore) async {
         savedMeals = (try? await store.foodMeals()) ?? []
+        await loadPots(store: store)
         favouriteFoods = await FoodLibrary.favourites(store: store)
         favouriteIds = Set(((try? await store.foodFavourites()) ?? []).map(\.foodId))
         let recent = await FoodLibrary.recents(store: store, limit: 60)

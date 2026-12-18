@@ -21,8 +21,12 @@ public enum NoopMetrics {
     public static let heroGap: CGFloat = 32
     /// The part of [heroGap] that sits directly under the hero card on iOS; the rest is the tile area's
     /// own top padding, so a card that brings its own room (the day's hint) lands inside the gap.
-    public static let heroGapUnderCard: CGFloat = 12
+    public static let heroGapUnderCard: CGFloat = 20
     public static let screenPadding: CGFloat = 16
+    /// Today's side margin and the room between its tiles (owner 2026-12-09): wider than an ordinary page, so the
+    /// tiles sit smaller on the picture behind them and the page reads calm rather than packed.
+    public static let todayMargin: CGFloat = 22
+    public static let todayTileGap: CGFloat = 16
     public static let tileHeight: CGFloat = 96   // Design Reset: tighter metric tile
     // Key Metrics grid: one fixed height every tile snaps to, so a sparkline-and-caption tile and a
     // plain value tile read the same. maxHeight: .infinity can't equalise them inside a LazyVGrid (the

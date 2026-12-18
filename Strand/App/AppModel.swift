@@ -414,6 +414,7 @@ final class AppModel: ObservableObject {
         // app session, so there's no retain-cycle risk worth a weak dance here. (Sleep overhaul §2.5.)
         let analysisHost = AppAnalysisHost()
         analysisHost.diagnosticSink = { [live] line, domain in live.append(log: line, domain: domain) }
+        analysisHost.passFinishedSink = { [repo] in repo.noteAnalysisPassFinished() }
         self.intelligence = IntelligenceEngine(repo: repo, profile: profile, deviceId: deviceId, host: analysisHost)
         // Workouts & GPS test mode (Test Centre): wire the Repository (auto-detect inputs/why + cross-source
         // dedup decisions) and the GPS recorder (fix-progress) tagged sinks to the SAME shareable strap log.
@@ -476,6 +477,8 @@ final class AppModel: ObservableObject {
         // firmware pushes STRAP_DRIVEN_ALARM_EXECUTED). Gated on enabled inside applySmartAlarm.
         live.onSmartAlarmFired = { [weak self] in
             guard let self, self.behavior.smartAlarmEnabled else { return }
+            // The quiet hours it rang in end now (`QuietHours.isAlertQuiet`, PR #124), as on Android.
+            QuietHoursReader.recordSmartAlarm()
             // PR #577 (iOS): mirror the strap's wake buzz to a local notification so a phone-in-pocket
             // user still gets woken; no-op on macOS / when wrist alerts are off.
             AppModel.postSmartAlarm()
@@ -1973,6 +1976,7 @@ final class AppModel: ObservableObject {
         guard decision.shouldNudge else { return }
         if canBuzz { buzz(loops: UInt8(clamping: decision.buzzLoops)) }
         stressNudgeCenter.present(fastRMSSD: decision.fastRMSSD, baselineRMSSD: decision.baselineRMSSD)
+        Self.postStressCheckIn()
         live.append(log: "Stress check-in , HRV dipped while still")
     }
 
@@ -2494,7 +2498,7 @@ final class AppModel: ObservableObject {
     /// Requires a bonded connection , no-op otherwise (the command characteristic is gated on bond).
     /// For a user-facing "buzz the strap now" action use `buzzStrapOnce()` instead (#921).
     func buzz(loops: UInt8 = 2) {
-        ble.send(.runHapticsPattern, payload: [2, loops, 0, 0, 0])
+        ble.buzz(pulses: Int(loops))
     }
 
     /// #haptics (#1115): an IN-SESSION cue buzz, GATED by its per-event `HapticPrefs` toggle (default-off /
@@ -2568,6 +2572,43 @@ final class AppModel: ObservableObject {
         AlertInbox.post(.smartAlarm, title: String(localized: "Smart alarm"), message: body)
         #if os(iOS)
         postWristAlert(identifier: "smart-alarm-wake", title: String(localized: "Smart alarm"), body: body)
+        #endif
+    }
+
+    /// The stress check-in's phone notification; a newer check-in replaces it.
+    nonisolated static let stressCheckInNotificationId = "stress-check-in"
+
+    /// Post the phone notification for a stress check-in, with the words Android's `StressCheckInNotifier` uses,
+    /// so a dip noticed while the phone is in a pocket still reaches the wearer. Not inside the quiet hours
+    /// (`QuietHoursReader`), and only when notifications are already allowed (no system prompt). Its own switch is the
+    /// automatic check-in the detector already asked; the wrist-alerts master governs the strap buzz, not this.
+    /// No-op on macOS, where the check-in card is on screen.
+    static func postStressCheckIn(at date: Date = Date()) {
+        #if os(iOS)
+        guard !QuietHoursReader.isQuiet(date) else { return }
+        let identifier = stressCheckInNotificationId
+        let title = String(localized: "Stress check-ins")
+        let body = String(localized: "Your HRV dipped while you were still. Want a minute to breathe?")
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            // Quiet (provisional) permission delivers too, as NOOP's other reminders do.
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: break
+            default: return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
+        }
+        #endif
+    }
+
+    /// Takes the stress check-in's notification away once the wearer answered the card (Android cancels it there too).
+    static func clearStressCheckIn() {
+        #if os(iOS)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [stressCheckInNotificationId])
         #endif
     }
 
@@ -2895,16 +2936,25 @@ final class AppModel: ObservableObject {
             Self.cancelSmartAlarmBackupNotification()
             return
         }
-        guard let next = Self.nextSmartAlarmDate(minutes: behavior.smartAlarmMinutes,
-                                                 weekdays: behavior.smartAlarmWeekdays,
-                                                 overrides: overrides) else {
-            // No enabled weekday in the next week (only possible from a corrupted set) , disarm rather
-            // than arm a misleading time the user never asked for.
+        // One resolver for the arm and every screen that states it (`NextStrapAlarm`). `willArm` stays true here:
+        // `armStrapAlarm` makes the 5/MG decision itself and logs it.
+        let resolved = NextStrapAlarm.resolve(enabled: true, willArm: true, minutes: behavior.smartAlarmMinutes,
+                                              weekdays: behavior.smartAlarmWeekdays, overrides: overrides,
+                                              followsPhone: behavior.smartAlarmFollowsPhone,
+                                              phoneAlarmEpoch: behavior.phoneAlarmEpoch, from: Date())
+        guard let next = resolved.fire else {
+            // No enabled weekday in the next week (only possible from a corrupted set), or "use the phone's
+            // alarm" is on and the phone has none: disarm rather than arm a time the user never asked for.
             ble.disableStrapAlarm()
             Self.cancelSmartAlarmBackupNotification()
             return
         }
         ble.armStrapAlarm(at: next)
+        // Following the phone alarm, the phone itself rings at that time; a backup notification would ring twice.
+        if resolved.source == .phone {
+            Self.cancelSmartAlarmBackupNotification()
+            return
+        }
         // Replace (remove + re-add by stable identifier) on every re-arm so the backup never stacks.
         // The log sink hops to the main actor because the auth check completes off-main and LiveState is
         // @MainActor - the same Task hop the importTraceSink uses.
@@ -2995,6 +3045,11 @@ final class AppModel: ObservableObject {
             return
         }
         lastDoubleTapAt = now
+        // A running "until tapped" alert takes the tap (PR #124): it stops, and nothing else runs.
+        if ble.tapStopsWristRepeat() {
+            live.append(log: Self.stamped("Double-tap → stopped the repeating wrist alert"))
+            return
+        }
         if let override = strapDoubleTapOverride {
             live.append(log: Self.stamped("Double-tap → strength session: next set"))
             override()

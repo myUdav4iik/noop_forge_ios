@@ -4,6 +4,7 @@ import Charts
 import StrandDesign
 import StrandAnalytics
 import WhoopStore
+import StrandCore
 
 /// Routes that only exist in the redesign. Registered on the redesign's tab stacks next to `TabRoute`.
 enum ForgeRoute: Hashable {
@@ -82,7 +83,6 @@ struct ForgeChargeDetailView: View {
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachFeatureEnabled = false
     @State private var rest: Double?
     @State private var scrolledPast = false
-    @State private var rowWidth: CGFloat = 0
 
     private var todayKey: String { Repository.logicalDayKey(Date()) }
     private var displayDay: DailyMetric? {
@@ -94,9 +94,10 @@ struct ForgeChargeDetailView: View {
     /// The row the ring shows: today's own, else the carried last-scored night.
     private var row: DailyMetric? {
         let calibrating: Bool = { if case .calibrating = display { return true } else { return false } }()
-        return TodayView.lastScoredRecoveryDay(days: repo.days, selectedDayKey: todayKey, isToday: true,
-                                               todayScored: displayDay?.recovery != nil,
-                                               isCalibrating: calibrating) ?? displayDay
+        // Never a night from before a recalibration, as the ring's own carry (`TodaySnapshot.recalibrationFloor`).
+        return CarriedRecovery.lastScored(days: repo.days, selectedDayKey: todayKey, isToday: true,
+                                          todayScored: displayDay?.recovery != nil, isCalibrating: calibrating,
+                                          notBefore: TodaySnapshot.storedRecalibrationFloor()) ?? displayDay
     }
 
     /// Why Charge is still empty: the first-week line while the first week is learning, else the baseline's progress.

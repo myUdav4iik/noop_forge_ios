@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import AppIntents
+import StrandAnalytics
 
 /// Queue of actions requested by an App Intent while the app may be suspended. Intents can't reach
 /// into the running `AppModel` directly (BLE only lives in the foreground app), so they enqueue here
@@ -88,6 +89,76 @@ struct BuzzStrapIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         PendingIntents.append(.buzz)
         return .result()
+    }
+}
+
+/// "Use the phone's alarm" on an iPhone: apps cannot read the Clock app's alarms, so a personal Shortcuts automation
+/// reads them ("Get All Alarms") and hands the time over here. The time is turned into the moment it means by the core
+/// (`PhoneAlarmFollow.epoch(forShortcutTime:)`) and stored; the strap is armed from the one resolver the Alarms screen
+/// and Today read (`NextStrapAlarm`). Runs inside NOOP's own process without opening it, like Sync Strap; when NOOP is
+/// not running yet, the stored time is armed at the next connect.
+enum StrapAlarmShortcut {
+    @MainActor
+    static func store(_ epoch: Int?) {
+        if let model = AppModel.shared {
+            model.behavior.phoneAlarmEpoch = epoch
+            model.applySmartAlarm()
+        } else if let epoch {
+            UserDefaults.standard.set(epoch, forKey: BehaviorStore.phoneAlarmEpochKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: BehaviorStore.phoneAlarmEpochKey)
+        }
+    }
+
+    /// Setting up the automation is the wearer's choice to follow the phone alarm, so handing a time over turns
+    /// "Use the phone's alarm" on; clearing leaves the switch alone.
+    @MainActor
+    static func turnOnFollowing() {
+        if let model = AppModel.shared {
+            model.behavior.smartAlarmFollowsPhone = true
+        } else {
+            UserDefaults.standard.set(true, forKey: BehaviorStore.followsPhoneKey)
+        }
+    }
+}
+
+enum StrapAlarmShortcutError: Error, CustomLocalizedStringResourceConvertible {
+    case unreadableTime
+    var localizedStringResource: LocalizedStringResource {
+        "NOOP couldn't read that alarm time."
+    }
+}
+
+/// Hand the phone alarm's time to NOOP, so the strap buzzes then.
+struct SetStrapAlarmIntent: AppIntent {
+    static let title: LocalizedStringResource = "Set Strap Alarm"
+    static let description = IntentDescription("Set the time your strap buzzes, from your phone's alarm. Turns on \"Use the phone's alarm\" in NOOP's Alarms.")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Alarm time")
+    var time: Date
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let epoch = PhoneAlarmFollow.epoch(forShortcutTime: time, now: Date()) else {
+            throw StrapAlarmShortcutError.unreadableTime
+        }
+        StrapAlarmShortcut.turnOnFollowing()
+        StrapAlarmShortcut.store(epoch)
+        return .result(dialog: "Strap alarm set.")
+    }
+}
+
+/// Tell NOOP the phone has no alarm, so the strap stays quiet.
+struct ClearStrapAlarmIntent: AppIntent {
+    static let title: LocalizedStringResource = "Clear Strap Alarm"
+    static let description = IntentDescription("Tell NOOP there is no phone alarm, so the strap stays quiet.")
+    static let openAppWhenRun = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        StrapAlarmShortcut.store(nil)
+        return .result(dialog: "Strap alarm cleared.")
     }
 }
 
@@ -179,6 +250,24 @@ struct OpenGoalsIntent: AppIntent {
     }
 }
 
+/// "Log food from text" (plan "Topf aus Zutaten", Q9): a food block from a chat app, handed to NOOP from the share
+/// sheet or a Shortcuts automation. The app opens on the Food page with the block in its preview; nothing is logged
+/// before the preview says so (a sure block only with the wearer's switch on).
+struct LogFoodTextIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log Food from Text"
+    static let description = IntentDescription("Open a pre-formatted food block from your AI app in NOOP's food preview.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "Food block")
+    var text: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        FoodBlockInbox.put(text)
+        return .result()
+    }
+}
+
 /// Surfaces NOOP's intents to Siri, Spotlight, and the Shortcuts gallery without any user setup.
 struct NOOPShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
@@ -213,6 +302,10 @@ struct NOOPShortcuts: AppShortcutsProvider {
                     phrases: ["Open my goals in \(.applicationName)", "Show my \(.applicationName) goals"],
                     shortTitle: "Open Goals",
                     systemImageName: "target")
+        AppShortcut(intent: LogFoodTextIntent(),
+                    phrases: ["Log food from text in \(.applicationName)"],
+                    shortTitle: "Log Food from Text",
+                    systemImageName: "text.badge.plus")
         // The automatic backup a Shortcuts automation can run (Discord 2026-11-14): the file goes where the
         // next step saves it.
         AppShortcut(intent: BackupDataIntent(),

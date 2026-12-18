@@ -2623,15 +2623,48 @@ extension WhoopStore {
                 )
                 """)
         }
-        // v122-daily-rest-night-facts (AI-40, fork): the three night facts the Rest score charges since
+        // Pots (fork, 2026-12-16, plan "Topf aus Zutaten"): a recipe keeps how many of its portions are left, so a
+        // meal-prep pot counts down as its portions are logged, and every ingredient entry of one logged portion
+        // carries that portion's id, so two portions of one pot stay apart and a portion is removed as a whole.
+        // Wearer input, two nullable columns; recipes and entries saved before read nil (a full pot, no portion).
+        // Analysis migration required: no.
+        migrator.registerMigration("v122-food-pot-portions") { db in
+            try db.execute(sql: "ALTER TABLE foodRecipe ADD COLUMN servingsLeft REAL")
+            try db.execute(sql: "ALTER TABLE foodLogEntry ADD COLUMN portionId TEXT")
+            try db.create(index: "idx_foodLogEntry_portionId", on: "foodLogEntry", columns: ["portionId"])
+            try db.create(index: "idx_foodLogEntry_recipeId", on: "foodLogEntry", columns: ["recipeId"])
+        }
+        // Wearer settings both platforms read and write through the core, keyed by their canonical names: one place,
+        // carried by the database in every backup. First the fixed calorie goal ("food.goal.kcal", owner decision
+        // 2026-12-16, D2), which day completeness falls back on. Analysis migration required: no.
+        migrator.registerMigration("v123-core-settings") { db in
+            try db.create(table: "coreSetting") { t in
+                t.column("key", .text).primaryKey()
+                t.column("value", .double).notNull()
+            }
+        }
+        // A single plate from a food block is kept as a recipe the lists leave out (owner decision 2026-12-16): one
+        // named dish in the diary and in Health, until the wearer keeps it. Wearer input. Analysis migration
+        // required: no.
+        migrator.registerMigration("v124-food-recipe-hidden") { db in
+            try db.execute(sql: "ALTER TABLE foodRecipe ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+        }
+        // v125-daily-rest-night-facts (fork): the three night facts the Rest score charges since
         // 2026-12-16, stored on the day so every screen that rebuilds Rest from the row scores what the pass
         // scored: long wake bouts, minutes to the first sleep, and the sparse-motion staging flag. Nullable,
         // no backfill: an older or imported row reads nil and is charged nothing until it is scored again.
-        migrator.registerMigration("v122-daily-rest-night-facts") { db in
+        // First written as `v122-daily-rest-night-facts` on a branch beside v122-food-pot-portions, and run
+        // under that name on a device; `UpstreamMigrationBridge.renamed` records this name for such a store,
+        // and the body adds only the columns a store lacks, so it is safe either way.
+        migrator.registerMigration("v125-daily-rest-night-facts") { db in
+            let existing = Set(try db.columns(in: "dailyMetric").map(\.name))
+            let wanted: [(String, Database.ColumnType)] = [
+                ("longWakes", .integer), ("sleepOnsetMin", .double), ("stagingSparse", .boolean),
+            ]
+            let missing = wanted.filter { !existing.contains($0.0) }
+            guard !missing.isEmpty else { return }
             try db.alter(table: "dailyMetric") { t in
-                t.add(column: "longWakes", .integer)
-                t.add(column: "sleepOnsetMin", .double)
-                t.add(column: "stagingSparse", .boolean)
+                for (name, type) in missing { t.add(column: name, type) }
             }
         }
         return migrator

@@ -83,6 +83,7 @@ struct ForgeVitalBandRow: View {
     let band: VitalReadout.UsualBand?
     /// "from 3 Dec" when the value is not from last night.
     let recencyLine: String?
+    var isAlert = false
 
     private var value: Double? { reading.value }
 
@@ -90,14 +91,15 @@ struct ForgeVitalBandRow: View {
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
                 Text(ForgeHealthView.plainLabel(reading))
-                    .font(.system(.subheadline, weight: .medium)).foregroundStyle(ForgeColor.secondary)
+                    .font(isAlert ? .headline : .system(.subheadline, weight: .medium))
+                    .foregroundStyle(isAlert ? ForgeColor.text : ForgeColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 if let recencyLine {
                     Text(recencyLine).font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.tertiary).lineLimit(1)
                 }
                 if let verdict {
-                    Text(verdict.word)
+                    Text(verbatim: verdict.word)
                         .font(.system(.caption, weight: .semibold))
                         .foregroundStyle(verdict.inside ? ForgeColor.chargeInk : ForgeColor.effortInk)
                         .padding(.horizontal, NoopMetrics.space2).padding(.vertical, NoopMetrics.spaceHalf)
@@ -117,7 +119,10 @@ struct ForgeVitalBandRow: View {
                 let placed = ForgeToday.place(value, low: band.low, high: band.high)
                 ForgeUsualBandTrack(position: placed.position, band: placed.band,
                                     usual: band.usualPosition(onTrack: placed.band),
-                                    inside: band.isInside)
+                                    inside: band.isInside, usesAccent: isAlert)
+            }
+            if let recencyLine, isAlert {
+                Text(recencyLine).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
             }
         }
         .padding(.vertical, NoopMetrics.space3)
@@ -125,18 +130,25 @@ struct ForgeVitalBandRow: View {
         .accessibilityLabel(Text(verbatim: accessibilityText))
     }
 
+    private func verdictInk(_ inside: Bool) -> Color {
+        if isAlert { return ForgeColor.text }
+        return inside ? ForgeColor.chargeInk : ForgeColor.effortInk
+    }
+
     /// One word on the card, read before the number: inside the band is normal, outside it says which side.
     /// The same `isInside` the dot's colour reads, so the word and the dot cannot disagree.
-    private var verdict: (word: LocalizedStringKey, inside: Bool)? {
-        guard let band, let value else { return nil }
-        if band.isInside { return ("Normal", true) }
+    private var verdict: (word: String, inside: Bool)? {
+        guard let band, let value else {
+            return isAlert ? (String(localized: "Outside range"), false) : nil
+        }
+        if band.isInside { return (String(localized: "Normal"), true) }
         let above = value > (band.usual ?? (band.low + band.high) / 2)
-        return (above ? "Higher" : "Lower", false)
+        return (above ? String(localized: "Higher") : String(localized: "Lower"), false)
     }
 
     /// "+4 bpm vs usual", "Right at your usual", or the typical range while there is no usual yet.
     private var deviationText: String {
-        guard let band, let value else { return reading.stateText }
+        guard let band, let value else { return isAlert ? "" : reading.stateText }
         let fahrenheit = reading.key == "skin" && ForgeToday.readerTemperatureUnit == .fahrenheit
         if let offset = band.offset(of: value) {
             let shown = fahrenheit ? offset * 9 / 5 : offset
@@ -161,9 +173,9 @@ struct ForgeVitalBandRow: View {
     private var accessibilityText: String {
         let label = ForgeHealthView.plainLabel(reading)
         guard let value else { return label }
-        var parts = [label, "\(reading.format(value)) \(reading.unit)", deviationText, reading.stateText]
+        var parts = [label, "\(reading.format(value)) \(reading.unit)", deviationText, verdict?.word ?? reading.stateText]
         if let recencyLine { parts.append(recencyLine) }
-        return parts.joined(separator: ", ")
+        return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// Whole numbers for heart figures and blood oxygen, one decimal for breathing and skin temperature.
@@ -190,6 +202,7 @@ struct ForgeUsualBandTrack: View {
     /// The usual on the same track, when there is one.
     var usual: Double? = nil
     let inside: Bool
+    var usesAccent = false
 
     var body: some View {
         ForgeMeasuredTrack(position: position, band: band, usual: usual,

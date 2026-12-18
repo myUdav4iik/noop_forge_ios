@@ -1,8 +1,7 @@
 import SwiftUI
 import StrandDesign
 
-/// The building blocks of the new design's Settings: large round cards whose rows are a dark symbol tile, a
-/// name with its info symbol directly behind it and the control at the end. No explanation sits on the page.
+/// The dimensions for settings rows, their glyph column and their controls.
 enum SettingsListMetrics {
     static let tile: CGFloat = 30
     static let gap: CGFloat = 13
@@ -70,6 +69,7 @@ struct SettingsTile: View {
     let icon: SettingsIcon
     var size: CGFloat = SettingsListMetrics.tile
     @Environment(\.settingsTint) private var pageTint
+    @AppStorage(AppleInspiredColorsPrefs.enabledKey) private var colouredIcons = AppleInspiredColorsPrefs.defaultEnabled
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
@@ -190,6 +190,9 @@ private struct SettingsRows: _VariadicView_UnaryViewRoot {
 
 /// One inset group of settings rows.
 struct SettingsList<Content: View>: View {
+    @AppStorage(CardAppearancePrefs.opacityKey) private var opacityPercent = CardAppearancePrefs.defaultPercent
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -252,32 +255,33 @@ struct SettingsListGroup<Content: View>: View {
     }
 }
 
-/// A short choice as one capsule: every option in sight, the chosen one filled with the row's colour.
+/// A short choice as one capsule, with the selected option outlined in the app accent.
 struct SettingsSegments<Value: Hashable>: View {
     let options: [(value: Value, label: Text)]
     @Binding var selection: Value
-    var tint: Color
-
     @Namespace private var pill
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.value) { option in
                 let selected = option.value == selection
                 Button {
-                    withAnimation(.snappy(duration: 0.22)) { selection = option.value }
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { selection = option.value }
                 } label: {
                     option.label
                         .font(.system(.subheadline, weight: selected ? .semibold : .regular))
-                        .foregroundStyle(selected ? Color.black.opacity(0.85) : StrandPalette.textSecondary)
+                        .foregroundStyle(selected ? StrandPalette.textPrimary : StrandPalette.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background {
                             if selected {
-                                Capsule().fill(tint).matchedGeometryEffect(id: "pill", in: pill)
+                                Capsule().fill(NoopVisualStyle.surfaceTop)
+                                    .overlay { Capsule().strokeBorder(StrandPalette.accent) }
+                                    .matchedGeometryEffect(id: "pill", in: pill)
                             }
                         }
                         .contentShape(Capsule())
@@ -286,7 +290,7 @@ struct SettingsSegments<Value: Hashable>: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(3)
+        .padding(NoopMetrics.spaceHalf)
         .frame(height: SettingsListMetrics.segmentHeight)
         .background(Capsule().fill(Color.primary.opacity(0.08)))
         .opacity(isEnabled ? 1 : 0.55)
@@ -303,13 +307,11 @@ struct SettingsChoiceRow<Value: Hashable, Classic: View>: View {
     @Binding var selection: Value
     @ViewBuilder let classic: Classic
 
-    @Environment(\.settingsTint) private var pageTint
-
     var body: some View {
         if NoopVisualStyle.skin == .forge {
             VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                 SettingsRowLabel(icon: icon, title: Text(title), info: info)
-                SettingsSegments(options: options, selection: $selection, tint: icon.subjectColor ?? pageTint)
+                SettingsSegments(options: options, selection: $selection)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(Text(title))
             }

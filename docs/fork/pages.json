@@ -291,6 +291,14 @@
       "ios": {"status": "opens", "launch": "route:sub-backupsync", "aliases": ["route:backup", "route:more-backupsync"]}
     },
     {
+      "id": "sub-selfhostedpush",
+      "title": "Self-hosted push",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-selfhostedpush", "aliases": ["route:selfhostedpush", "route:more-selfhostedpush"]}
+    },
+    {
       "id": "sub-storage",
       "title": "Storage",
       "group": "settings",

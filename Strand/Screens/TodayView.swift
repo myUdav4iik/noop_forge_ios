@@ -829,10 +829,8 @@ struct TodayView: View {
     /// scores) is preserved unchanged. Pure + unit-testable. Mirror EXACTLY in Kotlin.
     static func freshRestScore(todayValue: Double?, lastDay: String?, lastValue: Double?,
                                isTodaySelected: Bool, todayKey: String) -> Double? {
-        if let v = todayValue { return v }
-        guard isTodaySelected, let lastDay, let lastValue,
-              !isCarryStale(priorDayKey: lastDay, todayKey: todayKey) else { return nil }
-        return lastValue
+        TodaySnapshot.freshRest(todayValue: todayValue, lastDay: lastDay, lastValue: lastValue,
+                                isTodaySelected: isTodaySelected, todayKey: todayKey)
     }
 
     /// #1164/#2012 — should today's Rest be MARKED provisional? When the strap has banked records not yet
@@ -1192,35 +1190,6 @@ struct TodayView: View {
 
     private func buildDerived() -> TodayDerived {
         TodayDerived(readiness: computeReadiness(), calibration: computeCalibration())
-    }
-
-    /// Synthesis-card copy while the recovery baseline calibrates; nil otherwise. Built as
-    /// LocalizedStringKey literals so the String Catalog picks up the %lld patterns.
-    private var calibrationStatus: LocalizedStringKey? {
-        recoveryCalibration == nil ? nil : "Calibrating"
-    }
-    private var calibrationDetail: LocalizedStringKey? {
-        guard let n = recoveryCalibration else { return nil }
-        // #612: if the baseline aged out silently — connected, but no new night for > staleDays — say WHY
-        // it's calibrating instead of only "learning your baseline". The honest calibrating state is correct;
-        // this attaches its reason. `stale` is always > staleDays (14) here, so the copy is always plural.
-        if let stale = Baselines.nightsSinceNewestValidNight(dayKeys: repo.days.map(\.day),
-                                                             nightlyHrv: repo.days.map(\.avgHrv),
-                                                             today: Repository.logicalDayKey(Date())),
-           stale > Baselines.staleDays {
-            return "No new nights from your strap for \(stale) days. Check it's connected and saving data."
-        }
-        // #612 covers a TOTAL drought (nothing valid for staleDays). The common shape is the other one:
-        // nights arriving, most of them empty — five days in with three HRV-less nights sits at "2 of 4"
-        // with no reason given, which reads as a stuck counter. Name the missing nights so the wearer has
-        // something to act on instead of something to wait for.
-        let cov = Baselines.recentHrvCoverage(dayKeys: repo.days.map(\.day),
-                                              nightlyHrv: repo.days.map(\.avgHrv),
-                                              today: Repository.logicalDayKey(Date()))
-        if cov.missing > 0, cov.observed > 0 {
-            return "Learning your baseline, \(n) of \(Baselines.minNightsSeed) nights. \(cov.missing) of the last \(cov.observed) nights recorded no HRV. Check the strap is worn overnight and syncing."
-        }
-        return "Learning your baseline, \(n) of \(Baselines.minNightsSeed) nights."
     }
 
     /// The iOS tab is already labelled "Today", and "Control Center" collides with the OS feature of
@@ -2493,10 +2462,9 @@ struct TodayView: View {
         }
     }
 
-    /// String twins of `calibrationStatus` / `calibrationDetail`. The originals are `LocalizedStringKey`,
-    /// which a `MomentumMessage` cannot carry — its strings arrive already localized so the pure feed
-    /// stays free of a catalog. The literals are IDENTICAL, so both forms resolve to the same catalog
-    /// entries and no new translation work is created.
+    /// The steps-calibration status and detail as plain strings: a `MomentumMessage` cannot carry a
+    /// `LocalizedStringKey`, so its strings arrive already localized and the pure feed stays free of a
+    /// catalog.
     private var calibrationStatusText: String? {
         recoveryCalibration == nil ? nil : String(localized: "Calibrating")
     }
@@ -4073,7 +4041,7 @@ struct TodayView: View {
         case .restingHr:   return .metricSourced(key: "rhr", source: "my-whoop")
         case .bloodOxygen: return .metricSourced(key: "spo2", source: "my-whoop")
         case .respiratory: return .metricSourced(key: "resp_rate", source: "apple-health")
-        case .steps:       return .metricSourced(key: "steps", source: "apple-health")
+        case .steps:       return .metricSourced(key: "steps", source: MetricCatalog.combinedStepsSource)
         case .weight:      return .weight
         case .calories:    return .energy
         case .skinTemp:    return .metricSourced(key: "skin_temp", source: "my-whoop")

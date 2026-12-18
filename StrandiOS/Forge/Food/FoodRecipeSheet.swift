@@ -1,14 +1,17 @@
 #if os(iOS)
 import SwiftUI
 
-/// Save a meal's foods as a recipe: a name and how many servings they make.
+/// Save a meal's foods as a recipe: a name and how many servings they make. When the foods went into a pot of meal
+/// prep, they can become the pot instead (`FoodPot.split`): they leave the day and each portion is logged later as
+/// its share of every ingredient (plan "Topf aus Zutaten", the second way).
 struct FoodRecipeSheet: View {
     let batch: FoodEntryBatch
     let model: ForgeFoodModel
     @EnvironmentObject private var repo: Repository
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var servings = 1
+    @State private var servings = 1.0
+    @State private var asPot = false
 
     var body: some View {
         NavigationStack {
@@ -34,11 +37,30 @@ struct FoodRecipeSheet: View {
         // The Nutrition tab's own ink for Save and Cancel (one colour per place, review 2026-11-28).
         .tint(ForgeSection.nutrition.accent)
         .presentationDetents([.medium])
+        .onAppear(perform: suggestName)
+    }
+
+    /// A single plate's dish brings its own name.
+    private func suggestName() {
+        guard name.isEmpty, let id = batch.entries.first?.recipeId, let dish = model.dishNames[id] else { return }
+        name = dish
     }
 
     private func cancel() { dismiss() }
     private func save() {
-        Task { _ = await model.makeRecipe(name: name, from: batch.entries, servings: Double(servings), repo: repo); dismiss() }
+        Task {
+            // A single plate's dish is kept as itself (`FoodPot.keepDish`); anything else takes the usual way.
+            if await model.keepDish(batch.entries, name: name, servings: servings, repo: repo) {
+                dismiss()
+                return
+            }
+            if asPot {
+                _ = await model.split(batch.entries, name: name, servings: servings, repo: repo)
+            } else {
+                _ = await model.makeRecipe(name: name, from: batch.entries, servings: servings, repo: repo)
+            }
+            dismiss()
+        }
     }
 }
 #endif

@@ -270,7 +270,7 @@ struct StudioSwapSheet: View {
                     ForEach(options, id: \.id) { e in
                         Button { pick(e.id) } label: {
                             HStack {
-                                Text(e.title).foregroundStyle(ForgeColor.text)
+                                Text(ExerciseNameText.title(e)).foregroundStyle(ForgeColor.text)
                                 Spacer()
                                 Image(systemName: "arrow.left.arrow.right").foregroundStyle(ForgeSection.training.accent)
                             }

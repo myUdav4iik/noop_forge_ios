@@ -598,6 +598,24 @@ struct ForgeTodayView: View {
         .accessibilityHint(Text("Back to the rings"))
     }
 
+    /// The colour a ring is drawn in by the living style: Charge in the colour of its band, Effort and Rest in their
+    /// own. The rings and the pinned bar both read it here, so a dot can never name a score in another colour than
+    /// its ring (the bar used the fixed Charge green beside an orange ring at 27).
+    private func livingRingTint(_ metric: OrganicScoreMetric, score: Double?) -> Color {
+        switch metric {
+        case .charge: return score.map { StrandPalette.chargeRingColor($0) } ?? StrandPalette.organicMissing
+        case .effort: return StrandPalette.organicEffort
+        case .rest: return StrandPalette.organicRest
+        }
+    }
+
+    /// The pinned bar's dot: the colour the ring above is drawn in, in either ring style.
+    private func ringDotTint(_ metric: OrganicScoreMetric, score: Double?) -> Color {
+        ScoreRingStyle.resolve(ringStyleRaw) == .colored
+            ? StrandPalette.coloredRingTint(metric: metric, score: score)
+            : livingRingTint(metric, score: score)
+    }
+
     private func pinnedValue(_ label: String, _ value: String?, _ tint: Color) -> some View {
         let figure = HStack(spacing: NoopMetrics.space1) {
             Circle().fill(tint).frame(width: NoopMetrics.space2, height: NoopMetrics.space2)
@@ -701,7 +719,7 @@ struct ForgeTodayView: View {
                 ForgeTodayWidgetArea(editing: $editingWidgets)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, NoopMetrics.todayMargin)
         .padding(.bottom, 130)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1605,10 +1623,11 @@ struct ForgeTodayView: View {
                     momentumDoneRaw = MomentumDoneToday.raw(adding: m.kind, to: momentumDoneRaw, day: day)
                 }
             } label: {
-                Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(tint)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().strokeBorder(tint.opacity(0.55), lineWidth: 1.5))
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                Image(systemName: "checkmark").font(.system(.footnote, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
+                    .frame(width: NoopMetrics.compactControlSize, height: NoopMetrics.compactControlSize)
+                    .background(Circle().strokeBorder(ForgeColor.separator))
+                    .frame(width: NoopButtonMetrics.minHitTarget, height: NoopButtonMetrics.minHitTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .sensoryFeedback(.success, trigger: momentumDoneRaw)
@@ -1747,7 +1766,7 @@ struct ForgeTodayView: View {
         case .proposal: ("calendar.badge.plus", ForgeColor.accent)
         case .weighIn: ("figure.stand", ForgeColor.rest)
         }
-        // The widgets' mark: white on a rounded square in the hint's colour, one icon style on the page.
+        // The widgets' mark: the symbol in the hint's colour, one icon style on the page.
         return TrendsChangeSummary.categoryMark(look.symbol, tint: look.tint, size: size)
     }
 
@@ -1784,10 +1803,16 @@ struct ForgeTodayView: View {
         return measuredLastNight && VitalReadout.allInsideUsual(v.headline)
     }
 
-    /// The coach's emphasis rendered (bold figures), never raw asterisks.
+    /// The coach's emphasis rendered (bold figures), never raw asterisks. A list item's leading dash becomes a
+    /// bullet: the inline parser keeps "- " as text, and a brief written as a list showed its dashes raw.
     static func markdown(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
+        let bulleted = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            let trimmed = line.drop(while: { $0 == " " })
+            guard trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") else { return String(line) }
+            return "• " + trimmed.dropFirst(2)
+        }.joined(separator: "\n")
+        return (try? AttributedString(markdown: bulleted, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(bulleted)
     }
 
     // MARK: Figures under a coach note (read on the device, never written by the model)
@@ -2270,11 +2295,16 @@ struct ForgeTodayView: View {
 
     private func load() async {
         let now = Date()
+        // The rings come from the one block the widget and the watch read too (`TodaySnapshot`), over the same
+        // Rest series the nights below are labelled from, and the same days every later step reads.
+        let restSeries = await repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource,
+                                                  days: TodaySnapshot.restSeriesDays)
+        let rings = TodaySnapshot.make(repo: repo, now: now, restSeries: restSeries)
         let allDays = repo.days
-        let todayKey = Repository.logicalDayKey(now)
-        let displayDay = repo.today ?? allDays.last(where: { $0.day == todayKey })
+        let todayKey = rings.logicalKey
+        let displayDay = rings.todayRow
         var next = Snapshot()
-        next.charge = ChargeDisplay.resolve(days: allDays, displayDay: displayDay, selectedDayKey: todayKey, isToday: true)
+        next.charge = rings.chargeDisplay
         let firstWeek = FirstWeekLine.line(days: allDays, todayKey: todayKey)
         // While the baseline is still learning, the progress is said once, under the Recovery dial ("Calibrating,
         // N of 4"), and the explanation is a tap away on the Recovery page (plan 7). Both read the same
@@ -2286,18 +2316,13 @@ struct ForgeTodayView: View {
         }()
         next.firstWeek = learning ? nil : firstWeek?.text
         next.firstWeekDismissible = firstWeek?.dismissible ?? false
-        let restSeries = await repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource, days: 30)
         let restByDay = Dictionary(restSeries.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
-        next.rest = DashboardRestScore.today(todayKey: todayKey, displayDay: displayDay, days: allDays,
-                                             importedSleep: repo.importedSleep, restTraits: repo.restTraits,
-                                             series: restSeries)
+        next.rest = rings.rest
         next.effortDay = todayKey
         // Keeps today's ring while the live figure is worked out below: a reload never blanks it to a dash.
         if snapshot.effortDay == todayKey { next.effortStored = snapshot.effortStored }
-        let calibrating: Bool = { if case .calibrating = next.charge { return true } else { return false } }()
-        let chargeRow = TodayView.lastScoredRecoveryDay(days: allDays, selectedDayKey: todayKey, isToday: true,
-                                                        todayScored: displayDay?.recovery != nil,
-                                                        isCalibrating: calibrating) ?? displayDay
+        // The night the ring shows: the carried one when the snapshot carried, else today's own row.
+        let chargeRow = rings.carriedRow(in: allDays) ?? displayDay
         next.drivers = ChargeBreakdownFormat.compute(row: chargeRow, baselines: repo.chargeBaselines(forDay: chargeRow?.day),
                                                      restScore: next.rest)?.drivers ?? []
         // Each driver's night on the usual range, through the Charge page's own function.
@@ -2471,7 +2496,7 @@ struct ForgeTodayView: View {
         lastRead.read = .init(input: input, context: momentumContext, nightPending: nightPending, allDays: allDays,
                               todayKey: todayKey, now: now)
         let live = await LiveEffort.today(repo: repo, profile: profile)
-        let effort = StrainScorer.effectiveEffort(live: live, stored: displayDay?.day == todayKey ? displayDay?.strain : nil)
+        let effort = rings.effort(live: live)
         guard !Task.isCancelled else { return }
         if effort != snapshot.effortStored { snapshot.effortStored = effort }
         // This Today feeds the Momentum page and widget, as the shipped ones do.
@@ -2541,6 +2566,20 @@ private extension View {
 /// The recent nights and naps as the Sleep tab resolves them: every source, one night per wake day. The
 /// on-device nights a strap produces live under the computed source, which the imported-only read misses.
 enum ForgeRecentSleep {
+    /// Time asleep with its latest night taken from this resolver, the one the Sleep tab, the timeline and the
+    /// Last night card read, so neither the time-asleep tile nor the page it opens can print another figure for
+    /// that night. The daily row can hold a different total (another source, a nap folded in); older days keep
+    /// the series.
+    static func withLatestNight(_ series: [(day: String, value: Double)],
+                                repo: Repository) async -> [(day: String, value: Double)] {
+        guard let night = await load(repo: repo, days: 3).nights.max(by: { $0.end < $1.end })
+        else { return series }
+        let wakeDay = Repository.localDayKey(night.end)
+        var out = series.filter { $0.day != wakeDay && $0.day < wakeDay }
+        out.append((day: wakeDay, value: night.asleepMinutes))
+        return out + series.filter { $0.day > wakeDay }
+    }
+
     struct Night: Equatable {
         let start: Date
         let end: Date

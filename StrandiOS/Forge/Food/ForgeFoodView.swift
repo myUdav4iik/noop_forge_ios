@@ -31,6 +31,11 @@ struct ForgeFoodView: View {
     @State private var knownToday = Repository.localDayKey(.now)
     @Environment(\.scenePhase) private var scenePhase
     @State private var showAdd = false
+    /// Food blocks handed over (`FoodBlockInbox`, a queue), opened in the preview one after another.
+    @AppStorage(FoodBlockInbox.revisionKey, store: FoodBlockInbox.defaults) private var inboxRevision = 0
+    @State private var inboxBlock: PastedText?
+    /// The queued text the open inbox preview shows; it leaves the queue when that preview closes.
+    @State private var inboxShown: String?
     /// The meal whose plus was tapped; its add sheet puts everything into that meal.
     @State private var addSlot: FoodAddSlot?
     /// The page always opens on the day; the shown date holds for both views.
@@ -145,8 +150,14 @@ struct ForgeFoodView: View {
         .onChange(of: model.day) { Task { await model.reload(repo: repo) } }
         .sheet(isPresented: $planning) { DietPlannerView(model: model).environmentObject(repo) }
         .sheet(isPresented: $showAdd) { FoodAddSheet(model: model).environmentObject(repo) }
+        .sheet(item: $inboxBlock, onDismiss: openNextInboxSoon) {
+            FoodBlockPreviewSheet(model: model, text: $0.text).environmentObject(repo)
+        }
+        .onChange(of: inboxRevision, initial: true) { _, _ in openNextInbox() }
         .sheet(item: $addSlot) { FoodAddSheet(model: model, slot: $0).environmentObject(repo) }
-        .sheet(isPresented: $showSettings, onDismiss: settingsClosed) { FoodDataSettingsView(openSetup: askSetup) }
+        .sheet(isPresented: $showSettings, onDismiss: settingsClosed) {
+            FoodDataSettingsView(openSetup: askSetup).environmentObject(repo)
+        }
         .sheet(isPresented: $showSetup, onDismiss: setupClosed) { FoodSetupSheet() }
         .sheet(item: $editing) { FoodEntrySheet(entry: $0, model: model).environmentObject(repo) }
         .sheet(item: $copying) { FoodCopySheet(batch: $0, model: model).environmentObject(repo) }
@@ -223,14 +234,12 @@ struct ForgeFoodView: View {
             ForEach(summary.meals) { meal in
                 FoodMealCard(meal: meal, picture: mealPictures ? model.picture(for: meal) : nil, onEdit: { editing = $0 }, onCopy: { copying = FoodEntryBatch(entries: $0) },
                              onRecipe: { recipeFrom = FoodEntryBatch(entries: $0) }, onKeep: keep, onDelete: delete,
-                             onAdd: { addSlot = .joining(meal) })
+                             onAdd: { addSlot = .joining(meal) }, potNames: model.potNames,
+                             keepableDishes: model.hiddenDishIds, onKeepDish: { recipeFrom = FoodEntryBatch(entries: $0) })
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
             let empty = FoodAddSlot.empties(meals: summary.meals, day: model.day)
             if !empty.isEmpty { FoodEmptyMealsCard(slots: empty) { addSlot = $0 } }
-            if !summary.entries.isEmpty {
-                FoodCompleteDayRow(complete: model.dayComplete, asks: asksComplete, toggle: toggleComplete)
-            }
         }
         if model.catalogFailed {
             Text("The food list could not be prepared. Your own foods and quick entries still work.")
@@ -352,11 +361,6 @@ struct ForgeFoodView: View {
     }
 
     private func openAdd() { showAdd = true }
-    /// From the evening on, an unmarked today with meals asks whether everything is logged.
-    private var asksComplete: Bool {
-        model.isToday && !model.dayComplete && Calendar.current.component(.hour, from: .now) >= FoodDaySentence.fromHour
-    }
-    private func toggleComplete() { Task { await model.setDayComplete(!model.dayComplete, repo: repo) } }
     /// The add sheet a route asked for, once: after the setup when that came first.
     private func openAddOnArrival() {
         guard opensAdd, !openedAdd else { return }
@@ -377,6 +381,21 @@ struct ForgeFoodView: View {
         openAddOnArrival()
     }
     private func logHabit() { Task { await model.logHabit(repo: repo) } }
+    /// The next handed-over block, when none is open.
+    private func openNextInbox() {
+        guard inboxBlock == nil, let text = FoodBlockInbox.peek() else { return }
+        inboxShown = text
+        inboxBlock = PastedText(text: text)
+    }
+    /// After a preview closed, its block leaves the queue and the next waiting one opens once the sheet is gone.
+    private func openNextInboxSoon() {
+        if let shown = inboxShown { FoodBlockInbox.done(shown) }
+        inboxShown = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            openNextInbox()
+        }
+    }
     private func reloadGoals() { Task { await model.reloadGoals(repo: repo, profile: Repository.analyticsProfile(profile)) } }
     private func openSettings() { showSettings = true }
 

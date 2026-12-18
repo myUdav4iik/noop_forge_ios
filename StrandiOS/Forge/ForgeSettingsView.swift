@@ -229,14 +229,15 @@ private struct ForgeStrapRow: View {
         let fraction = status.strapIsActive ? status.percent.map { CGFloat($0 / 100) } : nil
         return HStack(spacing: SettingsListMetrics.gap) {
             ZStack {
-                Circle().stroke(ForgeColor.fill, lineWidth: 5)
+                Circle().strokeBorder(ForgeColor.fill, lineWidth: NoopMetrics.space1)
                 if let fraction {
                     // Full colour for a level from the live link; a level from an earlier link is drawn
                     // quieter, so the ring never looks like a current reading it is not.
                     Circle().trim(from: 0, to: fraction)
                         .stroke(ForgeColor.charge.opacity(status.isLive ? 1 : 0.4),
-                                style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                                style: StrokeStyle(lineWidth: NoopMetrics.space1, lineCap: .round))
                         .rotationEffect(.degrees(-90))
+                        .padding(NoopMetrics.spaceHalf)
                 }
             }
             .padding(2.5)

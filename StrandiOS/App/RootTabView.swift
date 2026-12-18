@@ -186,7 +186,7 @@ struct RootTabView: View {
             case let key where key.hasPrefix("sub-"):
                 // A Settings subpage by its name ("sub-storage"), opened over the page that links to it.
                 let subs: [String: (SettingsPage, SettingsSubpage)] = [
-                    "sub-backupsync": (.dataBackup, .backupSync), "sub-storage": (.dataBackup, .storage),
+                    "sub-backupsync": (.dataBackup, .backupSync), "sub-selfhostedpush": (.dataBackup, .selfHostedPush), "sub-storage": (.dataBackup, .storage),
                     "sub-applehealth": (.dataBackup, .appleHealth), "sub-datasources": (.dataBackup, .dataSources),
                     "sub-testcentre": (.help, .testCentre), "sub-limitations": (.help, .noopLimitations),
                     "sub-equipment": (.training, .equipment), "sub-exercisemedia": (.training, .exerciseMedia),
@@ -221,7 +221,7 @@ struct RootTabView: View {
                     "rhythm": (1, { $0.append(MoreDestination.rhythm) }), "rhythmage": (1, { $0.append(MoreDestination.rhythmAge) }), "applehealth": (0, { $0.append(MoreDestination.appleHealth) }), "miband": (0, { $0.append(MoreDestination.miBand) }),
                     "limits": (0, { $0.append(MoreDestination.noopLimitations) }), "testcentre": (0, { $0.append(MoreDestination.testCentre) }), "siri": (0, { $0.append(MoreDestination.siriShortcuts) }),
                     "powersaving": (0, { $0.append(MoreDestination.powerSaving) }), "journey": (2, { $0.append(MoreDestination.goalJourney) }), "energyplan": (1, { $0.append(MoreDestination.energyPlan) }),
-                    "fused": (1, { $0.append(MoreDestination.fusedRecord) }), "shortcutsexport": (0, { $0.append(MoreDestination.shortcutsExport) }),
+                    "fused": (1, { $0.append(MoreDestination.fusedRecord) }), "shortcutsexport": (0, { $0.append(MoreDestination.shortcutsExport) }), "selfhostedpush": (0, { $0.append(MoreDestination.selfHostedPush) }),
                     "hydration": (1, { $0.append(TabRoute.hydration) }), "weight": (1, { $0.append(TabRoute.weight) }), "energy": (1, { $0.append(TabRoute.energy) }), "stress": (1, { $0.append(TabRoute.stress) }),
                     "ecg": (1, { $0.append(MoreDestination.ecg) }), "body": (1, { $0.append(MoreDestination.body) }), "ageless": (1, { $0.append(MoreDestination.ageless) }),
                     "labbook": (1, { $0.append(MoreDestination.labBook) }), "breathe": (1, { $0.append(MoreDestination.breathe) }), "explore": (1, { $0.append(MoreDestination.explore) }),
@@ -415,9 +415,11 @@ struct RootTabView: View {
             quickAction = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { session.pendingStart = request }
         }
-        .task {
-            // Backup & Sync: on-launch catch-up (see RootView). Detached + utility priority so a
-            // 100MB+ whole-DB ZIP never blocks startup; gated on the auto toggle (default OFF). (Must-fix #4.)
+        .task(id: shellScenePhase) {
+            // Backup & Sync: the daily catch-up, on every return to the foreground and never in the background,
+            // where iOS stops a whole-store ZIP halfway (`FolderBackup.catchUpIfDue`). Detached + utility priority
+            // so it never blocks the screen; gated on the auto toggle (default OFF). (Must-fix #4.)
+            guard shellScenePhase == .active else { return }
             let backupRepo = repo
             Task.detached(priority: .utility) {
                 await FolderBackup.catchUpIfDue(checkpoint: { await backupRepo.checkpointForBackup() })
@@ -1354,7 +1356,7 @@ enum MoreDestination: Hashable {
     case live, workouts, health, labBook, stress, breathe, rhythm, ecg, strength, cardio, trainingLoad
     case body, energyPlan
     case ageless, rhythmAge
-    case fusedRecord, appleHealth, miBand, dataSources, backupSync, shortcutsExport, noopLimitations
+    case fusedRecord, appleHealth, miBand, dataSources, backupSync, shortcutsExport, selfHostedPush, noopLimitations
     case alarms, automations, testCentre, siriShortcuts, powerSaving, settings
     /// How it works, the guide page (`ForgeHelpView`).
     case howItWorks
@@ -1404,6 +1406,7 @@ enum MoreDestination: Hashable {
         case .noopLimitations: NoopLimitationsView()
         case .backupSync:      BackupSyncView()
         case .shortcutsExport: ShortcutExportSettingsView()
+        case .selfHostedPush:  SelfHostedPushSettingsView()
         case .alarms:          SmartAlarmView()
         case .automations:     AutomationsView()
         case .testCentre:      TestCentreView()
@@ -1841,7 +1844,7 @@ extension RootTabView {
             "rhythm": .rhythm, "ecg": .ecg, "strength": .strength, "cardio": .cardio,
             "trainingload": .trainingLoad, "body": .body, "energyplan": .energyPlan, "ageless": .ageless,
             "rhythmage": .rhythmAge, "fusedrecord": .fusedRecord, "applehealth": .appleHealth, "miband": .miBand,
-            "datasources": .dataSources, "backupsync": .backupSync, "shortcutsexport": .shortcutsExport,
+            "datasources": .dataSources, "backupsync": .backupSync, "shortcutsexport": .shortcutsExport, "selfhostedpush": .selfHostedPush,
             "nooplimitations": .noopLimitations, "alarms": .alarms, "automations": .automations,
             "testcentre": .testCentre, "sirishortcuts": .siriShortcuts, "powersaving": .powerSaving,
             "settings": .settings, "settingssearch": .settingsSearch("")]

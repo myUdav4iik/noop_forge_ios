@@ -268,7 +268,7 @@ struct DietBurnCard: View {
         .sheet(isPresented: $showInfo) {
             ScrollView {
                 ForgeExplainer(title: "How your real burn is found",
-                               text: "Forge takes what you ate on the days you marked as completely logged and what your weight trend did over the same four weeks. Energy you did not burn shows up as weight, energy you burned beyond your food as weight lost. Days with forgotten snacks would make the burn look too low, so only marked days count. Your strap measures heart rate and movement and estimates from them, which can run high or low; the two side by side show which way.") {
+                               text: "Forge takes what you ate on the completely logged days and what your weight trend did over the same four weeks. Energy you did not burn shows up as weight, energy you burned beyond your food as weight lost. Days with forgotten snacks would make the burn look too low, so a day counts only once it is over and you logged at least 80 % of what you usually eat. Your strap measures heart rate and movement and estimates from them, which can run high or low; the two side by side show which way.") {
                     Image(DietArt.explain("pace")).resizable().scaledToFill().frame(height: 170).clipped()
                         .clipShape(.rect(cornerRadius: ForgeRadius.card, style: .continuous)).accessibilityHidden(true)
                 }

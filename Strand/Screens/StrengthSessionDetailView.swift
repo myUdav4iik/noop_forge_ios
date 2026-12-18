@@ -488,7 +488,7 @@ struct StrengthSessionDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(block.title)
+                    Text(ExerciseNameText.title(id: block.templateId ?? "", fallback: block.title))
                         .font(StrandFont.headline)
                         .foregroundStyle(StrandPalette.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -605,11 +605,6 @@ struct StrengthSessionDetailView: View {
         case .weightedBodyweight, .bodyweightReps: return "+\(weight)"
         default: return weight
         }
-    }
-
-    /// Locale-aware, so the decimal separator matches the reader's region.
-    private static func oneDecimal(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(1)))
     }
 
     /// The set's number among the WORKING sets — what a lifter counts. Warmups carry a "W" instead.

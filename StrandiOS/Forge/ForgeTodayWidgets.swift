@@ -731,7 +731,7 @@ struct ForgeWaterWidget: View {
                            trend: week.count > 1 ? week : nil)
         }
         .buttonStyle(LiquidPressStyle())
-        .task(id: repo.refreshSeq) {
+        .task(id: repo.derivedReload) {
             totalML = await repo.hydrationTotal(day: Repository.localDayKey(Date()))
             week = await repo.hydrationHistory(days: 7).map(\.value)
         }
@@ -848,7 +848,7 @@ struct ForgeLiveHeartWideWidget: View {
                      fallbackTimes: banked.map { Date(timeIntervalSince1970: TimeInterval($0.ts)) },
                      animated: !reduceMotion, headerRoute: .fullDayChart)
             .forgeCard(radius: ForgeRadius.card, padding: 16)
-            .task(id: repo.refreshSeq) {
+            .task(id: repo.derivedReload) {
                 let now = Date()
                 banked = await repo.hrBuckets(from: Int(Calendar.current.startOfDay(for: now).timeIntervalSince1970),
                                               to: Int(now.timeIntervalSince1970), bucketSeconds: 300)
@@ -882,7 +882,7 @@ struct ForgeStressDayWidget: View {
             .forgeCard(radius: ForgeRadius.card, padding: 16)
         }
         .buttonStyle(LiquidPressStyle())
-        .task(id: repo.refreshSeq) {
+        .task(id: repo.derivedReload) {
             hours = await StressDayCurve.today(repo: repo,
                                                personalBaseline: PuffinExperiment.stressPersonalBaselineEnabled)?
                 .result.timeline ?? []
@@ -941,7 +941,7 @@ struct ForgeLastNightWidget: View {
                           value: asleep.map { "\($0 / 60):\(String(format: "%02d", $0 % 60))" }, unit: "h",
                           caption: compact == .medium ? night.map { "\(Self.time($0.start)) – \(Self.time($0.end))" } : nil,
                           tint: ForgeColor.rest, route: ForgeRoute.rest(nil))
-                .task(id: repo.refreshSeq) {
+                .task(id: repo.derivedReload) {
                     night = await ForgeRecentSleep.load(repo: repo, days: 3).nights.max { $0.end < $1.end }
                 }
         } else {
@@ -975,7 +975,7 @@ struct ForgeLastNightWidget: View {
                 ForgeTileEmpty(symbol: "bed.double.fill", text: String(localized: "No night yet."), tint: ForgeColor.rest)
             }
         }
-        .task(id: repo.refreshSeq) {
+        .task(id: repo.derivedReload) {
             night = await ForgeRecentSleep.load(repo: repo, days: 3).nights.max { $0.end < $1.end }
         }
     }
@@ -1017,7 +1017,14 @@ struct ForgeDietGoalWidget: View {
             }
         }
         .buttonStyle(.plain)
-        .task(id: planRaw) { await load() }
+        // The weigh-ins and the energy model, not the plan alone: keyed on the plan only, a tile placed before the
+        // data arrived kept "Set a goal weight" until the next launch although the plan had one.
+        .task(id: DietGoalReload(plan: planRaw, derived: repo.derivedReload)) { await load() }
+    }
+
+    private struct DietGoalReload: Hashable {
+        let plan: String
+        let derived: Repository.DerivedReload
     }
 
     private var message: String {
@@ -1044,6 +1051,8 @@ struct ForgeWeekPlanWidget: View {
     @ObservedObject private var plan = CoachPlanStore.shared
     @AppStorage("training.weekStartsOn") private var weekStartRaw = TrainingWeekStart.monday.rawValue
     @State private var doneDays: Set<String> = []
+    /// Days with a routine from the training plan, as the week plan page and the next-session tile count them.
+    @State private var routineDays: Set<String> = []
 
     private var days: [Date] {
         var cal = Calendar.current
@@ -1062,7 +1071,7 @@ struct ForgeWeekPlanWidget: View {
                         trailing: String(localized: "\(done) of 7"), route: ForgeRoute.weekPlan) {
             VStack(alignment: .leading, spacing: 8) {
                 ForgeWeekStrip(days: zip(days, keys).map { day, key in
-                    let planned = plan.proposals(forDay: key).contains { $0.status.isCommitment }
+                    let planned = routineDays.contains(key) || plan.proposals(forDay: key).contains { $0.status.isCommitment }
                     return ForgeWeekDay(id: key, letter: day.formatted(.dateTime.weekday(.narrow).locale(AppLanguage.activeLocale)),
                                         state: doneDays.contains(key) ? .done : planned ? .planned : .open,
                                         isToday: key == todayKey)
@@ -1073,9 +1082,14 @@ struct ForgeWeekPlanWidget: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .task(id: repo.refreshSeq) {
+        .task(id: repo.derivedReload) {
             let rows = await repo.workoutRows(days: 7, reconcileHrCap: 0)
             doneDays = Set(rows.map { Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval($0.startTs))) })
+            // The strip used to mark only the coach's commitments, so beside the next-session tile it showed an
+            // empty week while that tile listed four planned days.
+            let trainingPlan = await repo.nativeTrainingPlan()
+            routineDays = Set(days.filter { !TrainingHubModel.routines(in: trainingPlan, on: $0).isEmpty }
+                .map { Repository.localDayKey($0) })
         }
     }
 }
@@ -1398,7 +1412,7 @@ struct ForgeMeasureWidget: View {
             .forgeCard(radius: ForgeRadius.card, padding: 16)
         }
         .buttonStyle(LiquidPressStyle())
-        .task(id: repo.refreshSeq) { await load() }
+        .task(id: repo.derivedReload) { await load() }
         .task(id: vitalKey == nil ? nil : vitals.key(repo: repo, now: Date())) {
             guard vitalKey != nil else { return }
             await vitals.resolve(repo: repo)
@@ -1476,7 +1490,7 @@ struct ForgeMeasureWidget: View {
         .accessibilityHint(key == "stress"
                            ? Text("Stress is estimated from your heart rate over the hours. It describes load on your body, not a judgement.")
                            : Text(verbatim: ""))
-        .task(id: repo.refreshSeq) { await load() }
+        .task(id: repo.derivedReload) { await load() }
         .task(id: vitalKey == nil ? nil : vitals.key(repo: repo, now: Date())) {
             guard vitalKey != nil else { return }
             await vitals.resolve(repo: repo)
@@ -1488,7 +1502,9 @@ struct ForgeMeasureWidget: View {
     /// Weight opens its own page (trend, forecast, dates, reports); every other measure opens its explorer.
     private func route(_ m: MetricDescriptor?) -> TabRoute {
         key == "weight" ? .weight
-            : .metricSourced(key: m?.key ?? key, source: m?.source ?? source ?? Repository.whoopSource)
+            : .metricSourced(key: m?.key ?? key,
+                             source: MetricCatalog.detailSource(key: m?.key ?? key,
+                                                                source: m?.source ?? source ?? Repository.whoopSource))
     }
 
     private func caption(_ m: MetricDescriptor?) -> String? {
@@ -1741,19 +1757,6 @@ struct ForgeMeasureWidget: View {
     }
 
     /// The preferred source first, then any other source of the same measure that has data.
-    /// Time asleep with its latest night taken from the same resolver the Sleep tab, the timeline and the
-    /// Last night card read (`ForgeRecentSleep`), so the tile cannot print another figure for that night. The
-    /// daily row can hold a different total (another source, a nap folded in); older days keep the series.
-    private static func withLatestNight(_ series: [(day: String, value: Double)],
-                                        repo: Repository) async -> [(day: String, value: Double)] {
-        guard let night = await ForgeRecentSleep.load(repo: repo, days: 3).nights.max(by: { $0.end < $1.end })
-        else { return series }
-        let wakeDay = Repository.localDayKey(night.end)
-        var out = series.filter { $0.day != wakeDay && $0.day < wakeDay }
-        out.append((day: wakeDay, value: night.asleepMinutes))
-        return out + series.filter { $0.day > wakeDay }
-    }
-
     private func load() async {
         // One door for every measure (`StoreReader.tileHistory`), and Android reads through the same one:
         // the step resolver for steps, one skin-temperature scale, the gallery's source then any other
@@ -1767,7 +1770,7 @@ struct ForgeMeasureWidget: View {
         if key == "sleep_total_min" {
             // The latest night from the resolver the Sleep tab, the timeline and the Last night card read,
             // so the tile cannot print another figure for the night they all show.
-            let s = await Self.withLatestNight(history.points.map { (day: $0.day, value: $0.value) }, repo: repo)
+            let s = await ForgeRecentSleep.withLatestNight(history.points.map { (day: $0.day, value: $0.value) }, repo: repo)
             storedValues = s.map(\.value)
             storedPoints = s.map { .init(day: $0.day, value: $0.value) }
             return
@@ -1907,7 +1910,7 @@ struct ForgeAgeLessWidget: View {
                                ?? ForgeColor.accent)
         }
         .buttonStyle(LiquidPressStyle())
-        .task(id: repo.refreshSeq) { week = await ForgeAgeLessWidget.latestWeek(repo: repo, profile: profile) }
+        .task(id: repo.derivedReload) { week = await ForgeAgeLessWidget.latestWeek(repo: repo, profile: profile) }
     }
 
     /// The AgeLess age against the calendar age as a signed change, "↘ −2.1" younger, "↗ +1.4" older.
@@ -1931,7 +1934,7 @@ struct ForgeAgeLessWideWidget: View {
 
     var body: some View {
         ForgeAgeLessSummary(week: week)
-            .task(id: repo.refreshSeq) { week = await ForgeAgeLessWidget.latestWeek(repo: repo, profile: profile) }
+            .task(id: repo.derivedReload) { week = await ForgeAgeLessWidget.latestWeek(repo: repo, profile: profile) }
     }
 }
 
@@ -1967,7 +1970,7 @@ struct ForgeLastWorkoutWidget: View {
                 }
             }
         }
-        .task(id: repo.refreshSeq) {
+        .task(id: repo.derivedReload) {
             row = await repo.workoutRows(days: 60, reconcileHrCap: 0).max { $0.endTs < $1.endTs }
             loaded = true
         }
@@ -1979,9 +1982,9 @@ struct ForgeLastWorkoutWidget: View {
         let minutes = (row.durationS ?? Double(max(row.endTs - row.startTs, 0))) / 60
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                WorkoutTypeIcon(workoutType: row.sport, size: 18, weight: .semibold, color: .white)
-                    .frame(width: 40, height: 40)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint))
+                // The sport's symbol in its colour, no square behind it (calm-chrome round, 2026-12-14).
+                WorkoutTypeIcon(workoutType: row.sport, size: 22, weight: .semibold, color: tint)
+                    .frame(width: 32, height: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(Repository.sessionName(row, titles: repo.sessionTitles))
                         .font(.system(.headline)).foregroundStyle(ForgeColor.text).lineLimit(1)
@@ -2029,7 +2032,7 @@ struct ForgeEnergyWidget: View {
                           value: summary?.totalBurnedSoFar.map { String(Int($0.rounded())) }, unit: "kcal",
                           caption: compact == .medium ? Self.partsLine(summary) : nil,
                           tint: ForgeColor.effort, route: Optional<ForgeRoute>.none, tabRoute: TabRoute.energy)
-                .task(id: repo.refreshSeq) { await loadEnergy() }
+                .task(id: repo.derivedReload) { await loadEnergy() }
         } else {
             full
         }
@@ -2093,7 +2096,7 @@ struct ForgeEnergyWidget: View {
             .forgeCard(radius: ForgeRadius.card, padding: 16)
         }
         .buttonStyle(LiquidPressStyle())
-        .task(id: repo.refreshSeq) { await loadEnergy() }
+        .task(id: repo.derivedReload) { await loadEnergy() }
     }
 
     /// One loader for both forms, so the small tile and the card can never show different burns.

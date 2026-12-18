@@ -150,6 +150,7 @@ struct ForgeHealthView: View {
                 if let off = scored.first(where: { $0.banding.band == .outOfRange }) {
                     offRangeCard(off).forgeArrangeHold(layoutStore)
                 }
+                ForgeLiveReadingsRow()
                 vitalTiles(readings, all: all)
             }
         case "cycle":
@@ -188,9 +189,7 @@ struct ForgeHealthView: View {
         }
     }
 
-    /// The vitals' head: one plain sentence on how they sit against the wearer's usual range (or why there is
-    /// nothing to count), and Edit beside it, so the tiles under it need no title of their own. Worded by
-    /// `ForgeVitalsReadout.head`, which the heart page's bands read too.
+    /// The section title and its compact summary, worded by the same resolver as the Heart page.
     private var vitalsHead: some View {
         let head = ForgeVitalsReadout.head(vitals.snapshot, recalculating: ForgeVitalsReadout.isRecalculating(engine))
         return HStack(alignment: .bottom, spacing: NoopMetrics.space3) {
@@ -301,8 +300,7 @@ struct ForgeHealthView: View {
         return date.formatted(.dateTime.weekday(.narrow).locale(AppLanguage.activeLocale))
     }
 
-    /// The first vital outside the wearer's range, as the prototype's card: what it is, last night's value
-    /// and its recent nights large, with the coach's questions when the coach is on. Works with it off.
+    /// The first vital outside the range, using the same comparison as the Heart page.
     private func offRangeCard(_ r: BodyVitalReading) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             // The attention colour, paired with the words: what is out of range is never said by colour alone.
@@ -457,6 +455,16 @@ extension ForgeHealthView {
                     Label("Add a tile", systemImage: "plus.circle.fill")
                 }
                 .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeSection.health.accent))
+            }
+            if !editingTiles {
+                Button { withAnimation(.snappy) { editingTiles = true } } label: {
+                    Text(tiles.isEmpty ? String(localized: "Edit Vitals") : String(localized: "Hold a tile to edit the grid"))
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                        .frame(maxWidth: .infinity, minHeight: NoopMetrics.controlHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Edit Vitals"))
             }
         }
         .sensoryFeedback(.impact, trigger: editingTiles)

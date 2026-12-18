@@ -50,13 +50,18 @@ public struct FoodLogEntry: Equatable, Sendable {
     public var estimatedKeys: [String]
     /// The meal photo this entry was logged from, shared by every entry of that meal; nil without one.
     public var photoId: String?
+    /// The one logged portion of a pot this entry belongs to (v122): every ingredient entry of that portion
+    /// carries the same id, beside the pot's `recipeId`. Nil for an entry that is not part of a portion.
+    public var portionId: String?
 
     public init(id: String, loggedAt: Int, day: String, meal: String? = nil, foodId: String?, name: String,
                 brand: String? = nil, grams: Double?, portionLabel: String? = nil, per100g: FoodNutrientValues?,
                 totals: FoodNutrientValues, origin: Origin, recipeId: String? = nil, healthId: String? = nil,
-                createdAt: Int, updatedAt: Int, estimatedKeys: [String] = [], photoId: String? = nil) {
+                createdAt: Int, updatedAt: Int, estimatedKeys: [String] = [], photoId: String? = nil,
+                portionId: String? = nil) {
         self.estimatedKeys = estimatedKeys
         self.photoId = photoId
+        self.portionId = portionId
         self.id = id; self.loggedAt = loggedAt; self.day = day; self.meal = meal; self.foodId = foodId
         self.name = name; self.brand = brand; self.grams = grams; self.portionLabel = portionLabel
         self.per100g = per100g; self.totals = totals; self.origin = origin; self.recipeId = recipeId
@@ -109,8 +114,10 @@ public struct CustomFood: Equatable, Sendable {
     }
 }
 
-/// Foods combined under one name; logged like a food, by the gram.
-public struct FoodRecipe: Equatable, Sendable {
+/// Foods combined under one name. Logged like a food by the gram (the older way, one entry with a `recipe:` id),
+/// or as a pot (plan "Topf aus Zutaten", 2026-12-16): a share of every ingredient as its own entry
+/// (`FoodPot` in StrandCore), the pot counting down `servingsLeft`.
+public struct FoodRecipe: Equatable, Sendable, Identifiable {
     public struct Item: Equatable, Sendable {
         public var foodId: String?
         public var name: String
@@ -129,10 +136,18 @@ public struct FoodRecipe: Equatable, Sendable {
     public var items: [Item]
     public var createdAt: Int
     public var updatedAt: Int
+    /// How many portions of the pot are still there (v122); nil for a recipe saved before pots existed, which
+    /// counts as full.
+    public var servingsLeft: Double?
+    /// A single plate from a food block (v124): it names its dish in the diary and in Health but stays out of the
+    /// pot and recipe lists (`foodRecipes()`) until the wearer keeps it.
+    public var hidden: Bool
 
-    public init(id: String, name: String, servings: Double, items: [Item], createdAt: Int, updatedAt: Int) {
+    public init(id: String, name: String, servings: Double, items: [Item], createdAt: Int, updatedAt: Int,
+                servingsLeft: Double? = nil, hidden: Bool = false) {
         self.id = id; self.name = name; self.servings = servings; self.items = items
-        self.createdAt = createdAt; self.updatedAt = updatedAt
+        self.createdAt = createdAt; self.updatedAt = updatedAt; self.servingsLeft = servingsLeft
+        self.hidden = hidden
     }
 }
 
@@ -264,13 +279,14 @@ extension WhoopStore {
                 try db.execute(sql: """
                     INSERT OR REPLACE INTO foodLogEntry
                       (id, loggedAt, day, meal, foodId, name, brand, grams, portionLabel, per100g, totals, origin,
-                       recipeId, healthId, createdAt, updatedAt, estimatedKeys, photoId)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       recipeId, healthId, createdAt, updatedAt, estimatedKeys, photoId, portionId)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, arguments: [
                         entry.id, entry.loggedAt, entry.day, entry.meal, entry.foodId, entry.name, entry.brand,
                         entry.grams, entry.portionLabel, entry.per100g.map(Self.encodeNutrients),
                         Self.encodeNutrients(entry.totals), entry.origin.rawValue, entry.recipeId, entry.healthId,
-                        entry.createdAt, entry.updatedAt, Self.encodeKeys(entry.estimatedKeys), entry.photoId])
+                        entry.createdAt, entry.updatedAt, Self.encodeKeys(entry.estimatedKeys), entry.photoId,
+                        entry.portionId])
             }
             for day in days { try Self.rebankFoodLogDay(day, in: db) }
         }
@@ -336,15 +352,26 @@ extension WhoopStore {
         }
     }
 
+    /// The entries of one logged portion, in eating order.
+    public func foodLogEntries(portionId: String) async throws -> [FoodLogEntry] {
+        try syncRead { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM foodLogEntry WHERE portionId = ? ORDER BY loggedAt, createdAt, id",
+                             arguments: [portionId]).compactMap(Self.decodeEntry)
+        }
+    }
+
+    /// Every entry logged from one recipe or pot, in eating order.
+    public func foodLogEntries(recipeId: String) async throws -> [FoodLogEntry] {
+        try syncRead { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM foodLogEntry WHERE recipeId = ? ORDER BY loggedAt, createdAt, id",
+                             arguments: [recipeId]).compactMap(Self.decodeEntry)
+        }
+    }
+
     public func foodLogEntry(id: String) async throws -> FoodLogEntry? {
         try syncRead { db in
             try Row.fetchOne(db, sql: "SELECT * FROM foodLogEntry WHERE id = ?", arguments: [id]).flatMap(Self.decodeEntry)
         }
-    }
-
-    /// Entries that carry a Health record, for the writer's reconciliation.
-    public func foodLogEntriesWithHealthIds(from: String, to: String) async throws -> [FoodLogEntry] {
-        try await foodLogEntries(from: from, to: to).filter { $0.healthId != nil }
     }
 
     /// Foods eaten most recently, one row per food, newest first. Quick calorie entries have no food and are
@@ -411,7 +438,7 @@ extension WhoopStore {
             name: row["name"], brand: row["brand"], grams: row["grams"], portionLabel: row["portionLabel"],
             per100g: (row["per100g"] as String?).flatMap(decodeNutrients), totals: totals, origin: origin,
             recipeId: row["recipeId"], healthId: row["healthId"], createdAt: row["createdAt"], updatedAt: row["updatedAt"],
-            estimatedKeys: decodeKeys(row["estimatedKeys"]), photoId: row["photoId"])
+            estimatedKeys: decodeKeys(row["estimatedKeys"]), photoId: row["photoId"], portionId: row["portionId"])
     }
 
     // MARK: - Custom foods
@@ -485,12 +512,15 @@ extension WhoopStore {
     public func saveFoodRecipe(_ recipe: FoodRecipe) async throws -> Bool {
         guard !recipe.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !recipe.items.isEmpty,
               recipe.servings.isFinite, recipe.servings > 0,
+              recipe.servingsLeft.map({ $0.isFinite && $0 >= 0 }) ?? true,
               recipe.items.allSatisfy({ $0.grams.isFinite && $0.grams > 0 && $0.per100g.values.allSatisfy(\.isFinite) })
         else { return false }
         try syncWrite { db in
             try db.execute(sql: """
-                INSERT OR REPLACE INTO foodRecipe (id, name, servings, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)
-                """, arguments: [recipe.id, recipe.name, recipe.servings, recipe.createdAt, recipe.updatedAt])
+                INSERT OR REPLACE INTO foodRecipe (id, name, servings, createdAt, updatedAt, servingsLeft, hidden)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, arguments: [recipe.id, recipe.name, recipe.servings, recipe.createdAt, recipe.updatedAt,
+                                 recipe.servingsLeft.map { min($0, recipe.servings) }, recipe.hidden ? 1 : 0])
             try db.execute(sql: "DELETE FROM foodRecipeItem WHERE recipeId = ?", arguments: [recipe.id])
             for (position, item) in recipe.items.enumerated() {
                 try db.execute(sql: """
@@ -511,7 +541,9 @@ extension WhoopStore {
         }
     }
 
-    public func foodRecipes() async throws -> [FoodRecipe] {
+    /// The saved recipes and pots, by name. A hidden one (a single plate's dish, v124) only with `includingHidden`,
+    /// for what names a logged dish or finds it by id.
+    public func foodRecipes(includingHidden: Bool = false) async throws -> [FoodRecipe] {
         try syncRead { db in
             let items = try Row.fetchAll(db, sql: "SELECT * FROM foodRecipeItem ORDER BY recipeId, position")
             var byRecipe: [String: [FoodRecipe.Item]] = [:]
@@ -520,11 +552,24 @@ extension WhoopStore {
                 byRecipe[row["recipeId"], default: []].append(
                     .init(foodId: row["foodId"], name: row["name"], grams: row["grams"], per100g: per100g))
             }
-            return try Row.fetchAll(db, sql: "SELECT * FROM foodRecipe ORDER BY name COLLATE NOCASE, id").map { row in
+            let filter = includingHidden ? "" : " WHERE hidden = 0"
+            return try Row.fetchAll(db, sql: "SELECT * FROM foodRecipe\(filter) ORDER BY name COLLATE NOCASE, id").map { row in
                 let id: String = row["id"]
                 return FoodRecipe(id: id, name: row["name"], servings: row["servings"], items: byRecipe[id] ?? [],
-                                  createdAt: row["createdAt"], updatedAt: row["updatedAt"])
+                                  createdAt: row["createdAt"], updatedAt: row["updatedAt"],
+                                  servingsLeft: row["servingsLeft"], hidden: (row["hidden"] as Int?) == 1)
             }
+        }
+    }
+
+    /// Sets how many portions of a pot are left, held between none and the portions it made. Nothing happens for
+    /// an id no recipe has.
+    public func setFoodRecipeServingsLeft(id: String, _ left: Double, at: Int = Int(Date().timeIntervalSince1970)) async throws {
+        guard left.isFinite else { return }
+        try syncWrite { db in
+            try db.execute(sql: """
+                UPDATE foodRecipe SET servingsLeft = MIN(servings, MAX(0, ?)), updatedAt = ? WHERE id = ?
+                """, arguments: [left, at, id])
         }
     }
 
@@ -635,6 +680,11 @@ extension WhoopStore {
                 try db.execute(sql: "DELETE FROM foodDayComplete WHERE day = ?", arguments: [day])
             }
         }
+    }
+
+    /// The first day with a food log entry, nil for an empty log (the analysis rebuild's food step starts there).
+    public func earliestFoodLogDay() async throws -> String? {
+        try syncRead { db in try String.fetchOne(db, sql: "SELECT MIN(day) FROM foodLogEntry") }
     }
 
     /// The completely logged days from `from` to `to`, both included.

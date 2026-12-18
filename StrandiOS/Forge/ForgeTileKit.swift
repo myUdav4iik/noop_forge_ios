@@ -148,6 +148,99 @@ struct ForgeGlowBar: View {
     }
 }
 
+/// One day of a week strip: done glows in the colour, planned is ringed in it, today carries a dot under its letter.
+struct ForgeWeekDay: Identifiable {
+    enum State { case done, planned, open }
+    let id: String
+    let letter: String
+    let state: State
+    let isToday: Bool
+}
+
+/// A week as seven columns: a short pill per day, so the strip reads as a week at a glance.
+struct ForgeWeekStrip: View {
+    let days: [ForgeWeekDay]
+    let tint: Color
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(days) { day in
+                VStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(fill(day.state))
+                        .overlay {
+                            if day.state == .planned {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(tint, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                            }
+                        }
+                        .frame(height: 22)
+                        .shadow(color: day.state == .done ? tint.opacity(ForgeGlow.opacity(scheme)) : .clear, radius: 4)
+                    Text(verbatim: day.letter)
+                        .font(ForgeFont.caption.weight(day.isToday ? .bold : .regular))
+                        .foregroundStyle(day.isToday ? ForgeColor.text : ForgeColor.secondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func fill(_ state: ForgeWeekDay.State) -> AnyShapeStyle {
+        switch state {
+        case .done: return AnyShapeStyle(LinearGradient(colors: [tint, tint.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+        case .planned: return AnyShapeStyle(tint.opacity(0.10))
+        case .open: return AnyShapeStyle(ForgeColor.fill.opacity(0.6))
+        }
+    }
+}
+
+/// What an empty tile says: its symbol on a soft disc of its colour and one line, so an empty tile reads as waiting
+/// rather than as broken.
+struct ForgeTileEmpty: View {
+    let symbol: String
+    let text: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(.subheadline, weight: .semibold))
+                // In the measure's colour without a disc (calm-chrome round, 2026-12-14).
+                .foregroundStyle(tint)
+                .frame(width: 24, height: 36)
+                .accessibilityHidden(true)
+            Text(verbatim: text)
+                .font(ForgeFont.caption)
+                .foregroundStyle(ForgeColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// A small coloured word for a state ("On track", "Behind"): its colour washed behind it, so the word carries the
+/// verdict without shouting in a strong yellow.
+struct ForgeStateChip: View {
+    let text: String
+    var symbol: String? = nil
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).font(.system(.caption2, weight: .bold)) }
+            Text(verbatim: text).font(.system(.caption, weight: .semibold))
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(tint.opacity(ForgeOpacity.wash)))
+        .lineLimit(1)
+    }
+}
+#endif
+
 /// A short series as a soft area: the line in the tile's colour with its glow, a fill fading to nothing under it,
 /// and the newest point marked. For a tile, not a chart: no axes, the figures beside it carry the numbers.
 struct ForgeGlowArea: View {
@@ -213,96 +306,3 @@ struct ForgeGlowArea: View {
         return path
     }
 }
-
-/// One day of a week strip: done glows in the colour, planned is ringed in it, today carries a dot under its letter.
-struct ForgeWeekDay: Identifiable {
-    enum State { case done, planned, open }
-    let id: String
-    let letter: String
-    let state: State
-    let isToday: Bool
-}
-
-/// A week as seven columns: a short pill per day, so the strip reads as a week at a glance.
-struct ForgeWeekStrip: View {
-    let days: [ForgeWeekDay]
-    let tint: Color
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(days) { day in
-                VStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(fill(day.state))
-                        .overlay {
-                            if day.state == .planned {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .strokeBorder(tint, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
-                            }
-                        }
-                        .frame(height: 22)
-                        .shadow(color: day.state == .done ? tint.opacity(ForgeGlow.opacity(scheme)) : .clear, radius: 4)
-                    Text(verbatim: day.letter)
-                        .font(ForgeFont.caption.weight(day.isToday ? .bold : .regular))
-                        .foregroundStyle(day.isToday ? ForgeColor.text : ForgeColor.secondary)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func fill(_ state: ForgeWeekDay.State) -> AnyShapeStyle {
-        switch state {
-        case .done: return AnyShapeStyle(LinearGradient(colors: [tint, tint.opacity(0.7)], startPoint: .top, endPoint: .bottom))
-        case .planned: return AnyShapeStyle(tint.opacity(0.10))
-        case .open: return AnyShapeStyle(ForgeColor.fill.opacity(0.6))
-        }
-    }
-}
-
-/// What an empty tile says: its symbol on a soft disc of its colour and one line, so an empty tile reads as waiting
-/// rather than as broken.
-struct ForgeTileEmpty: View {
-    let symbol: String
-    let text: String
-    let tint: Color
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(.subheadline, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(tint.opacity(ForgeOpacity.wash)))
-                .accessibilityHidden(true)
-            Text(verbatim: text)
-                .font(ForgeFont.caption)
-                .foregroundStyle(ForgeColor.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-    }
-}
-
-/// A small coloured word for a state ("On track", "Behind"): its colour washed behind it, so the word carries the
-/// verdict without shouting in a strong yellow.
-struct ForgeStateChip: View {
-    let text: String
-    var symbol: String? = nil
-    let tint: Color
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol).font(.system(.caption2, weight: .bold)) }
-            Text(verbatim: text).font(.system(.caption, weight: .semibold))
-        }
-        .foregroundStyle(tint)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Capsule().fill(tint.opacity(ForgeOpacity.wash)))
-        .lineLimit(1)
-    }
-}
-#endif
