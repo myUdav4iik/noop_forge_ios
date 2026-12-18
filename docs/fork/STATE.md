@@ -3,7 +3,25 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-18 (backend performance round, second pass)
+Last updated: 2026-12-18 (origin/main merged into local main, local code first)
+
+## Checkpoint 2026-12-18 (merge of origin/main, local on `main`, not pushed)
+
+`d6b21100d` merges origin/main (`5d1edc787`, 312 commits: 13.1.0/13.1.1, TodaySnapshot, food pots and dishes,
+core settings, self-hosted push with agent inbox, quiet hours, files split) into local main. Owner's rules: local
+code wins conflicts; Android stays removed (owner, 2026-12-18). The backup of main before it is
+`backup/pre-origin-merge-2026-12-18` (`e5e688b6f`).
+- Android, `Packages/NoopCoreJNI` and their tests, oracles, tool tests, docs and registry pages: removed again.
+- Migrations: origin's v122–v124 first, the fork's night facts renumbered `v125-daily-rest-night-facts`
+  (column-guarded); `UpstreamMigrationBridge.renamed` records v125 where `v122-daily-rest-night-facts` already
+  ran (the owner's phone). Recipe: origin's unshipped AI-41; the fork's sleep-score changes ride on it.
+- Checked: WhoopStore 1129, StrandCore 1382, StrandAnalytics 3939; NOOPiOS (device) and Strand (macOS) build
+  under Xcode 27.2; doc lint; Tools Python tests show the same 12 failures + 6 errors as before the merge.
+- Not done: `Tools/local-tests.sh`, StrandTests, i18n audit, a push, the phone install of the merged build.
+- Look at on the phone: Today (both sides rebuilt it; local layout kept), Sleep's stage card (origin's lanes/graph
+  switch around the local lanes), Food (origin's pots and portions inside the local cards), the load calendar
+  (origin's rewrite; the local styling of the old one no longer applies).
+
 
 ## Checkpoint 2026-12-17 (backend performance round, local on `main`)
 
