@@ -205,6 +205,21 @@ public struct DailyMetric: Equatable, Codable, Sendable {
         self.stagingSparse = stagingSparse
     }
 
+    /// This row with `steps` replaced and every other field kept. A copy written out field by field drops
+    /// whatever it forgets to name: the activity-file steps merge lost the night's wake bouts, onset and
+    /// sparse flag that way, and the screens scored Rest without the penalties the pass charged.
+    public func with(steps newSteps: Int?) -> DailyMetric {
+        DailyMetric(day: day, totalSleepMin: totalSleepMin, efficiency: efficiency, deepMin: deepMin,
+                    remMin: remMin, lightMin: lightMin, disturbances: disturbances, restingHr: restingHr,
+                    avgHrv: avgHrv, recovery: recovery, strain: strain, exerciseCount: exerciseCount,
+                    spo2Pct: spo2Pct, skinTempDevC: skinTempDevC, respRateBpm: respRateBpm,
+                    steps: newSteps, activeKcalEst: activeKcalEst,
+                    spo2Red: spo2Red, spo2Ir: spo2Ir, avgSdnn: avgSdnn,
+                    energyCoverageSeconds: energyCoverageSeconds, skinTempC: skinTempC,
+                    sleepHrOnly: sleepHrOnly, longWakes: longWakes, sleepOnsetMin: sleepOnsetMin,
+                    stagingSparse: stagingSparse)
+    }
+
     /// The freshest STRICTLY-PRIOR day that carries at least one overnight vital (HRV / resting HR /
     /// respiratory), or nil. This is the recovery-INDEPENDENT twin of the whole-row Charge carry: it never
     /// gates on `recovery != nil`, so a night whose recovery is null but which still recorded real HRV/RHR

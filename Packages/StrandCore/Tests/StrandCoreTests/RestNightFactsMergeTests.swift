@@ -73,4 +73,30 @@ final class RestNightFactsMergeTests: XCTestCase {
         XCTAssertEqual(substituted.sleepOnsetMin, 30)
         XCTAssertEqual(substituted.stagingSparse, true)
     }
+
+    /// The activity-file steps merge filled `steps` with a copy written out field by field that forgot the
+    /// night facts, so the screens scored that day's Rest without the penalties the pass charged.
+    func testActivityFileStepsKeepEveryOtherField() {
+        let night = DailyMetric(day: "2026-12-15", totalSleepMin: 420, efficiency: 0.9, deepMin: 80, remMin: 100,
+                                lightMin: 240, disturbances: 6, restingHr: 50, avgHrv: 70, recovery: 66,
+                                strain: 9.5, exerciseCount: 1, spo2Pct: 96, skinTempDevC: 0.2, respRateBpm: 14,
+                                steps: nil, activeKcalEst: 450, spo2Red: 1, spo2Ir: 2, avgSdnn: 55,
+                                energyCoverageSeconds: 80_000, skinTempC: 33.1, sleepHrOnly: false,
+                                longWakes: 3, sleepOnsetMin: 40, stagingSparse: true)
+        let file = DailyMetric(day: "2026-12-15", totalSleepMin: nil, efficiency: nil, deepMin: nil, remMin: nil,
+                               lightMin: nil, disturbances: nil, restingHr: nil, avgHrv: nil, recovery: nil,
+                               strain: nil, exerciseCount: nil, steps: 8200)
+        let merged = StoreReader.mergeActivityFileSteps(into: [night], [file])
+        XCTAssertEqual(merged, [night.with(steps: 8200)])
+        XCTAssertEqual(merged.first?.longWakes, 3)
+        XCTAssertEqual(merged.first?.sleepOnsetMin, 40)
+        XCTAssertEqual(merged.first?.stagingSparse, true)
+        XCTAssertEqual(merged.first?.avgSdnn, 55)
+        // Every stored field but `steps`, by reflection, so a field added later cannot be dropped silently.
+        let before = Mirror(reflecting: night).children, after = Mirror(reflecting: night.with(steps: 8200)).children
+        XCTAssertEqual(before.count, after.count)
+        for (old, new) in zip(before, after) where old.label != "steps" {
+            XCTAssertEqual(String(describing: old.value), String(describing: new.value), old.label ?? "?")
+        }
+    }
 }

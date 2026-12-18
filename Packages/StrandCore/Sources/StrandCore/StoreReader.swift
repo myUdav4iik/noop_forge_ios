@@ -605,28 +605,8 @@ public struct StoreReader: Sendable {
             guard let steps = row.steps, steps > 0 else { continue }
             if let existing = byDay[row.day] {
                 if existing.steps == nil {
-                    byDay[row.day] = DailyMetric(
-                        day: existing.day,
-                        totalSleepMin: existing.totalSleepMin,
-                        efficiency: existing.efficiency,
-                        deepMin: existing.deepMin,
-                        remMin: existing.remMin,
-                        lightMin: existing.lightMin,
-                        disturbances: existing.disturbances,
-                        restingHr: existing.restingHr,
-                        avgHrv: existing.avgHrv,
-                        recovery: existing.recovery,
-                        strain: existing.strain,
-                        exerciseCount: existing.exerciseCount,
-                        spo2Pct: existing.spo2Pct,
-                        skinTempDevC: existing.skinTempDevC,
-                        respRateBpm: existing.respRateBpm,
-                        steps: steps,
-                        activeKcalEst: existing.activeKcalEst,
-                        spo2Red: existing.spo2Red,
-                        spo2Ir: existing.spo2Ir,
-                        skinTempC: existing.skinTempC
-                    )
+                    // Every other field kept, the night's Rest facts included.
+                    byDay[row.day] = existing.with(steps: steps)
                 }
             } else {
                 byDay[row.day] = row
