@@ -17,7 +17,6 @@ struct ForgeSleepView: View {
 
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var router: NavRouter
-    @EnvironmentObject private var appModel: AppModel
     @Environment(\.sleepPresentationStore) private var sceneSleepStore
     @Environment(\.scrollToTopSignal) private var scrollToTopSignal
     private var sleepStore: SleepPresentationStore { sceneSleepStore ?? repo.sleepPresentation }
@@ -116,7 +115,7 @@ struct ForgeSleepView: View {
                         }
                         // Upkeep sits at the foot behind one quiet link, only while there is something to look after.
                         if !repo.dismissedSleepManagementWindows().isEmpty {
-                            ForgeSleepPeriodsLink(appModel: appModel)
+                            ForgeSleepPeriodsLink(appModel: AppModel.shared)
                         }
                     }
                     .padding(.horizontal, NoopMetrics.space4)
@@ -649,11 +648,8 @@ struct ForgeSleepView: View {
                 }
                 .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
             }
-            if let night, let phase = appModel.circadianPhase, phase.confidence != .unreadable {
-                let clock = BodyClockDialCard(estimate: phase,
-                                              actualBedHour: SleepView.localClockHour(night.session.effectiveStartTs),
-                                              actualWakeHour: SleepView.localClockHour(night.session.endTs), bare: true)
-                if clock.drawsDial { clock.forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4) }
+            if let night {
+                ForgeBodyClockCard(bedTs: night.session.effectiveStartTs, wakeTs: night.session.endTs)
             }
             if let night {
                 ForgeSimilarNightsCard(day: Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval(night.session.endTs))))
@@ -789,3 +785,23 @@ struct ForgeNightSignalTile: View {
     }
 }
 #endif
+
+/// The body clock beside the night, from the model's circadian estimate; nothing while it is unreadable.
+///
+/// Its own view so that it alone observes `AppModel`. The Sleep page observed the model for this one value, and
+/// the model publishes the smoothed live heart rate too, so the whole page was re-evaluated about once a second
+/// while a strap streamed.
+private struct ForgeBodyClockCard: View {
+    let bedTs: Int
+    let wakeTs: Int
+    @EnvironmentObject private var appModel: AppModel
+
+    var body: some View {
+        if let phase = appModel.circadianPhase, phase.confidence != .unreadable {
+            let clock = BodyClockDialCard(estimate: phase,
+                                          actualBedHour: SleepView.localClockHour(bedTs),
+                                          actualWakeHour: SleepView.localClockHour(wakeTs), bare: true)
+            if clock.drawsDial { clock.forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4) }
+        }
+    }
+}

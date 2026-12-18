@@ -17,7 +17,6 @@ struct ForgeTrainingView: View {
     /// The Training tab's several-file import: running while true, its summary once done.
     @State private var importing = false
     @State private var importSummary: ForgeWorkoutImport.Summary?
-    @EnvironmentObject private var model: AppModel
     /// A recent workout opened for editing from its long press.
     @State private var editing: ForgeWorkoutEditor.Target?
     var onAsk: (String) -> Void = { _ in }
@@ -281,6 +280,10 @@ struct ForgeTrainingView: View {
                     Button {
                         guard !importing else { return }
                         importing = true
+                        // The model is reached only here, at the tap. Observing it as an environment object
+                        // re-evaluated this whole page on every change it publishes, the smoothed live heart
+                        // rate included, about once a second while a strap streams.
+                        guard let model = AppModel.shared else { importing = false; return }
                         Task {
                             importSummary = await ForgeWorkoutImport.run(repo: repo, model: model)
                             importing = false

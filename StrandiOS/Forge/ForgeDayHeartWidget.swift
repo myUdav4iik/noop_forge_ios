@@ -20,7 +20,6 @@ import WhoopStore
 struct ForgeDayHeartWidget: View {
     var compact = false
     @EnvironmentObject private var repo: Repository
-    @EnvironmentObject private var live: LiveState
     @EnvironmentObject private var profile: ProfileStore
     @State private var buckets: [HRBucket] = []
     @State private var sleepSpan: OverviewHRChart.SleepSpan?
@@ -44,12 +43,6 @@ struct ForgeDayHeartWidget: View {
         return zip(buckets, segments).map {
             TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm, segment: $1)
         }
-    }
-
-    /// The live pulse while a strap streams one; nothing otherwise.
-    private var liveBpm: Int? {
-        guard live.connected, let hr = live.heartRate, hr > 0 else { return nil }
-        return hr
     }
 
     var body: some View {
@@ -114,14 +107,7 @@ struct ForgeDayHeartWidget: View {
                 }
             }
             Spacer(minLength: 0)
-            if let bpm = liveBpm {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("Now").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                    Text("\(bpm)").font(ForgeFont.figure(17)).foregroundStyle(StrandPalette.metricRose)
-                        .contentTransition(.numericText())
-                    Text("bpm").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                }
-            }
+            ForgeDayHeartNow()
             if compact {
                 Image(systemName: "chevron.forward").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                     .accessibilityHidden(true)
@@ -241,3 +227,23 @@ struct ForgeDayHeartWidget: View {
     }
 }
 #endif
+
+/// The live pulse in the Deep Timeline card's header while a strap streams one; nothing otherwise.
+///
+/// Its own view so that it alone observes `LiveState`. In the card, every heart-rate tick (about one a second
+/// while a strap streams) and every other change of the link state re-evaluated the whole card, the day's
+/// chart and its series included, for one number in the corner.
+private struct ForgeDayHeartNow: View {
+    @EnvironmentObject private var live: LiveState
+
+    var body: some View {
+        if live.connected, let bpm = live.heartRate, bpm > 0 {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("Now").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                Text("\(bpm)").font(ForgeFont.figure(17)).foregroundStyle(StrandPalette.metricRose)
+                    .contentTransition(.numericText())
+                Text("bpm").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            }
+        }
+    }
+}
