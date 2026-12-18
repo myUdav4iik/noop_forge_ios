@@ -78,6 +78,9 @@ struct ForgeSleepHead: View {
     var stagingNotes = SleepView.StagingNotes()
     /// Where the score comes from, said under it when there is one.
     var scoreSource: ScoreSource = .computed
+    /// Whether that score gave the night's deep and REM half credit (`DashboardRestScore.halvesRestorative`, read
+    /// from the row the score came from), so the caption saying so follows the score, not the cached sessions.
+    var scoreHalvesRestorative = false
 
     enum ScoreSource { case imported, computed }
 
@@ -94,7 +97,8 @@ struct ForgeSleepHead: View {
                         .buttonStyle(LiquidPressStyle())
                 }
                 if !stagingNotes.isEmpty, night.stages.asleep > 0 {
-                    ForgeStagingNotes(notes: stagingNotes, scored: rest != nil && scoreSource == .computed)
+                    ForgeStagingNotes(notes: stagingNotes, scored: rest != nil && scoreSource == .computed,
+                                      halvesRestorative: scoreHalvesRestorative)
                 }
                 if rest != nil {
                     Text(scoreSource == .imported ? "Score imported from your WHOOP export."
@@ -184,6 +188,7 @@ struct ForgeSleepHead: View {
 private struct ForgeStagingNotes: View {
     let notes: SleepView.StagingNotes
     let scored: Bool
+    let halvesRestorative: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
@@ -209,9 +214,9 @@ private struct ForgeStagingNotes: View {
                 }
                 if scored {
                     // A sparse-motion night already reads "rough estimate" above, and the Rest score gives its deep
-                    // and REM half credit (AI-40): said once, where the lower score's cause is. Other caveats keep
-                    // the plain warning.
-                    if notes.sparse != .none {
+                    // and REM half credit (AI-40): said once, where the lower score's cause is, and only when the
+                    // score beside it did halve them. Other caveats keep the plain warning.
+                    if halvesRestorative {
                         line("On a night like this the score counts deep and REM sleep at half.")
                     } else {
                         line("This score is built on these stages, so read it as a rough estimate.")

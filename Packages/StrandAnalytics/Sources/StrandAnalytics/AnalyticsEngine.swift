@@ -1569,7 +1569,14 @@ public enum AnalyticsEngine {
                              efficiency: eff, restorativeSeconds: restorativeSec,
                              needHours: inputs.needHours, consistency: inputs.consistency,
                              deepSeconds: deepSec, onsetLatencySeconds: d.sleepOnsetMin.map { $0 * 60.0 },
-                             longWakes: d.longWakes, stagingLowConfidence: d.stagingSparse == true)
+                             longWakes: d.longWakes, stagingLowConfidence: halvesRestorative(daily: d))
+        }
+
+        /// Whether `composite(daily:inputs:)` gives this row's deep and REM `lowConfidenceRestorativeFactor`:
+        /// a scored night whose staging is flagged sparse. The score and the Sleep page's caption both read it.
+        public static func halvesRestorative(daily d: DailyMetric) -> Bool {
+            guard let tstMin = d.totalSleepMin, tstMin > 0, d.efficiency != nil else { return false }
+            return d.stagingSparse == true
         }
     }
 

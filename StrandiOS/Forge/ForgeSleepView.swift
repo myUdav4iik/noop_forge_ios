@@ -77,7 +77,11 @@ struct ForgeSleepView: View {
                                            needMin: ForgeNightNeed.needMin(night, repo: repo),
                                            stagingNotes: SleepView.stagingNotes(
                                                night, typicalAsleepMin: SleepView.typicalAsleepMin(repo.days)),
-                                           scoreSource: scoreSource())
+                                           scoreSource: scoreSource(),
+                                           scoreHalvesRestorative: wakeKey.map {
+                                               DashboardRestScore.halvesRestorative(
+                                                   day: $0, days: repo.days, importedSleep: repo.importedSleep)
+                                           } ?? false)
                             // How the night felt beside what was measured (plan 3–4): the wearer's own answer, kept
                             // apart from the score, and the way to correct the night's times when they are wrong.
                             if let wakeKey {

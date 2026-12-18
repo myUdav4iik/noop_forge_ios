@@ -33,6 +33,15 @@ enum DashboardRestScore {
         return AnalyticsEngine.Rest.composite(daily: daily, inputs: restTraits.inputs(forDay: day))
     }
 
+    /// Whether `value` gave the night's deep and REM half credit (AI-40, a sparse-motion night), from the same row
+    /// it scored, so a line saying so cannot disagree with the score beside it. False for an imported score.
+    static func halvesRestorative(day: String, days: [DailyMetric],
+                                  importedSleep: [String: ImportedSleepFigures]) -> Bool {
+        guard importedSleep[day]?.performancePct == nil,
+              let daily = days.last(where: { $0.day == day }) else { return false }
+        return AnalyticsEngine.Rest.halvesRestorative(daily: daily)
+    }
+
     /// Today's Rest as Today's ring draws it: `value` first, then the stored series while its last night is
     /// fresh. `seriesByDay` is read at the day of `displayDay`, today's own row when there is one.
     static func today(todayKey: String, displayDay: DailyMetric?, days: [DailyMetric],
