@@ -45,6 +45,16 @@ Sleep score (2026-12-18, `8ebe2aba5`, a 5 h 43 min night felt like 70 and scored
 need the duration term falls 1.5 times as fast as the plain ratio, not 3. Rides on unshipped AI-40 (no bump);
 `DailyAnalysis` scoringVersion 4 re-derives the daily window once. StrandAnalytics `swift test` 3889 pass.
 Installed on the phone together with the performance commits (Debug, compiled under Xcode 27.2).
+Superseded the same day after a `/code-review high` (local commits): the cause was the sparse-motion flag, read
+over the whole analysis window, so an evening charge marked unbroken MG nights sparse and halved
+their deep and REM credit (five nights in a row; no in-night gap over a second). `77445dee4` reads it over the
+main night and puts the slope back to 3 (that night scores 70; scoringVersion 5). Also from the review:
+`c897718c0` activity-file steps keep the night's Rest facts (`DailyMetric.with(steps:)`), `a0d2cb636` the
+Sleep page's half-credit line reads the score's own row (`DashboardRestScore.halvesRestorative`), `ddcba7d9e`
+the 30-minute backstop reloads the screens when the activity pass did not. Open from the review: a corrected
+night drops its wake-bout and onset facts, so its Rest loses those penalties (needs re-deriving them from the
+corrected window). Checked: StrandAnalytics 3892 pass, StrandCore merge + smoke tests, doc lint, iOS device
+build, installed. Not run: the full StrandCore suite, the macOS build, `Tools/local-tests.sh`.
 
 Not done yet: the scheduler (5), the narrow publish for a changed day (a changed value still republishes
 the 120-day caches and bumps `refreshSeq`, which reloads about 40 views), timings (6), the device trace.
