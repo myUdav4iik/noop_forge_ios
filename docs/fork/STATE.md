@@ -17,7 +17,17 @@ code wins conflicts; Android stays removed (owner, 2026-12-18). The backup of ma
   ran (the owner's phone). Recipe: origin's unshipped AI-41; the fork's sleep-score changes ride on it.
 - Checked: WhoopStore 1129, StrandCore 1382, StrandAnalytics 3939; NOOPiOS (device) and Strand (macOS) build
   under Xcode 27.2; doc lint; Tools Python tests show the same 12 failures + 6 errors as before the merge.
-- Not done: `Tools/local-tests.sh`, StrandTests, i18n audit, a push, the phone install of the merged build.
+- After the merge (2026-12-19): `a898db3df` translated the strings the 2026-12-16 checkpoint left in English
+  (widgets, watch, complications, StrandDesign, Siri phrases, the profile footnote); the i18n gate passes every
+  check but the stale-entry one (631 entries, older than the merge: 460 are spelled by no source on either side;
+  `--remove-stale` is the owner's call). `4ec66c9dd` regenerated TEST_MATRIX.md. The load calendar needed nothing
+  (origin's rewrite is all tokens).
+- This Mac's system `python3` has no PyYAML, so `Tools/local_tests_select.py`, `Tools/local-tests.sh` and the
+  pre-push hook fail until it is installed. With PyYAML (a scratch venv on PATH) the Tools tests are 574 run,
+  1 failure: the strict i18n gate (the stale entries).
+- Not done: `Tools/local-tests.sh` (needs PyYAML, ~20–25 GB free; 2.7 GB free, and no simulator named
+  "iPhone 17 Pro" exists here: set NOOP_IOS_SIMULATOR, e.g. "iPhone 17"), a push, the phone install of the merged
+  build.
 - Look at on the phone: Today (both sides rebuilt it; local layout kept), Sleep's stage card (origin's lanes/graph
   switch around the local lanes), Food (origin's pots and portions inside the local cards), the load calendar
   (origin's rewrite; the local styling of the old one no longer applies).
