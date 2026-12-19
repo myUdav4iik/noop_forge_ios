@@ -82,7 +82,6 @@ Calls that skip a test at run time (`XCTSkip`, Python `skip…`), per file. A ne
 | `Packages/WhoopStore/Tests/WhoopStoreTests/BackupSettingsTests.swift` | 1 |
 | `Packages/WhoopStore/Tests/WhoopStoreTests/CompactPushedStreamsBenchTests.swift` | 1 |
 | `Packages/WhoopStore/Tests/WhoopStoreTests/CompactSampleLayoutBenchTests.swift` | 2 |
-| `Packages/WhoopStore/Tests/WhoopStoreTests/HostWriteTrackerTests.swift` | 1 |
 | `StrandTests/AlarmWakeTimeLabellingTests.swift` | 1 |
 | `StrandTests/EnergyRefreshWindowTests.swift` | 3 |
 | `StrandTests/ImportInboxCleanupTests.swift` | 1 |
