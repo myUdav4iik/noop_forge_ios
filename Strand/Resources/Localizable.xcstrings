@@ -674761,7 +674761,62 @@
       }
     },
     "The greeting on Today and your coach's letters use it." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Begrüßung auf „Heute“ und die Briefe deines Coaches verwenden ihn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo usan el saludo de Hoy y las cartas de tu coach."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le message d’accueil d’Aujourd’hui et les lettres de ton coach l’utilisent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo usano il saluto di Oggi e le lettere del tuo coach."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Używają go powitanie na ekranie Dzisiaj i listy od coacha."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É usado na saudação de Hoje e nas cartas do teu coach."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Его используют приветствие на экране «Сегодня» и письма коуча."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“今天”页的问候语和教练的来信会使用它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「今天」頁的問候語和教練的來信會使用它。"
+          }
+        }
+      }
     },
     "The Hevy routines could not be loaded." : {
       "localizations" : {

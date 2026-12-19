@@ -11,6 +11,7 @@
     {"catalog": "Strand/Resources/Localizable.xcstrings", "key": "Tabata 8 × 20/10", "lang": ["de", "es", "fr", "it", "pt-PT", "pl", "zh-Hans", "zh-Hant"], "kind": "name", "reason": "Tabata is the protocol's name; the rest is numbers"},
     {"catalog": "Strand/Resources/Localizable.xcstrings", "key": "Minimal", "lang": ["de", "fr"], "kind": "cognate", "reason": "the same word in German and French"},
     {"catalog": "Strand/Resources/Localizable.xcstrings", "key": "Horizon", "lang": ["fr"], "kind": "cognate", "reason": "the same word in French"},
+    {"catalog": "Strand/Resources/Localizable.xcstrings", "key": "1 portion", "lang": ["fr"], "kind": "cognate", "reason": "portion is the French word"},
     {"catalog": "Strand/Resources/Localizable.xcstrings", "key": "Experiment", "lang": ["de"], "kind": "cognate", "reason": "the same word in German"},
     {"catalog": "Strand/Resources/Localizable.xcstrings", "key": "Kettlebells", "lang": ["de", "fr", "pt-PT"], "kind": "term", "reason": "the equipment is called kettlebell in these languages"},
     {"catalog": "Strand/Resources/Localizable.xcstrings", "key": "Machines", "lang": ["fr"], "kind": "cognate", "reason": "machines is the French word"},
