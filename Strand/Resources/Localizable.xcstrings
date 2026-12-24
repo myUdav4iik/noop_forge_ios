@@ -123418,6 +123418,9 @@
         }
       }
     },
+    "ASCII" : {
+      "shouldTranslate" : false
+    },
     "Asking your Apple Watch for your heart rate." : {
       "localizations" : {
         "en" : {
@@ -426367,13 +426370,13 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Marynarka wojenna"
+            "value" : "Granatowy"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Marinha"
+            "value" : "Azul-marinho"
           }
         },
         "ru" : {
@@ -849230,6 +849233,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "當您的錶片電量低時，停止常態背景 HRV 流式傳輸——這是錶片最大的持續消耗來源。主畫面仍會顯示心率，並在錶片充電後自動重新啟動。"
+          }
+        }
+      }
+    },
+    "White" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiß"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blanco"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blanc"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bianco"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biały"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branco"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Белый"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白色"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "白色"
+          }
+        }
+      }
+    },
+    "White stays white when your phone is dark. Default and ASCII turn dark with it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiß bleibt weiß, wenn dein iPhone dunkel ist. Standard und ASCII werden mit ihm dunkel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blanco sigue blanco cuando tu iPhone está en modo oscuro. Predeterminado y ASCII se oscurecen con él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blanc reste blanc quand ton iPhone est en mode sombre. Par défaut et ASCII s’assombrissent avec lui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bianco resta bianco quando il tuo iPhone è in modalità scura. Predefinito e ASCII si scuriscono con lui."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biały zostaje biały, gdy telefon jest w trybie ciemnym. Domyślny i ASCII ciemnieją razem z nim."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branco continua branco quando o teu iPhone está no modo escuro. Predefinição e ASCII escurecem com ele."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Белый остаётся белым, когда на телефоне тёмный режим. «По умолчанию» и ASCII темнеют вместе с ним."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机处于深色模式时，白色图标保持白色；默认和 ASCII 图标会随之变暗。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機處於深色模式時，白色圖示維持白色；預設和 ASCII 圖示會隨之變暗。"
           }
         }
       }

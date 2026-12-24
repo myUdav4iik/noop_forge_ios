@@ -217,12 +217,52 @@ struct MotifPreview: View {
 }
 
 #if os(iOS)
+/// The app icons to pick from. iOS keeps the pick itself (`alternateIconName`), so nothing is stored beside it.
+enum AppIconChoice: String, CaseIterable {
+    case standard, white, ascii, navy
+
+    /// The asset set `UIApplication.setAlternateIconName` takes, nil for the primary icon. Each is declared under
+    /// `CFBundleAlternateIcons` in project.yml.
+    var alternateName: String? {
+        switch self {
+        case .standard: return nil
+        case .white: return "AppIcon-White"
+        case .ascii: return "AppIcon-ASCII"
+        case .navy: return "AppIcon-Navy"
+        }
+    }
+
+    var previewImage: String {
+        switch self {
+        case .standard: return "icon-preview-default"
+        case .white: return "icon-preview-white"
+        case .ascii: return "icon-preview-ascii"
+        case .navy: return "icon-preview-navy"
+        }
+    }
+
+    var label: Text {
+        switch self {
+        case .standard: return Text("Default")
+        case .white: return Text("White")
+        case .ascii: return Text("ASCII")
+        case .navy: return Text("Navy")
+        }
+    }
+
+    /// The icon on the Home Screen now.
+    @MainActor static var current: AppIconChoice {
+        let name = UIApplication.shared.alternateIconName
+        return allCases.first { $0.alternateName == name } ?? .standard
+    }
+}
+
 /// The app icon as it would sit on the Home Screen (a small copy of each icon's artwork).
 struct AppIconPreview: View {
-    let navy: Bool
+    let icon: AppIconChoice
 
     var body: some View {
-        Image(navy ? "icon-preview-navy" : "icon-preview-default")
+        Image(icon.previewImage)
             .resizable()
             .scaledToFit()
             .frame(width: 56, height: 56)

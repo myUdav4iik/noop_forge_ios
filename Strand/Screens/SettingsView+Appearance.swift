@@ -340,20 +340,23 @@ extension SettingsPageContent {
             #if os(iOS)
             rowDivider   // #79: separator before App icon (inside #if so macOS keeps a single divider)
             if NoopVisualStyle.skin == .forge {
-                SettingsPreviewTiles(title: "App icon", options: [(false, Text("Default")), (true, Text("Navy"))],
-                                     selection: $useNavyIcon) { AppIconPreview(navy: $0) }
-                    .onChangeCompat(of: useNavyIcon) { applyAppIcon($0) }
+                SettingsPreviewTiles(title: "App icon",
+                                     info: Text("White stays white when your phone is dark. Default and ASCII turn dark with it."),
+                                     options: AppIconChoice.allCases.map { ($0, $0.label) },
+                                     selection: $appIcon, columns: 2) { AppIconPreview(icon: $0) }
+                    .onAppear { appIcon = .current }
+                    .onChangeCompat(of: appIcon) { applyAppIcon($0) }
             } else {
                 FormRow(label: "App icon") {
-                    Picker("App icon", selection: $useNavyIcon) {
-                        Text("Default").tag(false)
-                        Text("Navy").tag(true)
+                    Picker("App icon", selection: $appIcon) {
+                        ForEach(AppIconChoice.allCases, id: \.self) { $0.label.tag($0) }
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
                     .appleInspiredTint("settings.controls")
                     .accessibilityLabel("App icon")
-                    .onChangeCompat(of: useNavyIcon) { applyAppIcon($0) }
+                    .onAppear { appIcon = .current }
+                    .onChangeCompat(of: appIcon) { applyAppIcon($0) }
                 }
             }
             #endif
@@ -947,18 +950,18 @@ extension SettingsPageContent {
 
     #if os(iOS)
     /// Apply the alternate-icon choice. Runs on the main actor (UIKit requirement) and tolerates the
-    /// no-op cases (already-set, unsupported); on failure it surfaces the error and reverts the toggle
+    /// no-op cases (already-set, unsupported); on failure it surfaces the error and puts the pick back
     /// so the control never disagrees with what's actually on the Home Screen.
-    func applyAppIcon(_ useNavy: Bool) {
+    func applyAppIcon(_ choice: AppIconChoice) {
         Task { @MainActor in
-            let target = useNavy ? "AppIcon-Navy" : nil
+            let target = choice.alternateName
             // No-op if iOS already shows the requested icon (avoids a needless system prompt).
             guard UIApplication.shared.supportsAlternateIcons,
                   UIApplication.shared.alternateIconName != target else { return }
             do {
                 try await UIApplication.shared.setAlternateIconName(target)
             } catch {
-                useNavyIcon = !useNavy
+                appIcon = .current
                 backupAlertTitle = String(localized: "Couldn't change the app icon")
                 backupAlertMessage = error.localizedDescription
                 showBackupAlert = true
