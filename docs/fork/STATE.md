@@ -50,6 +50,17 @@ Analysis migration required: yes. It rides on origin's unshipped AI-42; no secon
   of its store shows v125 to v133 applied, quick_check ok, all 54 days, no crash log. It predates the sky fix below.
 - Not run: `Tools/local-tests.sh`, NOOPiOSTests, the pinned Xcode, a real strap.
 
+Lag on the owner's iPhone (reported 2026-12-24, cause not found, nothing changed; waiting for the owner to install a build
+with the sky fix and record while using the app):
+- Seen in the phone's log: in one scoring pass with the app in front, post-loop steps that take 1 to 20 ms otherwise took
+  270 to 510 ms (`dayReplay`, `appleRows`, `score2`, `persist`), which fits a main actor held up by something else.
+- Suspect, not proven: a multi-year Apple Health import that landed on the phone the same day.
+- Ruled out: the animated sky (set to Static), an unoptimised build (iOS Debug is `-O`), day reuse (unchanged days are
+  reused), the AI-42 rebuild (85 s, finished), and log redaction with test modes on (0.04 ms a line on the Mac).
+- `dayCycle` in the post-loop went from about 2 ms to between 0.2 and 1.3 s after the update; it runs on its own actor.
+- For the recording: keep the app binary of the installed build, or its functions cannot be named. `xctrace --attach`
+  did not find the app while it was in the background; `--all-processes` works. A second simulator overloads this Mac.
+
 Open in the backend, rechecked on the merged code:
 - A corrected night's Rest is charged nothing for long wakes and a slow onset (`DailyMetric.with(totalSleepMin:...)`
   clears both facts).
