@@ -31,17 +31,23 @@ Analysis migration required: yes. It rides on origin's unshipped AI-42; no secon
   PolarProtocol 25 and NoopLocalAccess 15 pass; StrandTests 4261 pass (macOS, run with an empty home folder so the
   test host never opened the real store); NOOPiOS (simulator) and Strand (macOS) build under Xcode 27.2, not the
   pinned 26.6. Doc lint clean.
-- Red before this merge and still red, the files identical on local main: StrandPush `PushParityOracleTests` reads
-  oracles under the removed `android/`; StrandDesign `testNoAnimationTimelineIsMerelyPaused` finds the paused
-  `TimelineView` in `ForgeAsciiSceneView`; the i18n gate's stale entries (625, main has 631), which also fail one of the
-  597 Tools Python tests. `Tools/local-tests.sh` cannot pass until they are settled.
+- Red before this merge, settled in the commit after it (owner, 2026-12-24): StrandPush `PushParityOracleTests` read
+  oracles under the removed `android/` (deleted; origin still carries it); the paused `TimelineView` in
+  `ForgeAsciiSceneView` (a still sky has no timeline now); 600 stale catalog entries removed with `--remove-stale`
+  (each checked: 32 texts remain in comments only, two inside longer strings that have their own entry). All 597 Tools
+  Python tests pass.
+- Clouds and Halftone went back to their start after every scroll, so on a page in use they looked still. They keep
+  their place now (`LoopDrift`, unit-tested; drifting and still seen in a simulator, a scroll not tried there). The
+  owner's phone also had "Background motion" on Static.
+- This clone's git identity is DX23876 and `core.hooksPath` is `.githooks` since 2026-12-24.
 - Upgrade tried on a copy of the owner's phone store (13.1.1, fork v125 applied): v125 to v133 recorded, quick_check ok, no
   table lost a row, `dailyMetric` identical.
 - Looked at in a simulator with demo data, light mode, first screenful only: Today, Health, Sleep, Training, Nutrition,
   You, Strap, Recovery, Strain, Sleep score, Search, the week, Focus Sleep, Journal, Trends, Goals. Nothing crashed.
   Health's second "Live readings" row is on local main too; the uncommitted Health edit removes it.
 - Installed on the owner's iPhone 13 Pro at the owner's request (2026-12-24): this merge plus the uncommitted edits of
-  the main checkout, Debug, 13.2.0 (337). Not opened yet (phone locked), so the upgrade on the phone is not confirmed.
+  the main checkout, Debug, 13.2.0 (337). Opened by the owner; a read-only copy
+  of its store shows v125 to v133 applied, quick_check ok, all 54 days, no crash log. It predates the sky fix below.
 - Not run: `Tools/local-tests.sh`, NOOPiOSTests, the pinned Xcode, a real strap.
 
 Open in the backend, rechecked on the merged code:
