@@ -20,8 +20,8 @@ now origin/main `a43a820d9` (10 commits: "Tester reports of 2026-12-24" below). 
   mark in the app's characters, paper by day and graphite by night) beside Default and Navy. `Tools/make_forge_icons.py`
   draws them from the primary icon, `Tools/test_app_icons.py` holds picker, project.yml and pictures together. The picker
   reads the icon back from iOS, so the old `appIcon.alt` setting is gone.
-- Checked: WhoopProtocol 1028 and WhoopStore 1219 tests pass on the merge, the 46 stress tests before it, 601 Tools Python
-  tests, the i18n gate and the doc lint with the icons in. StrandCore: started, result not recorded yet.
+- Checked: WhoopProtocol 1028, WhoopStore 1219 and StrandCore 2053 tests pass on the merge, the 46 stress tests before it,
+  601 Tools Python tests, the i18n gate and the doc lint with the icons in.
 - Not compiled yet: the app targets with this merge and the icons. The owner wants to change a few things before the next
   phone build (2026-12-24), so no build was started.
 - Not run: `Tools/local-tests.sh` (needs 15 GB free, about 2 GB are), StrandTests with the new `AppStorage` and on this
