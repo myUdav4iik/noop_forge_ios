@@ -96,15 +96,19 @@ struct ForgeHealthView: View {
                         } else {
                             // The page's one illustrated moment: the pulse trace on its measured grid, the scale ruled
                             // under it, on a card as Sleep's and Training's scenes are (uncarded it ran to the screen's
-                            // edges), and the way to the live readings right beneath. The arranging hint follows them so
-                            // it never stands between the picture and the readings.
+                            // edges). The way to the live readings is the card's own foot, under a hairline: the trace
+                            // and the live page are one thing, and as a second card it stacked three boxes above the
+                            // vitals. The arranging hint follows so it never stands between the picture and the readings.
                             VStack(alignment: .leading, spacing: NoopMetrics.space3) {
-                                ForgeSceneHead(section: .health, height: 76) {
-                                    ForgeTickRule(tint: ForgeSection.health.accent)
-                                        .padding(.top, NoopMetrics.space1)
+                                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                                    ForgeSceneHead(section: .health, height: 76) {
+                                        ForgeTickRule(tint: ForgeSection.health.accent)
+                                            .padding(.top, NoopMetrics.space1)
+                                    }
+                                    Rectangle().fill(ForgeColor.separator).frame(height: NoopMetrics.hairlineWidth)
+                                    ForgeLiveReadingsRow()
                                 }
                                 .forgeCard(radius: ForgeRadius.hero, padding: NoopMetrics.space4)
-                                ForgeLiveReadingsRow()
                                 ForgeArrangeHint()
                             }
                             ForEach(layoutStore.layout.visible, id: \.self) { section in
@@ -150,7 +154,6 @@ struct ForgeHealthView: View {
                 if let off = scored.first(where: { $0.banding.band == .outOfRange }) {
                     offRangeCard(off).forgeArrangeHold(layoutStore)
                 }
-                ForgeLiveReadingsRow()
                 vitalTiles(readings, all: all)
             }
         case "cycle":
@@ -303,11 +306,15 @@ struct ForgeHealthView: View {
     /// The first vital outside the range, using the same comparison as the Heart page.
     private func offRangeCard(_ r: BodyVitalReading) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space2) {
-            // The attention colour, paired with the words: what is out of range is never said by colour alone.
-            Label("Outside your usual range", systemImage: "waveform.path.ecg")
-                .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.effortInk)
-            Text("\(Self.plainLabel(r)) is outside your usual range").font(.system(.title3, weight: .bold))
-                .foregroundStyle(ForgeColor.text).fixedSize(horizontal: false, vertical: true)
+            // The heading says it once, the attention colour on its mark beside the words, never colour alone. The
+            // label that repeated it above the heading is gone (the heading names the vital and the state already).
+            Label {
+                Text("\(Self.plainLabel(r)) is outside your usual range").foregroundStyle(ForgeColor.text)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "waveform.path.ecg").foregroundStyle(ForgeColor.effortInk)
+            }
+            .font(ForgeFont.section)
             if let value = r.value {
                 // Which night, from the shared snapshot: an older value is dated rather than called last night.
                 let figure = "\(r.format(value)) \(r.unit)"
@@ -659,26 +666,26 @@ struct ForgeLongTermTile<Route: Hashable>: View {
         }
     }
 }
-/// "Live readings" as one slim row at the top of Health (owner 2026-12-12): it shows nothing live and streams nothing
-/// itself, so opening Health never starts the strap's realtime feed. The page behind it streams as before. The live
-/// pulse as a figure stays available as a Dashboard tile.
+/// "Live readings" as one slim row at the top of Health (owner 2026-12-12), the foot of the pulse card: it shows nothing
+/// live and streams nothing itself, so opening Health never starts the strap's realtime feed. The page behind it streams
+/// as before. The live pulse as a figure stays available as a Dashboard tile.
 struct ForgeLiveReadingsRow: View {
     var body: some View {
         NavigationLink(value: MoreDestination.live) {
             HStack(spacing: NoopMetrics.space3) {
                 // The plain mark every list row uses (owner 2026-11-28), in the heart's colour.
                 Image(systemName: "waveform.path.ecg")
-                    .font(.system(.body, weight: .semibold))
+                    .font(ForgeFont.rowLabel)
                     .foregroundStyle(ForgeColor.food)
                     .frame(width: 28, height: 28)
                     .accessibilityHidden(true)
-                Text("Live readings").font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.text)
+                Text("Live readings").font(ForgeFont.rowLabel).foregroundStyle(ForgeColor.text)
                 Spacer(minLength: NoopMetrics.space2)
                 Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-            .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space3)
+            // The whole foot is the target, 44 points tall as a list row.
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(LiquidPressStyle())

@@ -176,58 +176,16 @@ struct ExplainerStressHearts: View {
 
 // MARK: - Scores
 
-/// What flows into a score: its inputs on threads running into its ring.
+/// What flows into a score, drawn in characters: each input on a leader that thickens as it runs into a rail, the rail
+/// into the score's ring, and the ring itself built from the glyph ramp. It shows how a score is made up, not a
+/// reading: the ring's fill is the same illustration for every score.
 struct ExplainerScoreInputs: View {
     let domain: DomainTheme
     let inputs: [String]
 
     var body: some View {
-        let tint = domain.color
-        ExplainerPanel(tint: tint) {
-            GeometryReader { geo in
-                let size = geo.size
-                let ring = min(size.height * 0.74, 112)
-                let center = CGPoint(x: size.width - ring / 2 - 4, y: size.height / 2)
-                let startX = size.width * 0.46
-                let rowHeight = size.height / CGFloat(max(inputs.count, 1))
-                ZStack(alignment: .topLeading) {
-                    Path { path in
-                        for i in inputs.indices {
-                            let y = rowHeight * (CGFloat(i) + 0.5)
-                            path.move(to: CGPoint(x: startX, y: y))
-                            path.addCurve(to: CGPoint(x: center.x - ring / 2 - 2, y: center.y),
-                                          control1: CGPoint(x: startX + (center.x - startX) * 0.4, y: y),
-                                          control2: CGPoint(x: startX + (center.x - startX) * 0.4, y: center.y))
-                        }
-                    }
-                    .stroke(tint.opacity(0.55), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                    Circle()
-                        .stroke(tint.opacity(0.18), lineWidth: 9)
-                        .frame(width: ring, height: ring)
-                        .position(center)
-                    Circle()
-                        .trim(from: 0, to: 0.72)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .shadow(color: tint.opacity(0.5), radius: 7)
-                        .frame(width: ring, height: ring)
-                        .position(center)
-                    Text(verbatim: domain.productName)
-                        .font(StrandFont.subhead.weight(.semibold))
-                        .foregroundStyle(StrandPalette.textPrimary)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(width: ring - 22)
-                        .position(center)
-                    ForEach(inputs.indices, id: \.self) { i in
-                        Text(verbatim: inputs[i])
-                            .font(StrandFont.footnote.weight(.medium))
-                            .foregroundStyle(StrandPalette.textPrimary)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .frame(width: startX - 4, height: rowHeight, alignment: .leading)
-                            .offset(y: rowHeight * CGFloat(i))
-                    }
-                }
-            }
+        ExplainerPanel(tint: domain.color) {
+            ScoreInputsGlyphs(name: domain.productName, inputs: inputs, tint: domain.color)
         }
     }
 
@@ -245,6 +203,125 @@ struct ExplainerScoreInputs: View {
     static var rest: ExplainerScoreInputs {
         .init(domain: .rest, inputs: [String(localized: "How long"), String(localized: "How well"),
                                       String(localized: "How regular"), String(localized: "Deep and REM")])
+    }
+}
+
+/// The score-inputs picture, drawn once into a `Canvas` on the 7 × 9 cell grid of the ASCII scenes (no view per glyph).
+/// The inputs sit on rows spread over the height; their leaders run `. : - =` towards a `+ | +` rail, which feeds the
+/// ring through one arrow on the ring's own row, so every mark lands on the grid.
+private struct ScoreInputsGlyphs: View {
+    let name: String
+    let inputs: [String]
+    let tint: Color
+
+    /// How far round the ring is drawn filled.
+    private static let fill = 0.72
+    private static let cellWidth: CGFloat = 7
+    private static let cellHeight: CGFloat = 9
+
+    var body: some View {
+        Canvas { context, size in
+            let cw = Self.cellWidth, ch = Self.cellHeight
+            let columns = Int(size.width / cw), rows = Int(size.height / ch)
+            guard columns > 16, rows > 6, !inputs.isEmpty else { return }
+            // Sized from the cell, as the scenes are: art, not text, so it follows the grid rather than Dynamic Type.
+            let glyphFont = Font.system(size: cw * 1.72, weight: .semibold, design: .monospaced)
+            // 0 the empty track, 1 the threads, 2 the filled ring, 3 the faint start of a leader.
+            let inks = [tint.opacity(0.28), tint.opacity(0.6), tint, StrandPalette.textTertiary]
+            var cache: [Int: GraphicsContext.ResolvedText] = [:]
+            func put(_ glyph: Int, ink: Int, column: Int, row: Int) {
+                guard (0..<columns).contains(column), (0..<rows).contains(row) else { return }
+                let key = ink * 16 + glyph
+                let text = cache[key] ?? context.resolve(
+                    Text(verbatim: ForgeAsciiRamp.glyphs[glyph]).font(glyphFont).foregroundColor(inks[ink]))
+                cache[key] = text
+                context.draw(text, at: CGPoint(x: (CGFloat(column) + 0.5) * cw, y: (CGFloat(row) + 0.5) * ch))
+            }
+            let dot = 0, colon = 1, dash = 2, plus = 4
+
+            // The ring, centred on a row so the arrow meets it square.
+            let middle = rows / 2
+            let diameter = min(CGFloat(rows - 2) * ch, size.width * 0.42)
+            let radius = diameter / 2
+            let center = CGPoint(x: size.width - radius - cw * 1.5, y: (CGFloat(middle) + 0.5) * ch)
+            let band = cw * 1.25
+            let firstRingColumn = max(0, Int((center.x - radius - band * 2.6) / cw))
+            for row in 0..<rows {
+                for column in firstRingColumn..<columns {
+                    let dx = (CGFloat(column) + 0.5) * cw - center.x
+                    let dy = (CGFloat(row) + 0.5) * ch - center.y
+                    let off = abs((dx * dx + dy * dy).squareRoot() - radius)
+                    // Clockwise from twelve o'clock, as the score rings fill.
+                    var turn = Double(atan2(dx, -dy)) / (2 * .pi)
+                    if turn < 0 { turn += 1 }
+                    if turn <= Self.fill {
+                        if off < band {
+                            put(ForgeAsciiRamp.glyph(for: 0.62 + 0.38 * Double(1 - off / band)), ink: 2,
+                                column: column, row: row)
+                        } else if off < band * 2.6 {
+                            // The glow breaks into specks with distance, as the scenes' halos do.
+                            let glow = Double(1 - (off - band) / (band * 1.6))
+                            if ForgeAscii.hash(column &+ 11, row &+ 5) < glow * 0.5 {
+                                put(glow > 0.5 ? colon : dot, ink: 1, column: column, row: row)
+                            }
+                        }
+                    } else if off < band * 0.8 {
+                        put(off < band * 0.35 ? colon : dot, ink: 0, column: column, row: row)
+                    }
+                }
+            }
+            let title = context.resolve(Text(verbatim: name).font(StrandFont.mono.weight(.semibold))
+                .foregroundColor(StrandPalette.textPrimary))
+            drawFitted(title, in: context, at: center, anchor: .center, width: diameter - band * 2 - cw * 2)
+
+            // The rail and the arrow into the ring.
+            let ringEdge = Int((center.x - radius - band) / cw)
+            let rail = max(4, ringEdge - 5)
+            let top = 1, bottom = rows - 2
+            let inputRows: [Int] = inputs.count == 1 ? [middle] : inputs.indices.map { i in
+                top + Int((Double(bottom - top) * Double(i) / Double(inputs.count - 1)).rounded())
+            }
+            let railRows = min(inputRows.first ?? middle, middle)...max(inputRows.last ?? middle, middle)
+            for row in railRows {
+                let joint = row == middle || inputRows.contains(row)
+                if joint { put(plus, ink: 2, column: rail, row: row) } else {
+                    context.draw(context.resolve(Text(verbatim: "|").font(glyphFont).foregroundColor(inks[1])),
+                                 at: CGPoint(x: (CGFloat(rail) + 0.5) * cw, y: (CGFloat(row) + 0.5) * ch))
+                }
+            }
+            for column in (rail + 1)..<max(rail + 2, ringEdge) { put(dash, ink: 1, column: column, row: middle) }
+            context.draw(context.resolve(Text(verbatim: ">").font(glyphFont).foregroundColor(tint)),
+                         at: CGPoint(x: (CGFloat(max(rail + 1, ringEdge - 1)) + 0.5) * cw, y: (CGFloat(middle) + 0.5) * ch))
+
+            // Each input, and its leader thickening towards the rail.
+            for (i, row) in inputRows.enumerated() {
+                let label = context.resolve(Text(verbatim: inputs[i]).font(StrandFont.mono)
+                    .foregroundColor(StrandPalette.textPrimary))
+                let y = (CGFloat(row) + 0.5) * ch
+                let used = drawFitted(label, in: context, at: CGPoint(x: 0, y: y), anchor: .leading,
+                                      width: CGFloat(rail - 2) * cw)
+                let first = Int((used / cw).rounded(.up)) + 1
+                guard first < rail else { continue }
+                for column in first..<rail {
+                    let run = Double(column - first + 1) / Double(rail - first)
+                    put(min(Int(run * 4), 3), ink: run < 0.35 ? 3 : 1, column: column, row: row)
+                }
+            }
+        }
+    }
+
+    /// Draws `text`, shrunk to `width` when a long translation would run into the rail or out of the ring; returns the
+    /// width it took.
+    @discardableResult
+    private func drawFitted(_ text: GraphicsContext.ResolvedText, in context: GraphicsContext, at point: CGPoint,
+                            anchor: UnitPoint, width: CGFloat) -> CGFloat {
+        let natural = text.measure(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: 64)).width
+        let scale = natural > width && natural > 0 ? max(0.5, width / natural) : 1
+        var copy = context
+        copy.translateBy(x: point.x, y: point.y)
+        copy.scaleBy(x: scale, y: scale)
+        copy.draw(text, at: .zero, anchor: anchor)
+        return natural * scale
     }
 }
 
