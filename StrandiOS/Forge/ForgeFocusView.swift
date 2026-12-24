@@ -7,7 +7,7 @@ import StrandCore
 /// The Health tab's focus areas (prototype "focus areas", 2026-11): six areas, each a page with its key
 /// measures as tiles (latest value and the last 30 days) and the screens that belong to it. The tiles read
 /// the same series the metric pages chart (`Repository.exploreSeries`) and open those pages.
-enum ForgeFocusArea: String, CaseIterable, Hashable, Identifiable {
+enum ForgeFocusArea: String, CaseIterable, Hashable, Identifiable, Codable {
     case fitness, sleep, vitals, body, mind, more
     var id: String { rawValue }
 

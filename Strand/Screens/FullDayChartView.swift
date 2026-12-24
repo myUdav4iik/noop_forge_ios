@@ -1,4 +1,5 @@
 import SwiftUI
+import StrandCore
 import StrandDesign
 import WhoopStore
 
@@ -34,6 +35,8 @@ struct FullDayChartView: View {
     private let pinnedDay: Bool
     /// The wearer stepped through days: from then on the page goes where they take it.
     @State private var steppedByHand = false
+    /// The time zone `dayStart` is a midnight in.
+    @State private var zone = TimeZone.current
 
     init(dayStart: Date? = nil) {
         let opened = dayStart ?? Repository.logicalDayStart(Date())
@@ -59,7 +62,8 @@ struct FullDayChartView: View {
     /// the strap label this row shipped with. `nil` (no registry row) keeps the legacy "My WHOOP".
     @State private var sourceName: String? = nil
     /// #623: true when the current SpO2/respiration metric is genuinely unsupported on the active strap —
-    /// a 5.0-family strap that has NEVER produced it (4.0-only wire signals) — vs merely an empty window.
+    /// SpO₂ on a 5.0-family strap that has NEVER produced it, respiration on any WHOOP (none sends a
+    /// breathing stream) — vs merely an empty window.
     @State private var metricUnsupported = false
 
     @State private var series: Repository.TimelineSeries = .empty
@@ -81,7 +85,7 @@ struct FullDayChartView: View {
 
     /// The full clamp the zoom window can never escape — the selected calendar day.
     private var dayBounds: ClosedRange<Date> {
-        dayStart...dayStart.addingTimeInterval(86_400)
+        dayStart...TimelineDay.start(dayStart, offset: 1)
     }
 
     /// #986: a continuous left-drag can scroll back to the shown day plus the two before it (a rolling
@@ -89,7 +93,7 @@ struct FullDayChartView: View {
     /// so one drag can't fling through weeks. The default view is still exactly one day (xRange: dayBounds);
     /// this only widens the pan clamp, and the data reload keys on the visible window so panned-to days load.
     private var panBounds: ClosedRange<Date> {
-        dayStart.addingTimeInterval(-2 * 86_400)...dayBounds.upperBound
+        TimelineDay.start(dayStart, offset: -2)...dayBounds.upperBound
     }
 
     /// The currently-visible window (zoomed or the whole day).
@@ -112,12 +116,17 @@ struct FullDayChartView: View {
             zoomHint
         }
         .pagePicture("chart.xyaxis.line", accent: "clock.fill", tint: StrandPalette.metricPurple)
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: RunLoop.main)) { _ in
+            dayStart = TimelineDay.moved(dayStart, from: zone, today: Repository.logicalDayStart(Date()))
+            zoomDomain = nil
+            zone = .current
+        }
         .task(id: taskKey) { await reload() }
         .task(id: annotationKey) { await reloadAnnotations() }
         // Again whenever the active strap resolves: opened straight after launch, the first read can run
         // before it does, against the default source alone, and land on that source's last day.
         .task(id: repo.deviceId) { await landOnLatestDayIfNeeded() }
-        .task(id: metric) { await resolveMetricUnsupported() }   // #623
+        .task(id: "\(metric.rawValue)|\(repo.deviceId)") { await resolveMetricUnsupported() }   // #623
         .task(id: repo.deviceId) { sourceName = await repo.activeDeviceDisplayName() }
     }
 
@@ -125,15 +134,18 @@ struct FullDayChartView: View {
     /// has never produced the metric — not merely an empty window (a 4.0-v24 banks SpO2, and the legacy
     /// bare-"WHOOP" model resolves to the 5.0 family). Re-resolves when the metric changes.
     ///
-    /// The family test must be a positive "is it a 5/MG" (#1086), never a coalesced one: the respiration
-    /// copy tells the reader their estimate is on the Health screen, which is true for a WHOOP 5 (the R-R
-    /// RSA estimate runs) and false for a non-WHOOP device whose banked stream that estimate refuses.
+    /// The family test must be a positive one (#1086), never a coalesced one. Respiration is unsupported on
+    /// every WHOOP: a 4.0's stored `@80` is an optical control word, not breathing (#2945), and its copy
+    /// points at the Health screen, where any WHOOP's R-R estimate runs. A non-WHOOP device is never told so.
     private func resolveMetricUnsupported() async {
-        guard await repo.activeStrapIsWhoop5(), metric == .spo2 || metric == .respiration else {
+        switch metric {
+        case .spo2:
+            metricUnsupported = await repo.activeStrapIsWhoop5() ? !(await repo.strapHasEverProduced(metric)) : false
+        case .respiration:
+            metricUnsupported = await repo.activeStrapIsWhoop()
+        default:
             metricUnsupported = false
-            return
         }
-        metricUnsupported = !(await repo.strapHasEverProduced(metric))
     }
 
     /// Annotations re-read only when the shown day changes or fresh strap data lands — deliberately NOT
@@ -216,7 +228,7 @@ struct FullDayChartView: View {
     /// Step the shown day by `delta` days, clamped so you can never go past today, and drop any zoom so the
     /// new day opens at full-day scale.
     private func stepDay(_ delta: Int) {
-        let next = dayStart.addingTimeInterval(Double(delta) * 86_400)
+        let next = TimelineDay.start(dayStart, offset: delta)
         if delta > 0 && next > Repository.logicalDayStart(Date()) { return }
         steppedByHand = true
         withAnimation(StrandMotion.interactive) {
@@ -228,7 +240,7 @@ struct FullDayChartView: View {
     private var dayLabel: String {
         let today = Repository.logicalDayStart(Date())
         if Calendar.current.isDate(dayStart, inSameDayAs: today) { return String(localized: "Today") }
-        if Calendar.current.isDate(dayStart, inSameDayAs: today.addingTimeInterval(-86_400)) { return String(localized: "Yesterday") }
+        if Calendar.current.isDate(dayStart, inSameDayAs: TimelineDay.start(today, offset: -1)) { return String(localized: "Yesterday") }
         // In the app's language: a fixed POSIX format read "Wed 16 Dec" to every wearer whatever the language.
         return dayStart.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(AppLanguage.activeLocale))
     }
@@ -354,8 +366,8 @@ struct FullDayChartView: View {
         .padding(.horizontal, NoopMetrics.space6)
     }
 
-    /// #623: on a 5.0/MG the SpO2 + raw respiration tracks are PERMANENTLY empty (4.0-only wire signals),
-    /// so say that instead of a generic "nothing offloaded" that reads as broken, and point respiration at
+    /// #623: on a 5.0/MG the SpO2 track, and on any WHOOP the respiration track, is PERMANENTLY empty, so
+    /// say that instead of a generic "nothing offloaded" that reads as broken, and point respiration at
     /// the Health screen where the R-R/RSA estimate surfaces. Strap view only (ownedOnly). Twin of Android
     /// FullDayChartScreen.EmptyTimelineState.
     private var emptyReason: String {
@@ -560,7 +572,7 @@ struct FullDayChartView: View {
         switch metric {
         case .hr: return " bpm"
         case .skinTemp: return UnitFormatter.temperatureUnit(temperatureUnit)   // #101: °C / °F per preference
-        case .respiration: return ""
+        case .respiration: return " br/min"   // only breathing rates reach this track (`OuraRespScale`)
         case .hrv: return " ms"
         // Gravity-vector magnitude (#102): tag it "g" so the readout doesn't read as a bare, unexplained
         // number — spo2/bandSleepState stay unitless (unitless ratio / a named state, not a magnitude).
@@ -576,8 +588,8 @@ struct FullDayChartView: View {
         case .hr, .respiration, .hrv, .ouraMovement: return String(Int(v.rounded()))
         // `v` already arrives in the displayed unit — callers read from `displayPoints`, which converts
         // skin temp to °F upfront so the chart's own axis (plotted from the same points) agrees. (#101)
-        case .skinTemp: return String(format: "%.1f", v)
-        case .spo2, .motion: return String(format: "%.2f", v)
+        case .skinTemp: return UnitFormatter.localizedMark(String(format: "%.1f", v))
+        case .spo2, .motion: return UnitFormatter.localizedMark(String(format: "%.2f", v))
         // #175: name the band's own state at the nearest code so the readout reads "asleep", not "2.0".
         case .bandSleepState: return Self.bandStateLabel(v)
         }

@@ -20,10 +20,14 @@ struct ForgeWeeklyReportView: View {
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.hundred.rawValue
     private var effortScale: EffortScale { UnitPrefs.resolveEffortScale(effortScaleRaw) }
 
-    @State private var restByDay: [String: Double] = [:]
-    @State private var workouts: [WorkoutRow] = []
+    /// Rest by day, seeded from what this page or Today last read in this run (the same series), read again behind.
+    @State private var restByDay: [String: Double] = ForgeLastValues.value(ForgeLastValues.dayKey("weekly.rest"))
+        ?? ForgeTodayMemory.snapshot(day: Repository.logicalDayKey(Date()))?.restByDay ?? [:]
+    /// Rest has been read once; until then its ring would show a week without nights.
+    @State private var restKnown = false
+    @State private var workouts: [WorkoutRow] = ForgeLastValues.value(ForgeLastValues.dayKey("weekly.workouts")) ?? []
     /// The weight page's own snapshot, for the week's change on the trend (owner, 2026-11-26).
-    @State private var weight: WeightTracker.Snapshot?
+    @State private var weight: WeightTracker.Snapshot? = ForgeLastValues.value(ForgeLastValues.dayKey("weekly.weight"))
 
     private var calendar: Calendar {
         var cal = Calendar.current
@@ -54,19 +58,25 @@ struct ForgeWeeklyReportView: View {
 
     var body: some View {
         let w = weeks
+        // Until the store and the week's Rest are read the figures are loading, not missing (W2-7).
+        let ready = repo.loaded && (restKnown || !restByDay.isEmpty)
         ScrollView {
             // The week leads (its dates, then the summary card); highlights, the three day charts and the goals
             // follow as groups 24 points apart, the cards inside a group 12 apart.
             VStack(alignment: .leading, spacing: NoopMetrics.space6) {
                 VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     header(w.this)
-                    summaryCard(w, note: weeklyNote)
+                    if ready { summaryCard(w, note: weeklyNote) }
                 }
-                highlights(w)
-                VStack(alignment: .leading, spacing: NoopMetrics.space3) {
-                    chargeChart(w)
-                    sleepBars(w.this)
-                    effortBars(w.this)
+                if ready {
+                    highlights(w)
+                    VStack(alignment: .leading, spacing: NoopMetrics.space3) {
+                        chargeChart(w)
+                        sleepBars(w.this)
+                        effortBars(w.this)
+                    }
+                } else {
+                    ForgePageLoading(cards: 3)
                 }
                 VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     GoalsContextCard(context: .training)
@@ -79,15 +89,33 @@ struct ForgeWeeklyReportView: View {
         .background(ForgeBackground(tab: .today))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            let series = await repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource, days: 21)
+            // The three reads side by side; none depends on another.
+            let repo = repo
+            async let restRead = repo.exploreSeries(key: "sleep_performance", source: Repository.whoopSource, days: 21)
+            async let workoutsRead = repo.workoutRows(days: 9, reconcileHrCap: 0)
+            async let weightRead = Self.weightSnapshot(repo: repo)
+            let series = await restRead
+            guard !Task.isCancelled else { return }
+            restKnown = true
             restByDay = Dictionary(series.map { ($0.day, $0.value) }, uniquingKeysWith: { _, last in last })
-            workouts = await repo.workoutRows(days: 9, reconcileHrCap: 0)
-            if let store = await repo.storeHandle() {
-                weight = await WeightTrackerPreparation.snapshot(
-                    store: store, reader: repo.storeReader(store), goals: CoachGoalStore.shared,
-                    prefs: GoalPreferences.standard, plan: DietPlan.decode(UserDefaults.standard.string(forKey: DietPlan.storageKey)))
-            }
+            ForgeLastValues.keep(restByDay, ForgeLastValues.dayKey("weekly.rest"))
+            let rows = await workoutsRead
+            guard !Task.isCancelled else { return }
+            workouts = rows
+            ForgeLastValues.keep(rows, ForgeLastValues.dayKey("weekly.workouts"))
+            let snapshot = await weightRead
+            guard !Task.isCancelled else { return }
+            weight = snapshot
+            ForgeLastValues.keep(snapshot, ForgeLastValues.dayKey("weekly.weight"))
         }
+    }
+
+    /// The weight page's own snapshot, nil without a store.
+    private static func weightSnapshot(repo: Repository) async -> WeightTracker.Snapshot? {
+        guard let store = await repo.storeHandle() else { return nil }
+        return await WeightTrackerPreparation.snapshot(
+            store: store, reader: repo.storeReader(store), goals: CoachGoalStore.shared,
+            prefs: GoalPreferences.standard, plan: DietPlan.decode(UserDefaults.standard.string(forKey: DietPlan.storageKey)))
     }
 
     private func header(_ week: ForgeWeekly.Week) -> some View {
@@ -113,7 +141,7 @@ struct ForgeWeeklyReportView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let note {
                 let split = ForgeTimeline.splitNote(note.text)
-                Label("Coach · weekly report", systemImage: "waveform.path.ecg")
+                Label("Coach · weekly report", systemImage: "bubble.left.fill")
                     .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.accent)
                 Text(split.headline).font(.system(.title3, weight: .bold)).foregroundStyle(ForgeColor.text)
                     .fixedSize(horizontal: false, vertical: true)
@@ -212,7 +240,7 @@ struct ForgeWeeklyReportView: View {
                 if let row = hardestSession(week), let strain = row.strain {
                     let day = Date(timeIntervalSince1970: TimeInterval(row.startTs))
                     NavigationLink(value: ForgeRoute.workout(startTs: row.startTs, sport: row.sport)) {
-                        highlightTile(String(localized: "Hardest session"), "dumbbell.fill", ForgeColor.effortInk,
+                        highlightTile(String(localized: "Hardest session"), "flame.fill", ForgeColor.effortInk,
                                       value: ForgeToday.effortText(strain, scale: effortScale),
                                       unit: DomainTheme.effort.productName,
                                       detail: "\(Repository.sessionName(row, titles: repo.sessionTitles)), \(day.formatted(.dateTime.weekday(.abbreviated).locale(AppLanguage.activeLocale)))")
@@ -297,7 +325,11 @@ struct ForgeWeeklyReportView: View {
             .chartYScale(domain: 0...100)
             .chartYAxis(.hidden)
             .chartXAxis { weekdayAxis(w.this) }
+            .forgeOpensScoreDay(.charge, days: w.this.days)
             .frame(height: 150)
+            .spokenChart(DomainTheme.charge.productName,
+                         [spoken(w.this, name: String(localized: "This week")) { $0.charge },
+                          spoken(w.last, name: String(localized: "Last week")) { $0.charge }], as: .number())
             legend([(String(localized: "This week"), ForgeColor.charge, false), (String(localized: "Last week"), ForgeColor.tertiary, true)])
         }
         .forgeCard(radius: ForgeRadius.card, padding: 16)
@@ -323,7 +355,9 @@ struct ForgeWeeklyReportView: View {
             }
             .chartYAxis(.hidden)
             .chartXAxis { weekdayAxis(week) }
+            .forgeOpensScoreDay(.rest, days: week.days)
             .frame(height: 140)
+            .spokenChart(String(localized: "Sleep"), spoken(week) { $0.asleepMin }, as: .duration, reference: .need(need * 60))
             legend([(String(localized: "Asleep"), ForgeColor.rest, false),
                     (String(localized: "Need \(ForgeTodayView.hoursMinutes(need * 60)) h"), ForgeColor.secondary, true)])
         }
@@ -343,9 +377,23 @@ struct ForgeWeeklyReportView: View {
             }
             .chartYAxis(.hidden)
             .chartXAxis { weekdayAxis(week) }
+            .forgeOpensScoreDay(.effort, days: week.days)
             .frame(height: 140)
+            .spokenChart(String(localized: "Training load"),
+                         spoken(week) { $0.effort.map { UnitFormatter.effortValue($0, scale: effortScale) } },
+                         as: .number(decimals: effortScale == .whoop ? 1 : 0))
+            ForgeScoreDayHint()
         }
         .forgeCard(radius: ForgeRadius.card, padding: 16)
+    }
+
+    /// A week's days that hold a value, for the ear.
+    private func spoken(_ week: ForgeWeekly.Week, name: String = "",
+                        _ value: (ForgeWeekly.DayValues) -> Double?) -> SpokenSeries {
+        SpokenSeries.dated(week.days.indices.compactMap { i in
+            guard let date = Self.parse(week.days[i]), let v = value(week.values[i]) else { return nil }
+            return (date: date, value: v)
+        }, name: name)
     }
 
     private func legend(_ items: [(String, Color, Bool)]) -> some View {

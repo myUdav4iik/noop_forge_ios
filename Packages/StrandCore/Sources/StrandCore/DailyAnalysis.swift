@@ -940,6 +940,14 @@ public final class DailyAnalysis {
                     _ = try await repo.correctLegacyWorkoutEnergy(profile: analytics)
                 case .healthProjections:
                     while try await store.repairHealthProjectionsV1() == false { try Task.checkCancellation() }
+                case .whoop4StandInBeats:
+                    let found = try await store.repairWhoop4StandInBeats()
+                    // Only what was counted; a store without a WHOOP 4.0 history says nothing.
+                    if found.marked + found.leftAsBeats > 0 {
+                        host.diagnostic("rebuild: WHOOP 4.0 placeholder intervals left out of the beats: "
+                            + "\(found.markedFromFrames) by their raw record, \(found.markedFromRecords) by the heart rate of "
+                            + "the same second; \(found.leftAsBeats) at 333, 500 or 2400 ms stay beats", domain: nil)
+                    }
                 }
             }
         case .healthspanReset:
@@ -987,8 +995,8 @@ public final class DailyAnalysis {
             // The food answers over the whole food log, which can reach back before the strap's raw data, in slices
             // so a long log never holds years of entries and nights at once.
             let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
-            let reader = StoreReader(store: store, activeDeviceId: (try? registry.activeDeviceId()) ?? deviceId,
-                                     registeredWhoopIds: ((try? registry.all()) ?? []).compactMap {
+            let reader = StoreReader(store: store, activeDeviceId: (try? await registry.fetchActiveDeviceId()) ?? deviceId,
+                                     registeredWhoopIds: ((try? await registry.fetchAll()) ?? []).compactMap {
                                          $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame ? $0.id : nil
                                      })
             if let first = try await store.earliestFoodLogDay(), first <= today {
@@ -1213,12 +1221,14 @@ public final class DailyAnalysis {
                                   startingIn: dayStart ..< dayEnd + 1)
             : 0
 
+        let effortActivity = await WatchEffortActivity.read(store: store, owner: owner, from: dayStart, to: dayEnd + 1)
         let activity = await Task.detached(priority: .userInitiated) {
             let strain = Self.dayEffort(hr: hr, gravity: gravity, restingHR: restingHR,
                                         effortRestingHR: effortRestingHR, maxHR: maxHR,
                                         profile: analyticsProfile, workoutSpans: spans,
                                         dismissedBouts: dismissedBouts, strengthLoad: strengthLoad,
-                                        rr: dayRr, hrFamily: ownerFamily, beatsRecorded: dayBeatsRecorded)
+                                        rr: dayRr, hrFamily: ownerFamily, beatsRecorded: dayBeatsRecorded,
+                                        effortActivity: effortActivity)
             let steps: Int? = {
                 guard let ticks = StepsCounter.stepsInWindow(stepSamples, excluding: stepExclusions) else { return nil }
                 let value = Int((Double(ticks) / max(ticksPerStep, 0.5)).rounded())
@@ -1346,12 +1356,15 @@ public final class DailyAnalysis {
                 let dayBeatsRecorded: Bool? = dayRr.isEmpty && HRBeatSupport.applies(to: ownerFamily)
                     ? await StoreReader.recordsBeats(store: store, deviceId: owner, from: dayStart,
                                                      to: dayStart + 86_400 - 1) : nil
+                let effortActivity = await WatchEffortActivity.read(store: store, owner: owner, from: dayStart,
+                                                                     to: dayStart + 86_400)
                 let strain = Self.dayEffort(hr: hr, gravity: gravity, restingHR: row.restingHr,
                                             effortRestingHR: effortRestingHRByDay[row.day]
                                                 ?? StrainScorer.defaultRestingHR, maxHR: maxHR,
                                             profile: analyticsProfile, workoutSpans: spans,
                                             dismissedBouts: dismissedBouts, strengthLoad: 0,
-                                            rr: dayRr, hrFamily: ownerFamily, beatsRecorded: dayBeatsRecorded)
+                                            rr: dayRr, hrFamily: ownerFamily, beatsRecorded: dayBeatsRecorded,
+                                            effortActivity: effortActivity)
                 result.append((row.day, strain))
             }
             return result
@@ -1519,10 +1532,10 @@ public final class DailyAnalysis {
                                         fallbackKg: Double,
                                         calendar: Calendar = .current) -> [String: Double] {
         var out: [String: Double] = [:]
+        let weighIns = CausalWeightHistory(observations, calendar: calendar)
         for day in days {
             let resolved = WeightSeries.date(forDay: day).flatMap {
-                CausalWeightResolver.weight(at: Int($0.timeIntervalSince1970 + 43_200),
-                                            observations: observations, calendar: calendar)
+                weighIns.weight(at: Int($0.timeIntervalSince1970 + 43_200))
             }
             out[day] = resolved ?? fallbackKg
         }
@@ -1619,12 +1632,15 @@ public final class DailyAnalysis {
                                       profile: UserProfile, workoutSpans: [Range<Int>],
                                       dismissedBouts: [Range<Int>], strengthLoad: Double,
                                       rr: [RRInterval] = [], hrFamily: DeviceFamily? = nil,
-                                      beatsRecorded: Bool? = nil) -> Double? {
+                                      beatsRecorded: Bool? = nil,
+                                      effortActivity: [SparseHeartRateFill.Activity]? = nil) -> Double? {
         let gated = HRBeatSupport.gate(hr: hr, rr: rr, family: hrFamily, beatsRecorded: beatsRecorded)
         let bouts = AnalyticsEngine.detectDayBouts(hr: gated.hr, gravity: gravity, restingHR: restingHR.map(Double.init),
                                                    effortRestingHR: effortRestingHR,
                                                    maxHR: maxHR, profile: profile, hrBreaks: gated.breaks)
-        return StrainScorer.strain(gated.hr, maxHR: maxHR, restingHR: effortRestingHR,
+        let effortHR = SparseHeartRateFill.effortHeartRate(gated.hr, activity: effortActivity,
+                                                           restingHR: effortRestingHR, maxHR: maxHR)
+        return StrainScorer.strain(effortHR, maxHR: maxHR, restingHR: effortRestingHR,
                                    lowIntensity: .day(workouts: AnalyticsEngine.effortSpans(
                                     workouts: workoutSpans, detected: bouts, dismissed: dismissedBouts)),
                                    strengthLoad: strengthLoad)
@@ -1724,6 +1740,29 @@ public final class DailyAnalysis {
         return try await work()
     }
 
+    /// Score the watch's own days right away, for the Lab switch's first turn: 90 days, so the comparison and
+    /// the watch's own baseline have history from the start.
+    public func scoreWatchAlongsideNow(days: Int = 90) async {
+        await scoreWatchAlongsideIfOn(maxDays: days)
+    }
+
+    /// Lab "Score the watch alongside": score the Apple Watch's own days into `apple-watch-noop` after the
+    /// main pass. Skipped when the watch IS the active device, since the main pass then scores it already.
+    private func scoreWatchAlongsideIfOn(maxDays: Int) async {
+        let settings = host.analysisSettings()
+        guard settings.watchParallel, let store = await repo.storeHandle() else { return }
+        let registry = DeviceRegistryStore(dbQueue: store.registryWriter)
+        guard ((try? registry.activeDeviceId()) ?? nil) != HealthPlatformDevice.appleWatch else { return }
+        let up = UserProfile(weightKg: profile.weightKg, heightCm: profile.heightCm,
+                             age: Double(profile.age), sex: profile.sex,
+                             stepTicksPerStep: profile.stepTicksPerStep)
+        let summary = await WatchParallelScoring.run(store: store, profile: up, days: maxDays,
+                                                     hrvEpoch: settings.hrvBaselineEpoch,
+                                                     recoveryEpoch: settings.recoveryBaselineEpoch)
+        host.diagnostic("watch alongside scored=\(summary.scoredDays.count) "
+                        + "skipped=\(summary.skippedDays.count)", domain: .sources)
+    }
+
     /// Returns once no pass runs and none is queued, including a follow-up a pass queued for itself
     /// (`enqueueFollowup`).
     func waitForAnalysisQueueToDrain() async {
@@ -1748,6 +1787,7 @@ public final class DailyAnalysis {
                                            return lower..<upper
                                        }(),
                                        triggerLabel: request.triggerLabel)
+            if runningPassAbandon?.isRaised != true { await scoreWatchAlongsideIfOn(maxDays: request.maxDays) }
             computing = false
             let dropped = runningPassAbandon?.isRaised == true
             runningPassAbandon = nil
@@ -1853,11 +1893,30 @@ public final class DailyAnalysis {
         // MONOTONE, so unlike a row count it cannot return to an earlier value after a delete-then-
         // resync and go blind the way (1) did. See `WhoopStore.bumpSensorWriteSeq`.
         let wmKey: String = (try? await store.sensorWriteSeq()).map(String.init) ?? ""
+        let now = Int(Date().timeIntervalSince1970)
+        // Device wall-clock offset (seconds east of UTC) for the sleep detector's daytime
+        // false-sleep guard (#90): the stager places each window's center on the LOCAL clock
+        // so only genuinely-daytime windows face the stricter nap bar. (Computed once; a DST
+        // boundary inside the window is a negligible edge case for an hour-of-day band.)
+        let tzOffset = TimeZone.current.secondsFromGMT()
+        // Floor `now` to LOCAL midnight (#277) so each `dayStart` lands on a local-day boundary and the
+        // day keys are LOCAL calendar days, consistent with the dashboard's local "today" lookup. A
+        // west-of-UTC user's evening crosses midnight UTC; bucketing by UTC put it in the next UTC day,
+        // which the local read never found (Toronto/UTC-4 report).
+        let nowLocalMidnight = Self.midnightLocal(now, offsetSec: tzOffset)
+        let owedDays = Self.owedDays(host.storedString(Self.owedDaysKey))
+        let todayKey = AnalyticsEngine.dayString(nowLocalMidnight, offsetSec: tzOffset)
+        let firstKey = Self.dayKeyBound(nowLocalMidnight, maxDays: maxDays, tzOffset: tzOffset)
+        // Defaults can survive a restart with a matching watermark and an outstanding retry.
+        let failedReads = Self.failedReads(host.storedString(Self.failedReadsKey))
+        let owesInWindow = owedDays.contains {
+            $0 >= firstKey && $0 <= todayKey && failedReads[$0, default: 0] < Self.maxFailedReads
+        }
         let storedWatermark = host.storedString(Self.analyzeWatermarkKey)
         // (The hrSample partition census lives in `AppModel`'s launch sequence, not here: this function is
         // reached only after the launch waits, so a census here never appeared on a slow launch.)
         if !force, !wmKey.isEmpty,
-           storedWatermark == wmKey {
+           storedWatermark == wmKey, !owesInWindow {
             return
         }
         // #1196/#1146: a FORCED post-offload pass can opt into the same fingerprint gate. An empty/duplicate
@@ -1868,7 +1927,7 @@ public final class DailyAnalysis {
         // `skipIfUnchanged` to the post-offload caller (refreshAfterCompletedBackfill) ONLY, so an
         // import/edit/settings/recalibrate re-score — which changes scores WITHOUT changing the HR
         // fingerprint — always runs. Twin of the Android WhoopBleClient post-offload `newData` gate.
-        if force, skipIfUnchanged, !wmKey.isEmpty, storedWatermark == wmKey {
+        if force, skipIfUnchanged, !wmKey.isEmpty, storedWatermark == wmKey, !owesInWindow {
             // #2238: name the caller that actually skipped. This label was hardcoded while the post-offload
             // path was the only one opting in; the resume opts in now, and a skip reported under someone
             // else's name is the same wrong-caller trail #1538 lost three nights to.
@@ -1929,12 +1988,6 @@ public final class DailyAnalysis {
                              stepTicksPerStep: profile.stepTicksPerStep)
 
         // (The pass-global max HR that used to live here is now resolved per day — see `hrmaxByDay`.)
-        let now = Int(Date().timeIntervalSince1970)
-        // Device wall-clock offset (seconds east of UTC) for the sleep detector's daytime
-        // false-sleep guard (#90): the stager places each window's center on the LOCAL clock
-        // so only genuinely-daytime windows face the stricter nap bar. (Computed once; a DST
-        // boundary inside the window is a negligible edge case for an hour-of-day band.)
-        let tzOffset = TimeZone.current.secondsFromGMT()
 
         // ── Pass 1: analyse each offloaded night against the IMPORTED-ONLY baseline. For a BLE-only
         // user the imported daily rows are empty, so the HRV baseline isn't usable yet and recovery is
@@ -2002,12 +2055,6 @@ public final class DailyAnalysis {
         // Rows under the canonical alias belong to whichever strap the alias inherited from. When the active
         // strap is a WHOOP 5, the alias is read with the WHOOP 5 transport precedence too (#2046).
         let activeWhoop5RR = (try? await store.isWhoop5RRSource(deviceId: regActiveId)) ?? false
-
-        // Floor `now` to LOCAL midnight (#277) so each `dayStart` lands on a local-day boundary and the
-        // day keys are LOCAL calendar days, consistent with the dashboard's local "today" lookup. A
-        // west-of-UTC user's evening crosses midnight UTC; bucketing by UTC put it in the next UTC day,
-        // which the local read never found (Toronto/UTC-4 report).
-        let nowLocalMidnight = Self.midnightLocal(now, offsetSec: tzOffset)
 
         // ── Learned habitual midsleep (#547) ──────────────────────────────────
         // Compute the user's habitual midsleep ONCE per run from the trailing sleep history so the
@@ -2226,6 +2273,9 @@ public final class DailyAnalysis {
             "hrvEpoch=\(settings.hrvBaselineEpoch)",
             "recoveryEpoch=\(settings.recoveryBaselineEpoch)",
         ].joined(separator: "|")
+            // Lab: a watch day's Effort fills its gaps (`SparseHeartRateFill`). Only while it is on, so every
+            // other install keeps its signature.
+            + (SparseHeartRateFill.isEnabled ? "|watchFill=1" : "")
         // The signature a day is COMPARED against and the one it is WRITTEN with have to come from here,
         // both of them. They already had to agree; now that two fields vary by day, a second copy of this
         // assembly would be a copy that can disagree — and the failure it produces is silent and total:
@@ -2254,9 +2304,12 @@ public final class DailyAnalysis {
         // every input fingerprint still matches and the new scoring would never reach the old days. It is
         // NOT the app version: keying on that would re-derive the whole window after every update, which
         // is precisely the cost this exists to remove.
-        let storedFingerprints = (try? await store.dayScanFingerprints(
+        // Days an earlier pass still owes (see the end of the pass) are left out, so they are scanned again
+        // rather than reused from a fingerprint taken before the failed read.
+        let storedFingerprints = ((try? await store.dayScanFingerprints(
             deviceId: computedId, from: Self.dayKeyBound(nowLocalMidnight, maxDays: maxDays, tzOffset: tzOffset),
-            to: AnalyticsEngine.dayString(nowLocalMidnight, offsetSec: tzOffset))) ?? [:]
+            to: AnalyticsEngine.dayString(nowLocalMidnight, offsetSec: tzOffset))) ?? [:])
+            .filter { !owedDays.contains($0.key) }
         let persistedRowsByDay: [String: DailyMetric] = Dictionary(
             ((try? await store.dailyMetrics(
                 deviceId: computedId,
@@ -2286,9 +2339,9 @@ public final class DailyAnalysis {
                                                             lastStepAt: Date()))
             }
         }
-        let (scanned, skippedDayLines, reusedDays, reuseMissesByDay, firstSemanticMismatch, unreadDays):
+        let (scanned, skippedDayLines, reusedDays, reuseMissesByDay, firstSemanticMismatch, unreadDays, failedDays):
             ([DayScan], [String], [String], [(day: String, misses: [String])],
-             (day: String, stored: String)?, Set<String>) =
+             (day: String, stored: String)?, Set<String>, Set<String>) =
         await runUnescalated(priority: .background) {
             var out: [DayScan] = []
             // Days reused from their persisted row (fingerprint matched) — carried out so the main-actor
@@ -2301,9 +2354,11 @@ public final class DailyAnalysis {
             // along on one; carried out alongside `out` and replayed through `host.diagnostic` on the main
             // actor below, same as `rhrLine`/the trace arrays. Mirrors the Kotlin `diag` sink.
             var skippedDayLines: [String] = []
-            // Days whose raw heart-rate read FAILED (not: found too little). Nothing was learned about them, so
+            // Days whose raw read FAILED (not: found too little). Nothing was learned about them, so
             // the stale-row cleanup below must leave their stored rows alone.
             var unreadDays = Set<String>()
+            // Every day with a failed read, also one scored without the stream that could not be read.
+            var failedDays = Set<String>()
             // D1: per-day reuse-miss reasons, carried out and replayed on the main actor (the sink is
             // main-actor bound), same pattern as `skippedDayLines`. Empty when reuse was not attempted.
             var reuseMissesByDay: [(day: String, misses: [String])] = []
@@ -2315,12 +2370,6 @@ public final class DailyAnalysis {
             // `weight` holds for the whole window, `weight` is that day's own. Rebuilding the current
             // side without the day would diff against some other day's weight and invent a difference.
             var firstSemanticMismatch: (day: String, stored: String)? = nil
-            // #938: the WHOOP 4.0 ADC offset is per-device, not per-night. Learn one anchor per owner
-            // from the whole scan window and reuse it for every night so cross-night deviations survive.
-            let skinAnchorScanFrom = nowLocalMidnight - (maxDays - 1) * 86_400 - StreamReadCap.lookbackSeconds
-            let skinAnchorScanTo = nowLocalMidnight + 18 * 3_600
-            var skinAnchorByOwner: [String: Double] = [:]
-            var skinAnchorResolvedOwners = Set<String>()
             // The ceiling each day's energy model used, so a detected bout's calories (which backfill real
             // rows without energy) are priced on the curve the day's workouts are.
             let workoutPeakByDay = await self.repo.energyPeakMETByDay(
@@ -2377,7 +2426,7 @@ public final class DailyAnalysis {
                 var insideAffected = false
                 if let affectedUTCInterval,
                    (to < affectedUTCInterval.lowerBound || from >= affectedUTCInterval.upperBound),
-                   persistedRowsByDay[day] != nil {
+                   persistedRowsByDay[day] != nil, !owedDays.contains(day) {
                     if !bringsWorkouts {
                         reusedDays.append(day)
                         continue
@@ -2460,7 +2509,12 @@ public final class DailyAnalysis {
                 }
 
                 let hrRead = try? await store.hrSamples(deviceId: owner, from: from, to: to, limit: Int.max)
-                if hrRead == nil { unreadDays.insert(day) }
+                if hrRead == nil { unreadDays.insert(day); failedDays.insert(day) }
+                // A stream that stays unreadable must not leave the wearer without a score for good: after
+                // `maxFailedReads` passes, a day with nothing better stored (or today, whose stored row stands
+                // still) is scored from what can be read. An earlier day with a stored row keeps it.
+                let scoresWithoutUnread = failedReads[day, default: 0] >= Self.maxFailedReads
+                    && (day == todayKey || persistedRowsByDay[day] == nil)
                 let hr = hrRead ?? []
                 guard hr.count >= Self.minHrSamples else {
                     // Need real raw data, not a stray sample. The skipped day gets no DayScan, so its
@@ -2471,9 +2525,9 @@ public final class DailyAnalysis {
                         : "sleep day=\(day) SKIPPED hrSamples=\(hr.count) (need ≥\(Self.minHrSamples))")
                     continue
                 }
-                let rr = (try? await store.rrIntervals(
+                let rrRead = try? await store.rrIntervals(
                     deviceId: owner, from: from, to: to, limit: Int.max,
-                    unlabelledAliasOfWhoop5: activeWhoop5RR && owner == MetricResolver.whoopSource)) ?? []
+                    unlabelledAliasOfWhoop5: activeWhoop5RR && owner == MetricResolver.whoopSource)
                 // `forScoring` drops an Oura ring's respiration rows: those are the ring's OWN per-window
                 // RATE (0x6A, milli-bpm, ~1 row per 5 min), stored as instrumentation, while the stager
                 // reads this stream as a ~1 Hz raw ADC waveform. Refusing by provenance keeps the
@@ -2487,62 +2541,83 @@ public final class DailyAnalysis {
                 // `analyzeDay` as what they are: the device's OWN measured respiratory rate, which
                 // becomes the night's `respRateBpm` instead of the RSA estimate. A WHOOP owner gets the
                 // rows in the first list and nothing in the second, so its night is unchanged.
-                let respRows = (try? await store.respSamples(deviceId: owner, from: from, to: to,
-                                                             limit: Int.max)) ?? []
-                let resp = OuraRespScale.forScoring(respRows, deviceId: owner)
-                let vendorResp = OuraRespScale.forVendorRate(respRows, deviceId: owner)
-                let grav = (try? await store.gravitySamples(deviceId: owner, from: from, to: to, limit: Int.max)) ?? []
-                let steps = (try? await store.stepSamples(deviceId: owner, from: from, to: to, limit: Int.max)) ?? []
-                let skin = (try? await store.skinTempSamples(deviceId: owner, from: from, to: to, limit: Int.max)) ?? []
+                // `forScoring` keeps no device's rows, so only a rate stream (`forVendorRate`) needs the read: a
+                // WHOOP owner's rows (the 4.0's @80 control word) are not read at all, which is not a failed read.
+                let respRead: [RespSample]?
+                if OuraRespScale.isRingRateStream(deviceId: owner) {
+                    respRead = try? await store.respSamples(deviceId: owner, from: from, to: to, limit: Int.max)
+                } else {
+                    respRead = []
+                }
+                let gravRead = try? await store.gravitySamples(deviceId: owner, from: from, to: to, limit: Int.max)
+                let stepsRead = try? await store.stepSamples(deviceId: owner, from: from, to: to, limit: Int.max)
+                let skinRead = try? await store.skinTempSamples(deviceId: owner, from: from, to: to, limit: Int.max)
                 // #93: WHOOP 4.0 raw SpO2 PPG samples for the night; analyzeDay banks the nightly red/IR ADC
                 // means on the DailyMetric. Empty on a 5/MG (no v24 spo2 channels) → the raw means stay nil.
-                let spo2 = (try? await store.spo2Samples(deviceId: owner, from: from, to: to, limit: Int.max)) ?? []
+                let spo2Read = try? await store.spo2Samples(deviceId: owner, from: from, to: to, limit: Int.max)
+                let wristRead = try? await store.events(deviceId: owner, from: from, to: to, limit: 50_000)
+                // A read that FAILED is not an empty stream. Scoring the day on it would store a night without
+                // its motion, beats or temperature, record the day as scanned from its current inputs and move
+                // the watermark, so nothing would ever score it again until its inputs changed. Treat it as the
+                // failed HR read above: skip the day, keep its stored row, and leave it owed for the next pass.
+                // A stream that is genuinely absent reads back empty, never nil, so it still scores.
+                let unreadStreams = [("rr", rrRead == nil), ("resp", respRead == nil), ("gravity", gravRead == nil),
+                                     ("steps", stepsRead == nil), ("skinTemp", skinRead == nil),
+                                     ("spo2", spo2Read == nil), ("events", wristRead == nil)]
+                    .filter { $0.1 }.map { $0.0 }
+                if !unreadStreams.isEmpty {
+                    failedDays.insert(day)
+                    let streams = unreadStreams.joined(separator: ",")
+                    guard scoresWithoutUnread else {
+                        unreadDays.insert(day)
+                        skippedDayLines.append("sleep day=\(day) SKIPPED \(streams) read failed (stored row kept)")
+                        continue
+                    }
+                    skippedDayLines.append("sleep day=\(day) scored WITHOUT \(streams) (read keeps failing)")
+                }
+                let rr = rrRead ?? []
+                let respRows = respRead ?? []
+                let resp = OuraRespScale.forScoring(respRows, deviceId: owner)
+                let vendorResp = OuraRespScale.forVendorRate(respRows, deviceId: owner)
+                let grav = gravRead ?? []
+                let steps = stepsRead ?? []
+                let skin = skinRead ?? []
+                let spo2 = spo2Read ?? []
                 // #938: the strap family that WROTE this owner's skin-temp rows, so analyzeDay converts the raw
                 // register on the right scale (5/MG banks centidegrees, a WHOOP 4.0 v24 banks a raw ADC). The
                 // registry knows each device's model; unknown/non-WHOOP owners fall back to `.whoop5` (the prior
                 // /100 behaviour), so this only changes the mapping for a device positively identified as a 4.0.
-                let skinFamily = Self.skinTempFamily(forOwner: owner, devices: regDevices)
+                // The night's own rows come first: the registry names the strap this id stands for today.
+                let skinFamily = Self.skinTempFamily(forOwner: owner, devices: regDevices, samples: skin)
+                if let line = Self.skinTempFamilyLine(day: day, owner: owner, devices: regDevices, samples: skin) {
+                    skippedDayLines.append(line)
+                }
                 // #1467: the worn-gate timestamp tolerance for this owner (0 for WHOOP, byte-identical).
                 let skinWornToleranceSec = Self.skinTempWornToleranceSec(forOwner: owner, devices: regDevices)
-                // #938 (second capture): learn THIS device's worn skin-temp anchor raw ONCE, WINDOW-WIDE (the
-                // whole scan window's skin samples), not per-night. The @72 skin-temp ADC's register offset is
-                // per-device — a second real 4.0 strap shares the no-contact floor (~509) + 11-bit saturation
-                // (2047) but a worn band ~1100–1600 (nightly mean raw ~1290), which the global 826 anchor maps
-                // to 47–72 °C, so 100% of its worn samples fail the 28–42 °C gate (kept=0, no baseline, no
-                // signal). WINDOW-WIDE, not per-night: a per-night re-centre would subtract each night's own
-                // mean and ERASE the cross-night deviation the skinTempDevC signal exists to carry.
-                // Deterministic per run; SAFE because the skin baseline is re-folded from the SAME window's
-                // nightly means every run, so this constant offset cancels in the deviation. nil for a non-4.0
-                // owner (`.whoop5` ignores the anchor) or when <100 in-band samples exist → the conversion
-                // falls back to the global anchor (byte-identical to today).
-                let skinAnchorRaw: Double?
-                if skinFamily == .whoop4 {
-                    if !skinAnchorResolvedOwners.contains(owner) {
-                        let windowSkin = (try? await store.skinTempSamples(deviceId: owner,
-                                                                           from: skinAnchorScanFrom,
-                                                                           to: skinAnchorScanTo,
-                                                                           limit: Int.max)) ?? []
-                        if let anchor = Whoop4SkinTemp.deviceAnchorRaw(windowSkin.map { $0.raw }) {
-                            skinAnchorByOwner[owner] = anchor
-                        }
-                        skinAnchorResolvedOwners.insert(owner)
-                    }
-                    skinAnchorRaw = skinAnchorByOwner[owner]
-                } else {
-                    skinAnchorRaw = nil
-                }
+                // No WHOOP 4.0 anchor scan: the 4.0 banks decidegrees at @76 and `skinTempCelsius` ignores the
+                // anchor for it, so analyzeDay gets none (#938's window-wide scan read the whole window's skin
+                // rows for a value nothing converted with). The diagnostics still learn it for their own lines.
                 // Wrist-wear events in the night window, paired into off-wrist [start, end) intervals for the
                 // off-wrist sleep backstop (#500). The HR-gap proxy in the stager is the always-on guard;
                 // these explicit intervals sharpen it under the FRACTIONAL rule (#504) , a session is dropped
                 // only when its off-wrist coverage reaches maxOffWristSleepFraction, so a real night with a
                 // short off-wrist tail survives. Pairing needs WRIST_ON too (to bound each interval); a span
                 // still open at the window end closes at `to`. Empty when the strap emitted no wrist events.
-                let wristEvents = (try? await store.events(deviceId: owner, from: from, to: to, limit: 50_000)) ?? []
+                let wristEvents = wristRead ?? []
                 let wristOff = AnalyticsEngine.offWristIntervals(events: wristEvents, windowEnd: to, hr: hr)
                 // The phone's unlocks and locks in the night window, paired into spans of phone use the sleep
                 // detector reads as wake. Phone-side, so the same for every strap. Empty when none were recorded.
-                let phoneEvents = (try? await store.phoneUseEvents(from: from, to: to)) ?? []
-                let phoneUse = PhoneUse.spans(phoneEvents.map { PhoneUseEvent(ts: $0.ts, unlocked: $0.unlocked) },
+                let phoneRead = try? await store.phoneUseEvents(from: from, to: to)
+                if phoneRead == nil {
+                    failedDays.insert(day)
+                    guard scoresWithoutUnread else {
+                        unreadDays.insert(day)
+                        skippedDayLines.append("sleep day=\(day) SKIPPED phoneUse read failed (stored row kept)")
+                        continue
+                    }
+                    skippedDayLines.append("sleep day=\(day) scored WITHOUT phoneUse (read keeps failing)")
+                }
+                let phoneUse = PhoneUse.spans((phoneRead ?? []).map { PhoneUseEvent(ts: $0.ts, unlocked: $0.unlocked) },
                                               windowEnd: to)
 
                 // Calendar-day window for the ADDITIVE daily totals (steps + calories). The night window
@@ -2565,12 +2640,15 @@ public final class DailyAnalysis {
                 // the shortcut can only ever skip work, never change data. Byte-identical: same owner, same inclusive
                 // bounds, same ts-ASC order as the direct read. (`??` can't take an `await` right-hand
                 // side, hence the explicit if/else at each site.)
+                var unreadDayStreams: [String] = []
                 let dayHr: [HRSample]
                 if let slice = AnalyticsEngine.daySliceFromNight(hr, nightLo: from, nightHi: to,
                                                                  dayLo: dayMid, dayHi: dayEnd, ts: { $0.ts }) {
                     dayHr = slice
                 } else {
-                    dayHr = (try? await store.hrSamples(deviceId: owner, from: dayMid, to: dayEnd, limit: Int.max)) ?? []
+                    let read = try? await store.hrSamples(deviceId: owner, from: dayMid, to: dayEnd, limit: Int.max)
+                    if read == nil { unreadDayStreams.append("dayHr") }
+                    dayHr = read ?? []
                 }
                 // #84: the day's R-R over the same span as dayHr, so analyzeDay can tell which WHOOP 4.0 HR
                 // seconds have beats behind them. Same slice-or-read shape as dayHr.
@@ -2587,10 +2665,12 @@ public final class DailyAnalysis {
                                                                  dayLo: dayRrLo, dayHi: dayRrHi, ts: { $0.ts }) {
                     dayRr = slice
                 } else {
-                    dayRr = (try? await store.rrIntervals(
+                    let read = try? await store.rrIntervals(
                         deviceId: owner, from: dayRrLo, to: dayRrHi,
                         limit: Int.max,
-                        unlabelledAliasOfWhoop5: activeWhoop5RR && owner == MetricResolver.whoopSource)) ?? []
+                        unlabelledAliasOfWhoop5: activeWhoop5RR && owner == MetricResolver.whoopSource)
+                    if read == nil { unreadDayStreams.append("dayRr") }
+                    dayRr = read ?? []
                 }
                 // #84: a wholly beatless day on a strap that records beats is gated whole, not kept whole.
                 let dayFamily = DeviceFamily.forRegistryDevice(
@@ -2604,7 +2684,9 @@ public final class DailyAnalysis {
                                                                  dayLo: dayMid, dayHi: dayEnd, ts: { $0.ts }) {
                     daySteps = slice
                 } else {
-                    daySteps = (try? await store.stepSamples(deviceId: owner, from: dayMid, to: dayEnd, limit: Int.max)) ?? []
+                    let read = try? await store.stepSamples(deviceId: owner, from: dayMid, to: dayEnd, limit: Int.max)
+                    if read == nil { unreadDayStreams.append("daySteps") }
+                    daySteps = read ?? []
                 }
                 // Full calendar-day gravity for WORKOUT detection. The night window above ends at
                 // dayStart+12h (≈ noon), so an afternoon/evening workout sits outside it and was only
@@ -2616,7 +2698,21 @@ public final class DailyAnalysis {
                                                                  dayLo: dayMid, dayHi: dayEnd, ts: { $0.ts }) {
                     dayGrav = slice
                 } else {
-                    dayGrav = (try? await store.gravitySamples(deviceId: owner, from: dayMid, to: dayEnd, limit: Int.max)) ?? []
+                    let read = try? await store.gravitySamples(deviceId: owner, from: dayMid, to: dayEnd, limit: Int.max)
+                    if read == nil { unreadDayStreams.append("dayGravity") }
+                    dayGrav = read ?? []
+                }
+                // The calendar day's own reads (today's, which the night window does not cover), same rule.
+                if !unreadDayStreams.isEmpty {
+                    failedDays.insert(day)
+                    let streams = unreadDayStreams.joined(separator: ",")
+                    // Without the day's heart rate there is nothing to score, however often it was tried.
+                    guard scoresWithoutUnread, !unreadDayStreams.contains("dayHr") else {
+                        unreadDays.insert(day)
+                        skippedDayLines.append("sleep day=\(day) SKIPPED \(streams) read failed (stored row kept)")
+                        continue
+                    }
+                    skippedDayLines.append("sleep day=\(day) scored WITHOUT \(streams) (read keeps failing)")
                 }
 
                 // CONSUME (#531 / #175): the strap's OWN band sleep_state for the night window as timestamped
@@ -2629,8 +2725,17 @@ public final class DailyAnalysis {
                 // bar and no per-session state is persisted. Honest: only real banded epochs are ever surfaced.
                 // Fall back to the prior pass's persisted per-session state when the raw stream is absent (an
                 // older DB banded before the v21 stream landed), so a legacy install keeps the H7 confirm.
-                var bandSleepState = (try? await store.sleepStateSamples(deviceId: owner, from: from, to: to))?
-                    .map { (ts: $0.ts, state: $0.state) } ?? []
+                let bandRead = try? await store.sleepStateSamples(deviceId: owner, from: from, to: to)
+                if bandRead == nil {
+                    failedDays.insert(day)
+                    guard scoresWithoutUnread else {
+                        unreadDays.insert(day)
+                        skippedDayLines.append("sleep day=\(day) SKIPPED sleepState read failed (stored row kept)")
+                        continue
+                    }
+                    skippedDayLines.append("sleep day=\(day) scored WITHOUT sleepState (read keeps failing)")
+                }
+                var bandSleepState = (bandRead ?? []).map { (ts: $0.ts, state: $0.state) }
                 if bandSleepState.isEmpty {
                     bandSleepState = await Self.bandSleepStateSamples(computedId: computedId,
                                                                      from: from, to: to, store: store)
@@ -2749,6 +2854,8 @@ public final class DailyAnalysis {
                 // fix, and the two answers point opposite ways.
                 //
                 let dayRestInputs = restInputs(day)
+                let effortActivity = await WatchEffortActivity.read(store: store, owner: owner, from: dayStart,
+                                                                     to: dayStart + 86_400)
                 let res = AnalyticsEngine.analyzeDay(day: day, hr: hr, rr: rr, resp: resp,
                                                      vendorResp: vendorResp, gravity: grav,
                                                      steps: steps, dayHr: dayHr,
@@ -2757,6 +2864,7 @@ public final class DailyAnalysis {
                                                      dayRr: dayRr,
                                                      hrFamily: dayFamily,
                                                      dayBeatsRecorded: dayBeatsRecorded,
+                                                     effortActivity: effortActivity,
                                                      daySteps: daySteps,
                                                      stepExclusions: stepExclusionSpans.filter {
                                                          $0.lowerBound < dayStart + 2 * 86_400
@@ -2765,7 +2873,6 @@ public final class DailyAnalysis {
                                                      dayGravity: dayGrav,
                                                      skinTemp: skin,
                                                      skinTempFamily: skinFamily,   // #938
-                                                     skinTempAnchorRaw: skinAnchorRaw,   // #938 second capture
                                                      skinTempWornToleranceSec: skinWornToleranceSec,   // #1467
                                                      spo2: spo2,                   // #93
                                                      profile: dayProfile, baselines: baselines1,
@@ -2915,6 +3022,16 @@ public final class DailyAnalysis {
                     // stored rows: the clock offset the segment choice exists to be immune to, and the one
                     // number that says whether that immunity is still needed.
                     diagLine += "\nrr paths day=\(res.daily.day) \(RRDeliveryPaths.segmentCensus(sleepRrRows))"
+                    // Report-only: lag-1 autocorrelation of the ΔNN behind `rmssd` above
+                    // (`HRVAnalyzer.successiveDiffAcf1`: ~0 for uncorrelated changes, cos 2πf for breathing,
+                    // −0.5 white interval noise, −2/3 white beat-time noise). Missed, merged or misjoined
+                    // beats can move it as well, so it says nothing on its own about where the variation comes
+                    // from. Same cleaned series and adjacency as the RMSSD. A line of its own so the
+                    // `hrv diag` fields stay as they are.
+                    let acfSeries = HRVAnalyzer.cleanRRGapAware(sleepRr)
+                    let dAcf1 = HRVAnalyzer.successiveDiffAcf1(acfSeries.nn, acfSeries.contiguous)
+                    diagLine += "\nhrv dacf1 day=\(res.daily.day) dAcf1="
+                        + (dAcf1.map { String(format: "%.3f", $0) } ?? "nil")
                     if offset == 0, let first = sleepRrRows.first, let last = sleepRrRows.last,
                        let raw = try? await store.rawRrIntervals(deviceId: owner, from: first.ts,
                                                                  to: last.ts, limit: Int.max) {
@@ -3107,7 +3224,7 @@ public final class DailyAnalysis {
                                    primarySessionRHR: primarySessionRHR,
                                    primarySessionRHRCoverage: primarySessionRHRCoverage))
             }
-            return (out, skippedDayLines, reusedDays, reuseMissesByDay, firstSemanticMismatch, unreadDays)
+            return (out, skippedDayLines, reusedDays, reuseMissesByDay, firstSemanticMismatch, unreadDays, failedDays)
         }
 
         // #1538: the pass after the day loop was never measured. The cost line above brackets the loop and
@@ -3303,10 +3420,11 @@ public final class DailyAnalysis {
         let oldestDay = AnalyticsEngine.dayString(nowLocalMidnight - (maxDays - 1) * 86_400,
                                                   offsetSec: tzOffset)
         let newestDay = AnalyticsEngine.dayString(nowLocalMidnight, offsetSec: tzOffset)
+        // A day of this pass whose raw read failed counts with its stored row too, or later days would forget its night.
         let priorOwnRows = ((try? await store.dailyMetrics(
             deviceId: computedId,
             from: HealthspanWindow.dayKey(oldestDay, plus: -ChargeBaselines.windowDays),
-            to: HealthspanWindow.dayKey(oldestDay, plus: -1))) ?? [])
+            to: HealthspanWindow.dayKey(oldestDay, plus: -1))) ?? []) + unreadDays.compactMap { persistedRowsByDay[$0] }
         func importedNights(_ value: (DailyMetric) -> Double?) -> [(day: String, value: Double?)] {
             hist.map { (day: $0.day, value: value($0)) }
         }
@@ -3956,7 +4074,9 @@ public final class DailyAnalysis {
         // rather than faking a number. The strap and a real WHOOP/Apple import keep winning , we skip any day
         // already scored this pass (`dailies`) or owned by a WHOOP/Apple import. The window matches the
         // computed reconcile below, so the fold's rows survive the stale-row eviction.
+        // A day whose raw read failed keeps its stored strap row: an import's figures must not take its place.
         var importScoredDays = Set(dailies.map { $0.day }).union(importedWhoopDays).union(appleHealthDays)
+            .union(unreadDays.filter { persistedRowsByDay[$0] != nil })
         for source in MetricResolver.wearableImportSources {
             let rows = ((try? await store.dailyMetrics(deviceId: source, from: oldestDay, to: newestDay)) ?? [])
                 .sorted { $0.day < $1.day }
@@ -4037,7 +4157,8 @@ public final class DailyAnalysis {
                 to: newestDay,
                 replaceMetricKeys: markerKeys,
                 additionalMetricPoints: markerPoints,
-                replaceMetricSourceIds: markerSources
+                replaceMetricSourceIds: markerSources,
+                preservingDays: unreadDays
             )
         } catch {
             scoresPersisted = false
@@ -4597,14 +4718,15 @@ public final class DailyAnalysis {
         }
         markPostLoopPhase("journal-effects")
 
+        // The conversation ledger keeps only the window its rules read (`ConversationLedger.windowDays`).
+        await ConversationLedger.Book(store: store).prune(today: StoreReader.localDayKey(Date()))
+
         // Training Studio: the personal athlete model, once a day after this pass stored the scores it reads.
         try? await runAthleteModelPass(store: store, now: Date(), force: false)
         markPostLoopPhase("athlete-model")
 
         results = out
-        note = out.isEmpty
-            ? "No scored nights yet. Wear the strap with NOOP connected overnight and the engine will score your charge, effort and rest itself, no WHOOP cloud required."
-            : nil
+        note = out.isEmpty ? messages(.noScoredNights) : nil
 
         // Reload the dashboard caches so the freshly computed scores show up immediately. A heal-only
         // pass (#899 dedup deleted stale session rows but no daily changed) must refresh too, so the
@@ -4635,6 +4757,25 @@ public final class DailyAnalysis {
         if !scanFingerprints.isEmpty {
             _ = try? await store.upsertDayScanFingerprints(scanFingerprints, deviceId: computedId)
         }
+        // A day this pass could not read, or whose new scores the store refused, keeps its stored row, and its old
+        // fingerprint still matches its unchanged inputs: the next pass would reuse the row without reading the day.
+        // Such days are written down, outside the store that just failed, and stay so until a pass has read and
+        // stored them. A shorter pass (a sleep edit covers only the days back to the edited night) says nothing
+        // about the owed days before its window, so those are carried over.
+        var stillOwed = owedDays.subtracting(scanDayKeys).union(failedDays)
+        if !scoresPersisted { stillOwed.formUnion(scanned.map { $0.result.daily.day }) }
+        if stillOwed != owedDays {
+            host.store(stillOwed.isEmpty ? nil : stillOwed.sorted().joined(separator: ","), forKey: Self.owedDaysKey)
+        }
+        // How often in a row each day could not be read. Such a day stays owed, so every pass that runs reads it
+        // again, but from `maxFailedReads` on it no longer keeps passes running: a damaged table would otherwise
+        // cost a pass per tick for ever.
+        var stillFailing = failedReads.filter { stillOwed.contains($0.key) && !scanDayKeys.contains($0.key) }
+        for day in failedDays { stillFailing[day] = min(failedReads[day, default: 0] + 1, Self.maxFailedReads) }
+        if stillFailing != failedReads {
+            host.store(stillFailing.isEmpty ? nil : stillFailing.sorted { $0.key < $1.key }
+                .map { "\($0.key)=\($0.value)" }.joined(separator: ","), forKey: Self.failedReadsKey)
+        }
 
         markPostLoopPhase("activity")
         // Activity detection (plan blocks 5 and 6): the recent days' suggestions, stored for the Today prompt,
@@ -4663,8 +4804,21 @@ public final class DailyAnalysis {
         // #836/#sleep-sync: record the complete raw-analysis fingerprint this run scored against, so a later
         // NON-forced tick can short-circuit while it's unchanged. Written ONLY at the end of a completed run (never on an
         // early guard-return), so an interrupted/failed run can't advance the watermark past unscored data.
-        // A day whose raw read failed is still owed too, so the next tick reads it again.
-        if scoresPersisted, unreadDays.isEmpty, !wmKey.isEmpty { host.store(wmKey, forKey: Self.analyzeWatermarkKey) }
+        // An owed day the ordinary tick's window reaches holds it back, so that tick reads the day again. An older
+        // one does not: no ordinary tick would read it, so holding would rerun the pass for nothing. It stays
+        // written down for the next pass wide enough.
+        let oldestRoutineDay = Self.dayKeyBound(nowLocalMidnight, maxDays: Self.routineWindowDays, tzOffset: tzOffset)
+        let owesRoutineDay = stillOwed.contains {
+            $0 >= oldestRoutineDay && $0 <= todayKey && stillFailing[$0, default: 0] < Self.maxFailedReads
+        }
+        if scoresPersisted, !owesRoutineDay, !wmKey.isEmpty {
+            host.store(wmKey, forKey: Self.analyzeWatermarkKey)
+        } else if !wmKey.isEmpty, storedWatermark == wmKey {
+            // Holding it back is not enough when it already matches: a FORCED pass (a setting, an edit, a rebuild)
+            // runs over inputs the last pass covered, and the ordinary tick would stop at the gate on that same
+            // value. Dropped, the tick runs, reuses its unchanged days and reads the owed ones.
+            host.store(nil as String?, forKey: Self.analyzeWatermarkKey)
+        }
         markPostLoopPhase("tail")
         host.diagnostic(AnalysisPhaseTally.logLine(scope: "postLoop", postLoopPhases), domain: nil)
         for line in await MetricResolver.stepsSourceLines(
@@ -4689,7 +4843,31 @@ public final class DailyAnalysis {
     /// 21-day rescore; cleared implicitly by any HR insert/delete (the fingerprint moves), so it self-heals.
     /// Public so a host that keeps its bookkeeping elsewhere (the Android core) can name the one key that has to
     /// outlive the process.
-    public static let analyzeWatermarkKey = "noop.analyzeWatermark"
+    public nonisolated static let analyzeWatermarkKey = "noop.analyzeWatermark"
+
+    /// Days a pass could not read or store, comma-separated `yyyy-MM-dd`; nil when there are none. No pass reuses
+    /// them. Kept outside the store because it is written when the store fails. Public as `analyzeWatermarkKey` is.
+    public nonisolated static let owedDaysKey = "noop.analyzeOwedDays"
+
+    /// How many passes in a row could not read a day, `yyyy-MM-dd=n` comma-separated; nil when there are none.
+    public nonisolated static let failedReadsKey = "noop.analyzeFailedReads"
+
+    /// After so many failed passes a day stops holding the watermark back, see the end of the pass.
+    nonisolated static let maxFailedReads = 3
+
+    nonisolated static func failedReads(_ stored: String?) -> [String: Int] {
+        (stored ?? "").split(separator: ",").reduce(into: [:]) { out, entry in
+            let parts = entry.split(separator: "=")
+            if parts.count == 2, let n = Int(parts[1]) { out[String(parts[0])] = n }
+        }
+    }
+
+    /// The window of the ordinary tick: `analyzeRecent`'s default `maxDays`.
+    nonisolated static let routineWindowDays = 21
+
+    static func owedDays(_ stored: String?) -> Set<String> {
+        Set((stored ?? "").split(separator: ",").map(String.init))
+    }
 
     /// CAPTURE-B (#814/#799): build the universal `dayOwner …` self-diagnostic line VERBATIM (the Test
     /// Centre export parser depends on this exact shape). `readId` is the owner this day was read+scored
@@ -4749,6 +4927,13 @@ public final class DailyAnalysis {
         // nights keep an owner instead of falling out of the analysis.
         var candidates: [DayOwnerResolver.Candidate] = []
         for d in devices {
+            // An Apple Watch owns a day only while it IS the active device. For a strap wearer who also
+            // wears a watch, a strap-less day would otherwise be scored from the watch into the strap's
+            // computed rows, and the watch's SDNN would enter the baseline of the strap's RMSSD. Those
+            // days are scored by `WatchParallelScoring` into the watch's own rows instead.
+            if (d.sourceKind == .liveAppleWatch || HealthPlatformDevice.isHealthPlatform(d.id)) && d.id != activeId {
+                continue
+            }
             let isImport = d.sourceKind == .cloudImport || d.sourceKind == .fileImport
             // #137: an activity-file ride ranks BELOW whole-day imports (priority 3 vs 2), so a full-day
             // WHOOP CSV/cloud import keeps ownership of a day it has HR for; the ride only wins a day that
@@ -4777,6 +4962,32 @@ public final class DailyAnalysis {
         return DeviceFamily.forRegistryDevice(model: d?.model, brand: d?.brand) ?? .whoop5
     }
 
+    /// The scale of one night: what its rows show (`skinTempFamily(of:)`), else the registered model. The fallback
+    /// can only cost a temperature, never invent one: on the wrong scale no row reaches the 28–42 °C worn range.
+    public nonisolated static func skinTempFamily(forOwner owner: String, devices: [PairedDevice],
+                                                  samples: [SkinTempSample]) -> DeviceFamily {
+        let registered = skinTempFamily(forOwner: owner, devices: devices)
+        if let d = devices.first(where: { $0.id == owner }),
+           DeviceFamily.forRegistryDevice(model: d.model, brand: d.brand) == nil { return registered }
+        return WhoopProtocol.skinTempFamily(of: samples) ?? registered
+    }
+
+    /// Always-on line for a night whose rows disagree with the registered model, or whose scale nothing names. nil
+    /// for every other night.
+    nonisolated static func skinTempFamilyLine(day: String, owner: String, devices: [PairedDevice],
+                                               samples: [SkinTempSample]) -> String? {
+        guard !samples.isEmpty else { return nil }
+        let registered = skinTempFamily(forOwner: owner, devices: devices)
+        if WhoopProtocol.skinTempFamily(of: samples) == nil, !devices.contains(where: { $0.id == owner }) {
+            return "skinTemp day=\(day) rows=\(samples.count): neither the rows nor the device list say which strap "
+                + "generation wrote them"
+        }
+        let used = skinTempFamily(forOwner: owner, devices: devices, samples: samples)
+        guard used != registered else { return nil }
+        return "skinTemp day=\(day) rows=\(samples.count) read as \(used), as the rows show; the device list says "
+            + "\(registered)"
+    }
+
     /// #1467: the skin-temp "worn" gate's timestamp tolerance for `owner` — 0 (exact match) for a WHOOP
     /// strap, whose HR and skin-temp are one co-sampled 1 Hz stream, so this is byte-identical to before
     /// this change for every WHOOP night. An Oura ring streams the two on independent clocks (dense HR,
@@ -4786,7 +4997,8 @@ public final class DailyAnalysis {
     /// `skinTempFamily` uses; deliberately its own small helper rather than folding into `DeviceFamily`,
     /// which has no Oura case (#1086) and a tolerance-in-seconds isn't a temperature-scale concern.
     public nonisolated static func skinTempWornToleranceSec(forOwner owner: String, devices: [PairedDevice]) -> Int {
-        devices.first(where: { $0.id == owner })?.brand == "Oura"
+        if HealthStreamMapping.isHealthPlatformDevice(owner) { return HealthStreamMapping.wornToleranceSec }
+        return devices.first(where: { $0.id == owner })?.brand == "Oura"
             ? AnalyticsEngine.defaultOuraWornToleranceSec : 0
     }
 

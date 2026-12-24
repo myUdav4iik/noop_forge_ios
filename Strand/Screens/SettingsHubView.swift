@@ -4,9 +4,10 @@ import StrandDesign
 /// The iPhone Settings landing page: a short, searchable index instead of a wall of controls.
 struct SettingsHubView: View {
     @Binding var query: String
+    @EnvironmentObject private var repo: Repository
 
     private var matches: [SettingsSearchEntry] {
-        SettingsSearchCatalog.matching(query)
+        SettingsSearchCatalog.matching(query, watchActive: repo.activeDeviceIsAppleWatch)
     }
 
     private var matchingPages: [SettingsPage] {
@@ -30,6 +31,10 @@ struct SettingsHubView: View {
             if isSearching {
                 searchResults
             } else {
+                // A testing build from two weeks on says it may be out of date (`BuildAge`).
+                if let age = BuildAge.reading(), age.stale {
+                    StaleBuildNote(reading: age)
+                }
                 // One card above the groups, without a heading of its own: the quickest reach in
                 // Settings, and quiet enough that nobody who does not care ever notices it.
                 NoopCard(padding: 0, cornerRadius: NoopMetrics.groupedRadius) {

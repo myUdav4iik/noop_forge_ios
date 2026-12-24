@@ -93,6 +93,12 @@ final class AppModel: ObservableObject {
     let appleDeviceId = "apple-health"
     /// Observable snapshot driven by the BLE engine (connection, HR, battery, log).
     let live: LiveState
+    /// The one live heart rate every surface shows: the strap, else a running Apple Watch session, else the
+    /// newest Apple Health reading with its age (`LiveHeartRateResolver`). Also owns the on-demand watch session.
+    let liveHeartRate = LiveHeartRateHub()
+    /// The source the running cardio workout records from, fixed by its first sample, so its trace never
+    /// switches between the strap and the watch. In memory only: after a relaunch the next sample fixes it again.
+    private var workoutHeartRateLock = LiveHeartRateSourceLock()
     /// CoreBluetooth engine , scans, connects, bonds, streams.
     let ble: BLEManager
     /// Read model over the on-device store (dashboard + detail screens).
@@ -346,7 +352,18 @@ final class AppModel: ObservableObject {
 
     /// Smoothed, display-ready live heart rate , median over a short window, spike-filtered.
     /// Every screen should show THIS, not the raw per-beat value (which swings with HRV).
-    @Published var bpm: Int?
+    /// Kept in `liveHR`, so its moves wake only the readouts that draw it; a view shows it by observing
+    /// `LiveHeartRate` from the environment, a publisher subscribes to `liveHR.$bpm`.
+    let liveHR = LiveHeartRate()
+    var bpm: Int? {
+        get { liveHR.bpm }
+        set { liveHR.bpm = newValue }
+    }
+    /// The heart rate measured this moment by whatever the wearer has on (the strap's smoothed figure, else the
+    /// watch's running session), from the one live resolver (`LiveHeartRateHub.live`). A screen that works on the
+    /// pulse now (breathing, biofeedback) reads this rather than `bpm`, which only a Bluetooth device fills.
+    /// Kept in `liveHR` beside `bpm`, for the same reason.
+    var liveBPM: Int? { liveHR.liveBPM }
     private var hrWindow: [(t: Date, v: Double)] = []
     private var hrCancellables = Set<AnyCancellable>()
     /// Drives the READ spine off the registry's active device (#814 HIGH-1). A Devices-screen
@@ -374,6 +391,8 @@ final class AppModel: ObservableObject {
     /// Keeps Repository's physical WHOOP source union in memory. This prevents visible presentation
     /// requests from synchronously waiting on the registry database while analysis uses its readers.
     private var readSourceListCancellable: AnyCancellable?
+    /// Keeps the live heart-rate hub's wearer (strap, Apple Watch or neither) on the registry's active device.
+    private var liveHeartRateWearerCancellable: AnyCancellable?
     /// Latched once the read-spine subscription has delivered its FIRST `activeDeviceId`. That first
     /// delivery is the publisher replaying the CURRENT value at subscribe time — a launch-time re-point,
     /// not a device change — and it must not force a full re-score. See `adoptActiveDeviceFromReadSpine`.
@@ -414,7 +433,12 @@ final class AppModel: ObservableObject {
         // app session, so there's no retain-cycle risk worth a weak dance here. (Sleep overhaul §2.5.)
         let analysisHost = AppAnalysisHost()
         analysisHost.diagnosticSink = { [live] line, domain in live.append(log: line, domain: domain) }
-        analysisHost.passFinishedSink = { [repo] in repo.noteAnalysisPassFinished() }
+        analysisHost.passFinishedSink = { [repo] in
+            repo.noteAnalysisPassFinished()
+            // intervals.icu's automatic directions run after a finished analysis pass, throttled inside.
+            IntervalsICUAutoRunner.afterAnalysisPass(repo: repo)
+        }
+        analysisHost.passStartedSink = { [repo] in repo.noteAnalysisPassStarted() }
         self.intelligence = IntelligenceEngine(repo: repo, profile: profile, deviceId: deviceId, host: analysisHost)
         // Workouts & GPS test mode (Test Centre): wire the Repository (auto-detect inputs/why + cross-source
         // dedup decisions) and the GPS recorder (fix-progress) tagged sinks to the SAME shareable strap log.
@@ -459,6 +483,27 @@ final class AppModel: ObservableObject {
                 self.ingestHR(heartRate: self.live.heartRate, rr: rr)
             }
             .store(in: &hrCancellables)
+        // The strap's facts for the one live heart-rate resolver: the link and the display figure (the smoothed
+        // median, else the raw reading), the same pair the widget and the banner have always shown. CombineLatest
+        // hands over the values being written, so a clear is seen as a clear. Synchronous on purpose: `ingestHR`
+        // publishes `bpm` and then records the workout sample from the hub, which must already hold that figure.
+        Publishers.CombineLatest3(live.$connected, liveHR.$bpm, live.$heartRate)
+            .sink { [weak self] connected, smoothed, raw in
+                self?.liveHeartRate.updateStrap(connected: connected, bpm: smoothed ?? raw)
+            }
+            .store(in: &hrCancellables)
+        // Lab: the watch's Effort fill is a process-wide switch the analysis reads (`SparseHeartRateFill`).
+        SparseHeartRateFill.setEnabled(PuffinExperiment.watchEffortFillEnabled)
+        liveHeartRate.$reading
+            .map { $0.flatMap { $0.source.isLive ? $0.bpm : nil } }
+            .removeDuplicates()
+            .sink { [weak self] in self?.liveHR.liveBPM = $0 }
+            .store(in: &hrCancellables)
+        // A watch sample reaches a running cardio workout the same way a strap sample does.
+        liveHeartRate.onWatchSample = { [weak self] in self?.captureWorkoutSample() }
+        #if DEBUG
+        LiveHeartRateDemo.startStrapFeedIfRequested(live)
+        #endif
 
         // #2117: bank the device's R-R transport facts whenever a link comes up. Shell-independent on
         // purpose: the classic Today already reads these three for its own note, but the Liquid shell is
@@ -521,6 +566,10 @@ final class AppModel: ObservableObject {
                 usableRemainingHours: self.live.batteryEstimate.map(BatteryEstimator.usableRemainingHours),
                 charging: self.live.charging,
                 enabled: self.behavior.batteryAlerts && self.behavior.batteryPredictiveAlerts)
+            #if os(iOS)
+            // The Tonight widget says the same with the app closed: this reading arrives in the background too.
+            TonightWidgetPublisher.publish(from: self)
+            #endif
         }
         // Illness/strain early-warning recomputes when the daily history changes.
         repo.$days.sink { [weak self] days in
@@ -535,6 +584,11 @@ final class AppModel: ObservableObject {
                 WindDownNudge.adoptSleepNeed(normativeNeedMin: SleepModel.currentNeedMin(days: days, restTraits: self?.repo.restTraits ?? .empty))
             }
         }.store(in: &hrCancellables)
+        // The morning and the workout summary, once the stored night or workout has been read back.
+        repo.onRefreshed = { [weak self] in
+            guard let self, ReportSummaryNotifier.isAnyOn() else { return }
+            Task { await ReportSummaryNotifier.runIfDue(repo: self.repo, coach: self.coach) }
+        }
         // P6: the Training Load alert reads the same lane bands Readiness does, as soon as they are re-read.
         repo.$readinessLoadContext.sink { [weak self] context in
             guard let self else { return }
@@ -594,6 +648,31 @@ final class AppModel: ObservableObject {
         // trailing edge, so the dashboard still refreshes with the newly-synced data , freshness is kept,
         // we just stop re-doing it dozens of times mid-download. removeDuplicates() still drops a slice that
         // stamped an identical second; the trailing refresh after a real change is never dropped.
+        // A locked strap is said once, loudly, in the message list (`AppMessageKind.strapLocked`), and taken back
+        // only when the strap itself says it is unlocked and history arrives; a dropped link proves nothing.
+        live.$strapLockState.combineLatest(live.$historySyncExperimental)
+            .removeDuplicates { $0 == $1 }
+            .sink { [weak self] lock, empty in
+                guard let self else { return }
+                let access = StrapHistoryAccess.assess(isWhoop5: self.ble.isWhoop5,
+                                                       lockState: lock, historyEmpty: empty,
+                                                       firmware: self.live.strapFirmware)
+                // Only the strap's own word: an empty offload has other causes (`StrapHistoryAccess.heldBack`).
+                if access == .locked {
+                    AppMessageNotifier.raise(.strapLocked, words: AppMessageText.strapLocked(), id: AppMessageKind.strapLocked.rawValue)
+                } else if lock == "unlocked", !empty {
+                    AppMessageNotifier.withdraw(.strapLocked)
+                }
+            }
+            .store(in: &hrCancellables)
+        // The moment a 5/MG is found to hold its history back, score from the live data at once rather
+        // than at the next idle tick.
+        live.$historySyncExperimental.combineLatest(live.$strapLockState)
+            .map { empty, lock in empty || lock == "locked" }
+            .removeDuplicates()
+            .filter { $0 }
+            .sink { [weak self] _ in Task { [weak self] in await self?.runAnalysisWithoutSyncIfDue() } }
+            .store(in: &hrCancellables)
         live.$lastSyncedAt
             .dropFirst()
             .compactMap { $0 }
@@ -666,6 +745,8 @@ final class AppModel: ObservableObject {
         do {
             if let pending = try pendingWorkoutCompletion.load() {
                 workoutCompletion = WorkoutCompletion(recording: pending, status: .failed)
+                SensorRecording.shared.restore(startTs: pending.row.startTs, file: Self.sensorJournal)
+                SensorRecording.shared.setPaused(true, at: Date().timeIntervalSince1970)
             } else {
                 rehydrateActiveWorkout()
             }
@@ -674,6 +755,7 @@ final class AppModel: ObservableObject {
             workoutSaveFailed = true
         }
 
+        TrainingSensorHub.shared.live = live
         AppModel.shared = self   // publish for App Intents (Shortcuts) , see the static above (#42)
 
         // Seed the BLE client with the persisted "Continuous HRV capture" intent so `wantsRealtime`
@@ -801,6 +883,10 @@ final class AppModel: ObservableObject {
                 // The activity refresh reloads the screens only when today's steps or Effort changed. This loop is
                 // also the backstop for a writer that did not reload them, so it reloads when that pass did not.
                 if self.repo.refreshSeq == seqBefore { await self.repo.refresh(days: 120) }
+                // A strap that holds its history back never completes an offload, so the data-driven
+                // pass below the sync never runs and no night is found or day closed. Run it here
+                // instead when that is the case (`AnalysisWithoutSync`).
+                await self.runAnalysisWithoutSyncIfDue()
                 if !effortMaintenanceStarted {
                     effortMaintenanceStarted = true
                     // Exact-day HR + strain only, newest first. Seven days per resumable generation and
@@ -961,6 +1047,12 @@ final class AppModel: ObservableObject {
                     $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame ? $0.id : nil
                 })
             }
+        liveHeartRateWearerCancellable = registry.$activeDeviceId
+            .combineLatest(registry.$devices)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] activeId, devices in
+                self?.liveHeartRate.updateWearer(LiveHeartRateHub.wearer(activeId: activeId, devices: devices))
+            }
     }
 
     /// The read-spine subscription's own entry point into `adoptActiveDevice`, which classifies the FIRST
@@ -1112,6 +1204,27 @@ final class AppModel: ObservableObject {
     /// A slice landed while the heavy pass was already running, so its days are not in that pass. One
     /// follow-up is re-armed rather than queued per slice. Twin of `analyzeAfterBackfillPending`.
     private var postOffloadRefreshPending = false
+
+    /// The full day analysis when no history sync stands for the nights since (`AnalysisWithoutSync`):
+    /// the strap reported an empty history twice, or its last completed sync is over 12 hours old.
+    /// Spaced two hours apart; days whose inputs did not move are reused.
+    func runAnalysisWithoutSyncIfDue() async {
+        let key = "analysis.withoutSync.lastPassAt"
+        let heldKey = "analysis.withoutSync.heldBackAt"
+        let now = Date().timeIntervalSince1970
+        let last = UserDefaults.standard.object(forKey: key) as? Double
+        let heldBack = live.historySyncExperimental || live.strapLockState == "locked"
+        // Remembered past the link, which resets the flag on every disconnect.
+        if heldBack { UserDefaults.standard.set(now, forKey: heldKey) }
+        guard AnalysisWithoutSync.isDue(now: now, historyEmpty: heldBack, lastSyncedAt: live.lastSyncedAt,
+                                        lastPassAt: last,
+                                        heldBackSeenAt: UserDefaults.standard.object(forKey: heldKey) as? Double,
+                                        strapConnected: live.connected)
+        else { return }
+        UserDefaults.standard.set(now, forKey: key)
+        live.append(log: "re-score: trigger=no-sync (history " + (heldBack ? "held back" : "sync stale") + ")")
+        await intelligence.analyzeRecent(skipIfUnchanged: true, allowDayReuse: true, reason: .rawMutation)
+    }
 
     private func refreshAfterCompletedBackfill() async {
         live.append(log: "Backfill: refreshing dashboard cache from completed sync")
@@ -1266,6 +1379,7 @@ final class AppModel: ObservableObject {
         let started = Date()
         let validatedTarget = targetZone.flatMap { (1...5).contains($0) ? $0 : nil }
         activeWorkout = ActiveWorkout(start: started, sport: resolved, targetZone: validatedTarget)
+        workoutHeartRateLock.reset()
         // Raw-motion donation, if the wearer ticked THIS sport. The expectation is only a hint for
         // spreading the windows; a session that ends early simply stops where it is.
         RawDonationRecorder.shared.begin(sport: resolved, expected: Self.donationExpectedSeconds)
@@ -1313,6 +1427,8 @@ final class AppModel: ObservableObject {
         // Make the session durable from the first instant (#529): persist it now so an OS kill right
         // after Start , before any HR sample lands , can still be rehydrated + ended on relaunch.
         persistActiveWorkout()
+        SensorRecording.shared.begin(startTs: Int(started.timeIntervalSince1970), file: Self.sensorJournal)
+        TrainingSensorHub.shared.need(.workout)
         beginSystemWorkoutSession(sport: resolved, start: started, workoutID: activeWorkout?.id,
                                   gpsEnabled: activeWorkoutIsGps)
         emitWorkoutsTrace(WorkoutsTrace.sourceLine(metric: "heartRate", source: live.connected ? "strap" : "none"))
@@ -1404,6 +1520,9 @@ final class AppModel: ObservableObject {
         w.pausedAt = snap.exactPausedAt ?? snap.pausedAtSec.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         w.pausedDuration = snap.exactPausedDuration ?? TimeInterval(snap.pausedDurationSec ?? 0)
         activeWorkout = w
+        SensorRecording.shared.restore(startTs: Int(w.start.timeIntervalSince1970), file: Self.sensorJournal)
+        SensorRecording.shared.setPaused(w.pausedAt != nil, at: Date().timeIntervalSince1970)
+        TrainingSensorHub.shared.need(.workout)
 
         // Rebuild the transient GPS lifecycle flag as well as the durable workout value. Without this,
         // a distance workout restored after an OS kill resumes as a non-GPS workout: Resume never
@@ -1461,6 +1580,7 @@ final class AppModel: ObservableObject {
             voiceCoach.paused()
         }
         activeWorkout = w
+        SensorRecording.shared.setPaused(paused, at: now.timeIntervalSince1970)
         persistActiveWorkout()
     }
 
@@ -1508,6 +1628,8 @@ final class AppModel: ObservableObject {
         if activeWorkoutIsGps { gpsRecorder.stop(); workoutAltimeter.stop() }
         activeWorkoutIsGps = false
         ActiveWorkoutPersistence.clear()
+        SensorRecording.shared.discard()
+        TrainingSensorHub.shared.done(.workout)
         lastWorkout = nil
         zoneTrainingTargetZone = nil
         zoneTrainingEngine.reset()
@@ -1561,6 +1683,9 @@ final class AppModel: ObservableObject {
         guard let workout = activeWorkout, !workout.isPaused else { return }
         RawDonationRecorder.shared.tick(elapsed: workout.elapsed(at: date), strapConnected: live.bonded)
     }
+
+    /// The packets of the running workout's sensors, so they survive a crash like the workout itself.
+    static let sensorJournal = URL.applicationSupportDirectory.appending(path: "ActiveSession/sensors.txt")
 
     func endWorkout() {
         guard let w = activeWorkout else { return }
@@ -1634,6 +1759,9 @@ final class AppModel: ObservableObject {
             return
         }
         workoutSaveFailed = false
+        // What the sensors say from here on belongs to no workout.
+        SensorRecording.shared.setPaused(true, at: end.timeIntervalSince1970)
+        TrainingSensorHub.shared.done(.workout)
         workoutCompletion = WorkoutCompletion(recording: recording, status: .saving)
         endZoneTraining()
         systemWorkoutStartTask?.cancel()
@@ -1696,11 +1824,18 @@ final class AppModel: ObservableObject {
                                                                  deviceId: recording.deviceId) {
                     try await store.upsertWorkoutElevations([elevation])
                 }
+                // Before the recovery state goes, so a failed save keeps the sensor values for the retry.
+                try await SensorRecording.shared.finish(for: WorkoutKey(deviceId: recording.deviceId,
+                                                                        startTs: recording.row.startTs,
+                                                                        sport: recording.row.sport),
+                                                        endTs: recording.row.endTs, store: store)
                 // Removing recovery state is part of acknowledging success. Retrying the same key is safe.
                 try pendingWorkoutCompletion.clear()
                 ActiveWorkoutPersistence.clear()
                 gpsRecorder.journal.clear()
                 lastWorkout = recording.row
+                // The saved session goes to intervals.icu when workout upload is on and automatic.
+                IntervalsICUAutoRunner.afterWorkoutSaved(repo: repo)
                 let personalBest = try? await repo.personalBest(for: recording)
                 if let best = personalBest {
                     // A note on the messages page too (plan B4), so it is still there after the summary closes.
@@ -1838,8 +1973,18 @@ final class AppModel: ObservableObject {
 
     func workoutHeartRate(at now: Date) -> Int? {
         guard let workout = activeWorkout else { return nil }
-        return WorkoutFreshReading.resolve(bpm.map(Double.init), observedAt: workout.samples.last.map { Double($0.ts) },
+        return WorkoutFreshReading.resolve(workoutLiveBpm.map(Double.init),
+            observedAt: workout.samples.last.map { Double($0.ts) },
             now: now.timeIntervalSince1970, paused: workout.isPaused).map { Int($0) }
+    }
+
+    /// The live heart rate a running workout shows and records: the resolver's live reading, from the source
+    /// the workout's first sample came from (`workoutHeartRateLock`). Nil for an Apple Health figure, which is
+    /// never live, and for the other source when both stream.
+    var workoutLiveBpm: Int? {
+        guard let reading = liveHeartRate.live else { return nil }
+        if let locked = workoutHeartRateLock.source, locked != reading.source { return nil }
+        return reading.bpm
     }
 
     /// The existing ceiling coach has priority over encouragement to increase intensity.
@@ -1849,7 +1994,8 @@ final class AppModel: ObservableObject {
     /// from `ingestHR` on every fresh sample; a no-op when no workout is running. Recomputing strain
     /// over the growing window each sample is cheap at the ~1 Hz live-HR cadence.
     private func captureWorkoutSample() {
-        guard var w = activeWorkout, !w.isPaused, let hr = bpm else { return }
+        guard var w = activeWorkout, !w.isPaused,
+              let hr = workoutHeartRateLock.admit(liveHeartRate.live) else { return }
         let capturedAt = Date.now
         let now = Int(capturedAt.timeIntervalSince1970)
         workoutRecording.recordHeartRate(hr, at: w.elapsed(at: capturedAt))
@@ -2314,6 +2460,23 @@ final class AppModel: ObservableObject {
     }
 
     #if os(iOS)
+    /// Setup ended with the Apple Watch chosen (`OnboardingDevice.storageKey`): the watch becomes the device now,
+    /// where it may (`HealthPlatformIngest.chooseInSetup`), instead of after the first Health import. A strap or
+    /// ring choice leaves the registry alone. The key is removed either way, so this runs once.
+    func applySetupDeviceChoice() async {
+        let defaults = UserDefaults.standard
+        guard let raw = defaults.string(forKey: OnboardingDevice.storageKey) else { return }
+        defaults.removeObject(forKey: OnboardingDevice.storageKey)
+        guard OnboardingDevice(rawValue: raw) == .appleWatch else { return }
+        await wireSourceCoordinator()
+        guard let registry = deviceRegistry, let store = await repo.storeHandle() else { return }
+        let active = (try? await HealthPlatformIngest.chooseInSetup(
+            deviceId: AppleWatchDevice.deviceId, brand: "Apple", model: "Apple Watch",
+            sourceKind: .liveAppleWatch, store: store)) ?? false
+        registry.reload()
+        if active { await adoptActiveDevice(AppleWatchDevice.deviceId) }
+    }
+
     /// Materialize Apple Health as a device and update the source that feeds Today.
     /// Only replaces the seeded WHOOP row while it is still a placeholder with no strap and no data;
     /// a physical or user-selected source always keeps priority.
@@ -2561,7 +2724,8 @@ final class AppModel: ObservableObject {
         let body = GoalReminderLines.steps.map { "\(base) \($0)" } ?? base
         AlertInbox.post(.inactivity, title: String(localized: "Move reminder"), message: body)
         #if os(iOS)
-        postWristAlert(identifier: "inactivity-nudge", title: String(localized: "Move reminder"), body: body)
+        postWristAlert(identifier: "inactivity-nudge", title: String(localized: "Move reminder"), body: body,
+                       voice: .inactivity)
         #endif
     }
 
@@ -2589,18 +2753,22 @@ final class AppModel: ObservableObject {
         let identifier = stressCheckInNotificationId
         let title = String(localized: "Stress check-ins")
         let body = String(localized: "Your HRV dipped while you were still. Want a minute to breathe?")
-        let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { settings in
-            // Quiet (provisional) permission delivers too, as NOOP's other reminders do.
-            switch settings.authorizationStatus {
-            case .authorized, .provisional, .ephemeral: break
-            default: return
+        Task { @MainActor in
+            // One voice among the others (decision 3): the dial, a pause, its switch and the day's budget.
+            guard await VoiceGate.ask(.stress, id: "stress.\(Int(date.timeIntervalSince1970))", at: date) else { return }
+            let center = UNUserNotificationCenter.current()
+            center.getNotificationSettings { settings in
+                // Quiet (provisional) permission delivers too, as NOOP's other reminders do.
+                switch settings.authorizationStatus {
+                case .authorized, .provisional, .ephemeral: break
+                default: return
+                }
+                let content = UNMutableNotificationContent()
+                content.title = title
+                content.body = body
+                VoiceGate.dress(content, .stress)
+                center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
             }
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            content.sound = .default
-            center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
         }
         #endif
     }
@@ -2616,16 +2784,25 @@ final class AppModel: ObservableObject {
     /// Shared post path: gate on the wrist-alerts master, then deliver only if the OS already authorized
     /// notifications (no second system prompt , BatteryNotifier-style status-only check). A fresh
     /// identifier per category means a new alert replaces the old one rather than stacking.
-    private static func postWristAlert(identifier: String, title: String, body: String) {
+    /// `voice`: the ledger voice it speaks for (the move reminder), nil for the smart alarm's confirmation, which is an
+    /// alarm the wearer set and no voice the dial may silence (`NotificationExemption.smartAlarm`).
+    private static func postWristAlert(identifier: String, title: String, body: String,
+                                       voice: NotificationVoice? = nil) {
         guard UserDefaults.standard.bool(forKey: wristAlertsMasterKey) else { return }
-        let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { settings in
-            guard settings.authorizationStatus == .authorized else { return }
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            content.sound = .default
-            center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
+        Task { @MainActor in
+            if let voice, !(await VoiceGate.ask(voice, id: "\(identifier).\(Int(Date().timeIntervalSince1970) / 60)")) {
+                return
+            }
+            let center = UNUserNotificationCenter.current()
+            center.getNotificationSettings { settings in
+                guard settings.authorizationStatus == .authorized else { return }
+                let content = UNMutableNotificationContent()
+                content.title = title
+                content.body = body
+                content.sound = .default
+                if let voice { VoiceGate.dress(content, voice) }
+                center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
+            }
         }
     }
     #endif
@@ -2817,19 +2994,21 @@ final class AppModel: ObservableObject {
         await checkSleepDebt(reader: repo.storeReader(store))
         await checkDayStreak(reader: repo.storeReader(store))
         await checkWeekRecap(reader: repo.storeReader(store))
+        // The year letter, in the first two weeks of January only (`YearReviewRead.annual`); Kotlin twin:
+        // `YearLetterNotifier`.
+        await YearLetterDelivery.checkAnnual(repo: repo)
         await checkCoachMessages()
         checkHelpTip()
         await checkPatternLetters()
         let window = await SleepWindowProvider.refresh(repo: repo)
         let now = Int(Date().timeIntervalSince1970)
-        guard let finding = await MissingNightRead.check(reader: repo.storeReader(store), now: now,
-                                                         wakeMinute: window.wakeMinute) else {
+        guard let found = await MissingNightRead.check(reader: repo.storeReader(store), now: now, window: window) else {
             // The night is there (or it is too early to tell): a message saying otherwise must not stay.
             AppMessageNotifier.withdraw(.nightMissing)
             AppMessageNotifier.withdraw(.notWorn)
             return
         }
-        let m = AppMessageText.message(for: finding, now: now)
+        let m = AppMessageText.message(for: found.finding, reason: found.reason, now: now)
         // A missing night and a strap left off are one fact told two ways; only the current one stays.
         AppMessageNotifier.withdraw(m.kind == .nightMissing ? .notWorn : .nightMissing)
         guard let words = AppMessageText.words(m.kind, numbers: m.numbers) else { return }
@@ -3335,10 +3514,37 @@ final class AppModel: ObservableObject {
         return (c.hour ?? 0) * 3600 + (c.minute ?? 0) * 60 + (c.second ?? 0)
     }
 
+    /// The bedtime until which the strap should be charged because it will not last the coming night; nil when it will,
+    /// while it charges, or when that is unknown. The night guard's own question with the inputs `onBatteryUpdate` gives
+    /// it, without the once-a-night gate: a widget states what is so for as long as it is so. To the minute, so two
+    /// readings of one evening name one moment.
+    func strapFallsShortUntil(now: Date = Date()) -> Date? {
+        let answer = BatteryEstimator.bedtimeAlert(
+            nowSecOfDay: Self.localSecOfDayNow(now),
+            habitualMidsleepSec: habitualMidsleepCache,
+            typicalSleepHours: BatteryEstimator.typicalSleepHours(
+                nightlyHours: repo.days.compactMap { $0.totalSleepMin.map { $0 / 60.0 } }),
+            usableRemainingHours: live.batteryEstimate.map(BatteryEstimator.usableRemainingHours),
+            charging: live.charging,
+            alerted: false)
+        guard answer.fire, let runway = answer.runway else { return nil }
+        let bedtime = now.timeIntervalSince1970 + runway.hoursUntilBedtime * 3600
+        return Date(timeIntervalSince1970: (bedtime / 60).rounded() * 60)
+    }
+
+    /// Publishes only a real change. The illness reading runs after every refresh and mostly finds what it found before;
+    /// assigning it anyway redrew every view that watches the model.
+    private func setIfChanged<T: Equatable>(_ path: ReferenceWritableKeyPath<AppModel, T>, _ value: T) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
     private func evaluateIllness(_ days: [DailyMetric]) {
         guard behavior.illnessWatch, days.count >= 14,
               let latestDay = days.last?.day, latestDay == repo.today?.day else {
-            healthAlert = nil; illnessSignal = nil; illnessDistance = nil; return
+            setIfChanged(\.healthAlert, nil)
+            setIfChanged(\.illnessSignal, nil)
+            setIfChanged(\.illnessDistance, nil)
+            return
         }
         Task { [weak self] in
             guard let self else { return }
@@ -3405,23 +3611,23 @@ final class AppModel: ObservableObject {
             alreadyUnwell: alreadyUnwell, baselineTrusted: prepared.baselineTrusted)
         guard let output = IllnessSignalReading.evaluate(days, context: context, labels: labels,
                                                          cycle: cycle) else { return }
-        illnessDistance = output.distance
-        illnessCycleAdjusted = output.cycleAdjusted
+        setIfChanged(\.illnessDistance, output.distance)
+        setIfChanged(\.illnessCycleAdjusted, output.cycleAdjusted)
         let result = output.result
-        illnessSignal = result
+        setIfChanged(\.illnessSignal, result)
         // Training Load plan, phase 2, Q22 rule 1: a raised signal turns the morning advice to rest.
         TrainingGuidancePrefs.illnessRaised = result.level == .raised
         // The amber banner payload reflects the raised / already-unwell levels only (the calmer levels
         // surface in the Health hub's Heads-Up card, never as a scary banner).
         switch result.level {
         case .raised:
-            healthAlert = HealthAlert(message: result.message ?? .raised,
-                                      firedSignals: result.firedSignals)
+            setIfChanged(\.healthAlert, HealthAlert(message: result.message ?? .raised,
+                                                    firedSignals: result.firedSignals))
         case .alreadyUnwell:
-            healthAlert = HealthAlert(message: result.message ?? .alreadyUnwell,
-                                      firedSignals: result.firedSignals)
+            setIfChanged(\.healthAlert, HealthAlert(message: result.message ?? .alreadyUnwell,
+                                                    firedSignals: result.firedSignals))
         case .quiet, .mild, .suppressed:
-            healthAlert = nil
+            setIfChanged(\.healthAlert, nil)
         }
         // Every evaluation is reported, raised or clear: the notifier keeps the clear-to-raised edge in
         // persisted state, so a cold start (healthAlert starts nil) can no longer fake a transition.
@@ -3857,24 +4063,23 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-                    finishImport(.whoop, summary: "Couldn't open the local store.", failed: true)
+                    failImport(.whoop, ImportFailure(problem: .storeUnavailable, technical: "store not open"))
                     return
                 }
                 let local = try await Self.materializeForImport(url)
                 defer { local.cleanup() }
                 emitImportFileMeta(kind: .whoopExport, url: local.url)
-                let summary = try await WhoopImporter.importExport(url: local.url, into: store,
-                                                                   deviceId: deviceId, trace: importTraceSink())
+                // Named here, while the staged copy still exists: `cleanup` runs before the outer catch.
+                let summary: ImportSummary
+                do {
+                    summary = try await WhoopImporter.importExport(url: local.url, into: store,
+                                                               deviceId: deviceId, trace: importTraceSink())
+                } catch { throw ImportFailure(error, file: local.url) }
                 try? await store.checkpointWAL()   // reclaim the WAL a bulk import grew (#590)
                 await repo.refresh()
-                let span: String
-                if let a = summary.earliest, let b = summary.latest {
-                    let f = DateFormatter(); f.dateFormat = "MMM yyyy"
-                    span = " · \(f.string(from: a))-\(f.string(from: b))"
-                } else { span = "" }
-                finishImport(.whoop, summary: "Imported \(summary.recordCount) records\(span)")
+                finishImport(.whoop, summary: ImportProblemText.done(summary))
             } catch {
-                finishImport(.whoop, summary: "Import failed: \(error)", failed: true)
+                failImport(.whoop, ImportFailure(error))
             }
         }
     }
@@ -3888,26 +4093,22 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-                    finishImport(.xiaomi, summary: "Couldn't open the local store.", failed: true)
+                    failImport(.xiaomi, ImportFailure(problem: .storeUnavailable, technical: "store not open"))
                     return
                 }
                 let local = try await Self.materializeForImport(url)
                 defer { local.cleanup() }
                 emitImportFileMeta(kind: .xiaomiBand, url: local.url)
-                let summary = try await XiaomiImporter.importExport(url: local.url, into: store,
-                                                                    trace: importTraceSink())
+                // Named here, while the staged copy still exists: `cleanup` runs before the outer catch.
+                let summary: ImportSummary
+                do {
+                    summary = try await XiaomiImporter.importExport(url: local.url, into: store, trace: importTraceSink())
+                } catch { throw ImportFailure(error, file: local.url) }
                 try? await store.checkpointWAL()   // reclaim the WAL a bulk import grew (#590)
                 await repo.refresh()
-                let span: String
-                if let a = summary.earliest, let b = summary.latest {
-                    let f = DateFormatter(); f.dateFormat = "MMM yyyy"
-                    span = " · \(f.string(from: a))-\(f.string(from: b))"
-                } else { span = "" }
-                let days = summary.countsByCategory["days"] ?? 0
-                let sleeps = summary.countsByCategory["sleepSessions"] ?? 0
-                finishImport(.xiaomi, summary: "Imported \(days) days · \(sleeps) sleeps\(span)")
+                finishImport(.xiaomi, summary: ImportProblemText.done(summary))
             } catch {
-                finishImport(.xiaomi, summary: "Import failed: \(error)", failed: true)
+                failImport(.xiaomi, ImportFailure(error))
             }
         }
     }
@@ -3922,14 +4123,18 @@ final class AppModel: ObservableObject {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 guard let store = await repo.storeHandle() else {
-                    finishImport(.appleHealth, summary: "Couldn't open the local store.", failed: true)
+                    failImport(.appleHealth, ImportFailure(problem: .storeUnavailable, technical: "store not open"))
                     return
                 }
                 let local = try await Self.materializeForImport(url)
                 defer { local.cleanup() }
                 emitImportFileMeta(kind: .appleHealth, url: local.url)
-                let summary = try await AppleHealthImport.importExport(url: local.url, into: store,
-                                                                       deviceId: appleDeviceId, trace: importTraceSink())
+                // Named here, while the staged copy still exists: `cleanup` runs before the outer catch.
+                let summary: ImportSummary
+                do {
+                    summary = try await AppleHealthImport.importExport(url: local.url, into: store,
+                                                                   deviceId: appleDeviceId, trace: importTraceSink())
+                } catch { throw ImportFailure(error, file: local.url) }
                 try? await store.checkpointWAL()   // reclaim the WAL a bulk import grew (#590)
                 await repo.refresh()
                 // #833/v7.7.2: an Apple Health import may write ONLY body-composition series (weight/body_fat/
@@ -3939,9 +4144,9 @@ final class AppModel: ObservableObject {
                 // the next visit re-reads the freshly imported data. (refresh() alone is insufficient here.)
                 repo.appleHealthCache = nil
                 repo.appleHealthLoadedSeq = -1
-                finishImport(.appleHealth, summary: "Imported \(summary.recordCount) records")
+                finishImport(.appleHealth, summary: ImportProblemText.done(summary))
             } catch {
-                finishImport(.appleHealth, summary: "Import failed: \(error)", failed: true)
+                failImport(.appleHealth, ImportFailure(error))
             }
         }
     }
@@ -4030,7 +4235,7 @@ final class AppModel: ObservableObject {
             pendingShortcutHealthImport = pending
         case .failure(let outcome):
             beginImport(.appleHealth)
-            Task { await finishShortcutHealthImport(outcome) }
+            Task { await finishShortcutHealthImport(outcome, linkRead: false) }
         }
     }
 
@@ -4044,15 +4249,15 @@ final class AppModel: ObservableObject {
         beginImport(.appleHealth)
         Task {
             guard let store = await repo.storeHandle() else {
-                finishImport(.appleHealth, summary: "Couldn't open the local store.", failed: true)
+                failImport(.appleHealth, ImportFailure(problem: .storeUnavailable, technical: "store not open"))
                 return
             }
             let outcome = await ShortcutHealthImport.ingest(prepared: pending, into: store)
-            await finishShortcutHealthImport(outcome)
+            await finishShortcutHealthImport(outcome, linkRead: true)
         }
     }
 
-    private func finishShortcutHealthImport(_ outcome: ShortcutHealthImport.Outcome) async {
+    private func finishShortcutHealthImport(_ outcome: ShortcutHealthImport.Outcome, linkRead: Bool) async {
         switch outcome {
         case .imported(let days, let workouts):
             await repo.refresh()
@@ -4062,12 +4267,13 @@ final class AppModel: ObservableObject {
             // next visit re-reads. (Same reasoning as the file-import path above.)
             repo.appleHealthCache = nil
             repo.appleHealthLoadedSeq = -1
-            let w = workouts > 0 ? " · \(workouts) workouts" : ""
-            finishImport(.appleHealth, summary: "Imported \(days) days\(w)")
+            finishImport(.appleHealth, summary: String(localized: "Entries imported: \(days + workouts)"))
         case .nothingToImport:
-            finishImport(.appleHealth, summary: "Nothing new to import.")
+            finishImport(.appleHealth, summary: String(localized: "Nothing new"))
         case .rejected(let reason):
-            finishImport(.appleHealth, summary: reason, failed: true)
+            // The link itself is judged before anything is stored; past that, the cause is not the Shortcut.
+            failImport(.appleHealth, ImportFailure(problem: linkRead ? .unknown : .wrongFile, technical: reason),
+                       as: .healthShortcut)
         }
     }
 
@@ -4085,6 +4291,23 @@ final class AppModel: ObservableObject {
             xiaomiImportSummary = nil
             xiaomiImportFailed = false
         }
+    }
+
+    /// A picker that could not hand the file over.
+    func failImport(_ kind: DataSourceImportKind, error: Error) { failImport(kind, ImportFailure(error)) }
+
+    /// Ends a failed import: plain words on the screen, the technical text in the log (no path, no file name).
+    func failImport(_ kind: DataSourceImportKind, _ failure: ImportFailure,
+                    as source: ImportProblemText.Source? = nil) {
+        let named: ImportProblemText.Source
+        switch kind {
+        case .whoop: named = .whoop
+        case .appleHealth: named = .appleHealth
+        case .xiaomi: named = .xiaomi
+        }
+        live.append(log: "[\(Self.logTimeFormatter.string(from: Date()))] Import \(named.rawValue) failed: "
+            + "\(failure.problem.rawValue) (\(failure.technical))")
+        finishImport(kind, summary: ImportProblemText.message(failure.problem, source ?? named), failed: true)
     }
 
     /// Stores the completed import summary (and typed failure flag) on the matching source card.

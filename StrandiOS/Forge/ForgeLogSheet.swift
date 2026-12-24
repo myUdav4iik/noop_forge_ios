@@ -13,6 +13,8 @@ enum ForgeLogChoice: Hashable {
     /// A photo for the coach to read (PNG, base64), when the provider can read one.
     case coachPhoto(String)
     case workout, weight, journal, drink, energy, sleep, labMarkers, breathe, liveHeartRate
+    /// The fasting timer: the sheet starts or ends the fast itself, the shell then shows it on the Nutrition page.
+    case fasting
     /// A live session now, or back to the one running; `workout` adds one that already happened.
     case startWorkout
     /// The wearer's own day status: active, sick, injured or on a break.
@@ -36,6 +38,8 @@ struct ForgeLogSheet: View {
     @State private var stacks: [JournalStack] = []
     @Environment(\.dismiss) private var dismiss
     @State private var appliedStacks = Set<String>()
+    /// The one fast the core stores, so the entry reads "Start fast" or "End fast".
+    @ObservedObject private var fasting = ForgeFastingModel.shared
     @State private var pendingStacks = Set<String>()
     @State private var failedStacks = Set<String>()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -54,7 +58,9 @@ struct ForgeLogSheet: View {
     }
 
     /// The prototype's order. Blood pressure and biomarkers open the lab book (blood pressure is one of its
-    /// paired markers); mood and medication open the journal, where both are logged.
+    /// paired markers); mood and medication open the journal, where both are logged. Each entry takes its topic's
+    /// hue (menu colours, 2026-12-18); fifteen entries are more than there are hues, so the two repeats sit far
+    /// apart in the grid: Breathe shares cyan with Fasting, Live heart rate orange with Start workout.
     private var direct: [Item] {
         [
             Item(id: "startWorkout", choice: .startWorkout, title: workoutActive ? String(localized: "Return to workout") : String(localized: "Start workout"), systemImage: "figure.run", placement: .session, tint: ForgeSection.training.accent),
@@ -64,6 +70,9 @@ struct ForgeLogSheet: View {
             Item(id: "journal", choice: .journal, title: String(localized: "Journal"), systemImage: "book.fill", tint: ForgeColor.secondary),
             Item(id: "drink", choice: .drink, title: String(localized: "Drink"), systemImage: "drop.fill", tint: ForgeSection.nutrition.accent),
             Item(id: "food", choice: .energy, title: String(localized: "Food"), systemImage: "fork.knife", tint: ForgeSection.nutrition.accent),
+            Item(id: "fasting", choice: .fasting,
+                 title: fasting.running == nil ? String(localized: "Start fast") : String(localized: "End fast"),
+                 systemImage: "timer", tint: ForgeSection.nutrition.accent),
             Item(id: "sleep", choice: .sleep, title: String(localized: "Sleep"), systemImage: "moon.fill", tint: ForgeSection.sleep.accent),
             Item(id: "bloodPressure", choice: .labMarkers, title: String(localized: "Blood pressure"), systemImage: "drop.fill", placement: .more, tint: ForgeSection.health.accent),
             Item(id: "mood", choice: .journal, title: String(localized: "Mood"), systemImage: "face.smiling.inverse", placement: .more, tint: ForgeColor.secondary),
@@ -128,6 +137,8 @@ struct ForgeLogSheet: View {
                     .padding(.horizontal, NoopMetrics.space4)
                     .forgeCard(radius: ForgeRadius.card, padding: 0)
                 }
+                // Mood and medication with one tap, taken back on the line below (`QuickLog`).
+                ForgeQuickLogCard()
                 if coachFeatureEnabled {
                     group("Log with the coach") {
                         LazyVGrid(columns: columns(min(tileCount, acceptsPhotos ? 3 : 2)), spacing: NoopMetrics.space2) {
@@ -180,9 +191,10 @@ struct ForgeLogSheet: View {
             Task { await handlePhoto(item) }
         }
         .task { stacks = (try? await repo.storeHandle()?.journalStacks()) ?? [] }
+        .task { await fasting.load(repo: repo) }
         .task(id: hydrationEnabled) {
             guard hydrationEnabled else { return }
-            waterML = await repo.hydrationTotal(day: Repository.localDayKey(Date()))
+            waterML = await repo.hydrationTotal(day: Repository.logicalDayKey(Date()))
         }
     }
 
@@ -266,7 +278,12 @@ struct ForgeLogSheet: View {
     }
 
     private func pick(_ item: Item) {
-        lastItemID = item.id
+        if item.choice == .fasting {
+            // Starting or ending a fast is no entry to log again; the sheet runs it and the shell shows the clock.
+            Task { await fasting.toggle(repo: repo) }
+        } else {
+            lastItemID = item.id
+        }
         onPick(item.choice)
     }
 
@@ -311,7 +328,7 @@ struct ForgeLogSheet: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: NoopMetrics.space2))
                 : AnyLayout(HStackLayout(spacing: NoopMetrics.space2))
             buttons {
-                addWater("+ Cup", ml: HydrationGoal.cupML)
+                addWater("+ Cup", ml: HydrationStore.localCupML)
                 addWater("+ Bottle", ml: HydrationGoal.bottleML)
             }
         }
@@ -345,7 +362,7 @@ struct ForgeLogSheet: View {
             Task {
                 // Read back the combined total, the figure shown before the tap (imported water included).
                 await repo.logHydration(amountMl: ml)
-                let total = await repo.hydrationTotal(day: Repository.localDayKey(Date()))
+                let total = await repo.hydrationTotal(day: Repository.logicalDayKey(Date()))
                 withAnimation(.smooth) { waterML = total }
             }
         } label: {

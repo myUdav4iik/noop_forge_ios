@@ -110,7 +110,8 @@ extension WidgetSnapshot {
             // Today's Charge ring: a carried night only by Today's own rule, never one from before a
             // recalibration, and an empty ring while the baseline is calibrating, as the widget shows no data.
             recovery: rings.charge.pct.map { Int($0.rounded()) },
-            bpm: model.bpm ?? model.live.heartRate,
+            // The one live resolver (`LiveHeartRateHub`): a strap or a streaming watch, never an old Health figure.
+            bpm: model.liveHeartRate.live?.bpm,
             batteryPct: activeBatteryPct(from: model),
             bonded: model.live.bonded,
             updated: Date(),
@@ -125,9 +126,16 @@ extension WidgetSnapshot {
             // nil when the curve could not be scored at all, which must not blank a widget that already
             // has one: carry the stored values forward instead of publishing an absence.
             stressSeries: stressPoints ?? storedStress?.stressSeries,
-            stressDay: stress?.day ?? storedStress?.stressDay
+            stressDay: stress?.day ?? storedStress?.stressDay,
+            // The days the rings describe, so a widget names a score's age the way the watch does (`ScoreFreshness`):
+            // the day of the rings as the watch's `scoreDay`, a carried night's, and Rest's when today has no row.
+            scoreDay: rings.metricRow != nil ? (rings.todayRow?.day ?? rings.logicalKey) : nil,
+            chargeDay: { if case .carried(_, let day, _) = rings.charge { return day } else { return nil } }(),
+            restDay: rings.todayRow == nil ? rings.recoveryRow?.day : nil,
+            chargeNightsLeft: rings.charge.nightsLeft
         )
         saveAndReloadIfChanged(snap)
+        TonightWidgetPublisher.publish(from: model, now: now)
         // The ten fitness widgets read their own payload, built from the same moment's data.
         await FitnessWidgetPublisher.publish(from: model, now: now)
     }
@@ -150,7 +158,7 @@ extension WidgetSnapshot {
         // rewrote it between here and the save); hand it to the dedup so the live path reads the App Group
         // ONCE per tick instead of loading it again inside saveAndReloadIfChanged.
         let previous = snap
-        snap.bpm = model.bpm ?? model.live.heartRate
+        snap.bpm = model.liveHeartRate.live?.bpm
         snap.batteryPct = Self.activeBatteryPct(from: model)
         snap.bonded = model.live.bonded
         snap.updated = now
@@ -179,7 +187,11 @@ extension WidgetSnapshot {
         if glanceChanged || ringsChanged || energyChanged || heartRateChanged {
             snap.save(previousSeries: previous?.hrSeries ?? [])
             if glanceChanged { WidgetCenter.shared.reloadTimelines(ofKind: "NOOPWidget") }
-            if ringsChanged { WidgetCenter.shared.reloadTimelines(ofKind: "NOOPRingsWidget") }
+            if ringsChanged {
+                WidgetCenter.shared.reloadTimelines(ofKind: "NOOPRingsWidget")
+                // Forge Today draws the same three rings; it was left to WidgetKit's own schedule.
+                WidgetCenter.shared.reloadTimelines(ofKind: "ForgeTodayWidget")
+            }
             if energyChanged { WidgetCenter.shared.reloadTimelines(ofKind: "NOOPEnergyWidget") }
             // A trace point alone is deliberately NOT a reload: it is for the next timeline WidgetKit
             // builds anyway, and spending one a minute at rest is what the dedup is here to prevent.

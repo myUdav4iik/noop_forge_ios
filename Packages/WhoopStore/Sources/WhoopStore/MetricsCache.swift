@@ -996,14 +996,14 @@ extension WhoopStore {
 
     /// Cached sleep sessions overlapping [from, to] (by startTs), oldest first.
     public nonisolated func sleepSessions(deviceId: String, from: Int, to: Int, limit: Int) async throws -> [CachedSleepSession] {
-        try await asyncRead { db in
-            try Row.fetchAll(db, sql: """
+        try await sharedRange("sleepSessions", [deviceId], from: from, to: to, limit: limit < 0 ? nil : limit,
+                              position: \.startTs) { db in
+            let rows = try Row.decodeAll(db, sql: """
                 SELECT startTs, endTs, efficiency, restingHr, avgHrv, stagesJSON, userEdited,
                        startTsAdjusted, stagingSparse FROM sleepSession
                 WHERE deviceId = ? AND startTs >= ? AND startTs <= ?
                 ORDER BY startTs ASC LIMIT ?
-                """, arguments: [deviceId, from, to, limit])
-                .map {
+                """, arguments: [deviceId, from, to, limit]) {
                     CachedSleepSession(startTs: $0["startTs"], endTs: $0["endTs"],
                                        efficiency: $0["efficiency"], restingHr: $0["restingHr"],
                                        avgHrv: $0["avgHrv"], stagesJSON: $0["stagesJSON"],
@@ -1013,13 +1013,14 @@ extension WhoopStore {
                                        // back carries it and no caller has to ask the store again.
                                        deviceId: deviceId)
                 }
+            return .init(rows: rows, complete: limit < 0 || rows.count < limit)
         }
     }
 
     /// Cached daily metrics for days in [from, to] (lexicographic YYYY-MM-DD compare), oldest first.
     public nonisolated func dailyMetrics(deviceId: String, from: String, to: String) async throws -> [DailyMetric] {
-        try await asyncRead { db in
-            try Row.fetchAll(db, sql: """
+        try await sharedRange("dailyMetrics", [deviceId], from: from, to: to, position: \.day) { db in
+            .init(rows: try Row.decodeAll(db, sql: """
                 SELECT day, totalSleepMin, efficiency, deepMin, remMin, lightMin, disturbances,
                        restingHr, avgHrv, recovery, strain, exerciseCount,
                        spo2Pct, skinTempDevC, respRateBpm, steps, activeKcalEst,
@@ -1027,8 +1028,7 @@ extension WhoopStore {
                        sleepHrOnly, longWakes, sleepOnsetMin, stagingSparse FROM dailyMetric
                 WHERE deviceId = ? AND day >= ? AND day <= ?
                 ORDER BY day ASC
-                """, arguments: [deviceId, from, to])
-                .map {
+                """, arguments: [deviceId, from, to]) {
                     DailyMetric(day: $0["day"], totalSleepMin: $0["totalSleepMin"],
                                 efficiency: $0["efficiency"], deepMin: $0["deepMin"],
                                 remMin: $0["remMin"], lightMin: $0["lightMin"],
@@ -1044,7 +1044,7 @@ extension WhoopStore {
                                 sleepHrOnly: $0["sleepHrOnly"],
                                 longWakes: $0["longWakes"], sleepOnsetMin: $0["sleepOnsetMin"],
                                 stagingSparse: $0["stagingSparse"])
-                }
+                }, complete: true)
         }
     }
 

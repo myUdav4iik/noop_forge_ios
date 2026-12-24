@@ -16,6 +16,9 @@ struct TrainingLoadView: View {
     @State private var adviceBounce = 0
     @State private var confirmRecompute = false
     @State private var settingsOpen = false
+    /// "With your rating from yesterday" under the session load, only when that rating fed it (wave 3,
+    /// `AnswerEchoText.trainingLoadNote`; Android asks `learned.answerNote`).
+    @State private var answerNote: String?
     @AppStorage(TrainingGuidancePrefs.labInstrumentsKey) private var labInstruments = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -63,7 +66,10 @@ struct TrainingLoadView: View {
                                    forgeUsesBanner: false))
         // Plain symbols and status words on both pages, no tile or capsule behind each (design round 2026-12-02).
         .environment(\.forgeQuietSymbols, true)
-        .task(id: repo.refreshSeq) { await model.load(repo: repo) }
+        .task(id: repo.refreshSeq) {
+            await model.load(repo: repo)
+            if let store = await repo.storeHandle() { answerNote = await AnswerEchoText.trainingLoadNote(store: store) }
+        }
         .sheet(item: $openSummary) { detail in summarySheet(detail) }
         .sheet(isPresented: $settingsOpen) { TrainingSettingsSheet() }
     }
@@ -407,10 +413,17 @@ struct TrainingLoadView: View {
                 if let session = model.session, session.measuredCount > 0 {
                     Divider().overlay(StrandPalette.hairline)
                     Button { openSummary = .session } label: {
-                        ForgeTileRow(symbol: "person.fill.checkmark", tint: StrandPalette.forgeTrainingAccent,
-                                     title: String(localized: "Session load"),
-                                     subtitle: String(localized: "\(Int(session.sevenDayTotal.rounded())) points from how hard and how long you trained, last seven days"),
-                                     showsChevron: true) { EmptyView() }
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForgeTileRow(symbol: "person.fill.checkmark", tint: StrandPalette.forgeTrainingAccent,
+                                         title: String(localized: "Session load"),
+                                         subtitle: String(localized: "\(Int(session.sevenDayTotal.rounded())) points from how hard and how long you trained, last seven days"),
+                                         showsChevron: true) { EmptyView() }
+                            // The rating given yesterday that this figure now counts, under it (wave 3).
+                            if let answerNote {
+                                Text(answerNote).font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
+                                    .padding(.leading, 28 + NoopMetrics.space3)
+                            }
+                        }
                     }
                     .buttonStyle(LiquidPressStyle())
                 }
@@ -1519,6 +1532,10 @@ struct TrainingLoadView: View {
                 .font(StrandFont.caption)
                 .foregroundStyle(StrandPalette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
+            #if os(iOS)
+            // The way back to the Lab switch that shows this figure (decision 13).
+            ForgeVO2LabNote()
+            #endif
             // AI-26: the lab check behind keeping this out of AgeLess and the VO₂max goal.
             Text("A rough estimate: at walking pace it barely followed measured VO₂max in a lab check, and a pulse raised by medication or a meal reads as effort. AgeLess and goals do not use it.")
                 .font(StrandFont.caption)
@@ -1731,7 +1748,7 @@ struct TrainingLoadView: View {
         var text = String(localized: "How evenly the week's load fell across its days. Training science calls this monotony: the daily average divided by how much the days differ. From 2 on, almost every day carries the same load and easier days are missing. Strain is the week's total multiplied by monotony. Neither judges the week.")
         for (title, lane) in [(TrainingLane.strength.title, model.strength), (TrainingLane.cardio.title, model.cardio)] {
             if let shape = lane?.distribution {
-                let monotony = String(format: "%.1f", shape.monotony)
+                let monotony = UnitFormatter.localizedMark(String(format: "%.1f", shape.monotony))
                 let strain = String(format: "%.0f", shape.strain)
                 text += "\n\n" + String(localized: "\(title): monotony \(monotony), strain \(strain).")
             }
@@ -1768,7 +1785,7 @@ struct TrainingLoadView: View {
             parts.append(String(localized: "\(signedPercent(ramp)) against last week"))
         }
         if let shape = lane.distribution {
-            let monotony = String(format: "%.1f", shape.monotony)
+            let monotony = UnitFormatter.localizedMark(String(format: "%.1f", shape.monotony))
             let strain = String(format: "%.0f", shape.strain)
             parts.append(String(localized: "Monotony \(monotony) · Strain \(strain)"))
         }
@@ -1921,8 +1938,8 @@ struct TrainingLoadView: View {
     }
 
     private func effortText(_ lane: TrainingLoadModel.Lane) -> String {
-        let total = Int(lane.sevenDayTotal.rounded())
-        return String(localized: "\(total) TRIMP")
+        let total = Int(lane.sevenDayTotal.rounded()).formatted()
+        return String(localized: "\(total) cardio points")
     }
 
     private func sessionText(_ lane: TrainingLoadModel.Lane?) -> String {

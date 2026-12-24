@@ -94,7 +94,7 @@ class TodayTileGalleryTests(unittest.TestCase):
         apple = APPLE_WIDGETS.read_text(encoding="utf-8")
         caption = apple[apple.index("static func wideCaption("):]
         caption = caption[:caption.index("\n    }")]
-        self.assertIn("guard isDayTotal(key) else { return summaryLine(", caption)
+        self.assertRegex(caption, r"guard isDayTotal\(key\) else \{\s*return summaryLine\(")
         self.assertIn("facts.weekAverage", caption)
 
 

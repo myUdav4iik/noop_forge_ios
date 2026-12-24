@@ -77,6 +77,7 @@ Calls that skip a test at run time (`XCTSkip`, Python `skip…`), per file. A ne
 | `Packages/StrandCore/Tests/StrandCoreTests/ProjectFeedTests.swift` | 1 |
 | `Packages/StrandCore/Tests/StrandCoreTests/RawHistoryArchiveReplayTests.swift` | 2 |
 | `Packages/StrandImport/Tests/StrandImportTests/XiaomiBandImporterTests.swift` | 1 |
+| `Packages/StrandTraining/Tests/StrandTrainingTests/StudioOldPlanTests.swift` | 1 |
 | `Packages/WhoopProtocol/Tests/WhoopProtocolTests/FrameIntegrityOracleTests.swift` | 1 |
 | `Packages/WhoopProtocol/Tests/WhoopProtocolTests/Whoop5RawOpticalTests.swift` | 1 |
 | `Packages/WhoopStore/Tests/WhoopStoreTests/BackupSettingsTests.swift` | 1 |

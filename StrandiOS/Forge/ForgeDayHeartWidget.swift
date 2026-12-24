@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import StrandDesign
+import StrandCore
 import StrandAnalytics
 import WhoopStore
 
@@ -11,9 +12,9 @@ import WhoopStore
 /// Adopted from DX23876/noop#58 by @sondrealf.
 ///
 /// All figures come from one resolver (`DayHeartSummary`) over the one clock `reload` read, so the curve, its
-/// figures and the stress line describe the same window. The card opens the Deep Timeline. It shows a pulse in the
-/// header only while a strap streams one, marked as now: a banked average from hours ago would read as the
-/// current pulse.
+/// figures and the stress line describe the same window. The card opens the Deep Timeline. Its header shows the
+/// one live resolver's pulse (`LiveHeartRateHub`): marked "Now" while a strap or an Apple Watch session streams it, and
+/// with its age when it is a watch wearer's newest Apple Health reading. A banked average from hours ago is never shown.
 ///
 /// `compact` is the one-tap entry under Today's dials (plan 8) when this tile is not on the board: the curve at a
 /// readable height and its three figures, without the stress line.
@@ -21,7 +22,8 @@ struct ForgeDayHeartWidget: View {
     var compact = false
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
-    @State private var buckets: [HRBucket] = []
+    /// The banked averages as the curve draws them, built once per read instead of on every redraw.
+    @State private var points: [TrendPoint] = []
     @State private var sleepSpan: OverviewHRChart.SleepSpan?
     @State private var workoutSpans: [OverviewHRChart.WorkoutSpan] = []
     @State private var summary: DayHeartSummary?
@@ -35,15 +37,6 @@ struct ForgeDayHeartWidget: View {
     }
 
     private var dayStart: Date { Calendar.current.startOfDay(for: Date()) }
-
-    /// The 5-minute buckets, broken wherever one is missing (`hrGapSegments`), so a stretch off the wrist
-    /// reads as a gap and not as a smooth line across it.
-    private var points: [TrendPoint] {
-        let segments = hrGapSegments(bucketTs: buckets.map(\.ts), bucketSeconds: 300)
-        return zip(buckets, segments).map {
-            TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm, segment: $1)
-        }
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -61,6 +54,9 @@ struct ForgeDayHeartWidget: View {
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text("Heart rate since last night"))
                         figures
+                    } else if window == nil {
+                        // Still reading: the curve's place, never "no heart rate" before it knows (`LoadPhase`).
+                        ForgeLinesLoading(lines: 3).frame(minHeight: 120, alignment: .topLeading)
                     } else {
                         // Says when the curve comes, in one line under the title: an empty card that only said
                         // "nothing stored" held a whole slot and left the next step to guessing (critique 2026-11-28).
@@ -112,6 +108,8 @@ struct ForgeDayHeartWidget: View {
                 Image(systemName: "chevron.forward").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                     .accessibilityHidden(true)
             }
+            Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
+                .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
         }
     }
 
@@ -193,7 +191,7 @@ struct ForgeDayHeartWidget: View {
         let span = start...max(now, start.addingTimeInterval(1))
         let fetched = await repo.hrBuckets(from: Int(start.timeIntervalSince1970),
                                            to: Int(now.timeIntervalSince1970), bucketSeconds: 300)
-        let workouts: [OverviewHRChart.WorkoutSpan] = await repo.workoutRows(days: 2).map { w in
+        let workouts: [OverviewHRChart.WorkoutSpan] = await repo.workoutRows(days: 2, reconcileHrCap: 0).map { w in
             .init(start: Date(timeIntervalSince1970: TimeInterval(w.startTs)),
                   end: Date(timeIntervalSince1970: TimeInterval(w.endTs)),
                   symbol: sportSymbol(w.sport))
@@ -203,7 +201,7 @@ struct ForgeDayHeartWidget: View {
             .result.timeline ?? []
         let resting = repo.days.last { $0.day == Repository.localDayKey(now) }?.restingHr.map(Double.init)
         guard !Task.isCancelled else { return }
-        buckets = fetched
+        points = fetched.map { TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.bpm) }
         sleepSpan = night
         workoutSpans = OverviewHRChart.workouts(workouts, overlapping: span)
         window = span
@@ -234,15 +232,21 @@ struct ForgeDayHeartWidget: View {
 /// while a strap streams) and every other change of the link state re-evaluated the whole card, the day's
 /// chart and its series included, for one number in the corner.
 private struct ForgeDayHeartNow: View {
-    @EnvironmentObject private var live: LiveState
+    /// Only hands its live pulse to the observer below; the curve does not redraw with every beat.
+    @UnobservedAppModel private var model: AppModel
 
     var body: some View {
-        if live.connected, let bpm = live.heartRate, bpm > 0 {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("Now").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                Text("\(bpm)").font(ForgeFont.figure(17)).foregroundStyle(StrandPalette.metricRose)
-                    .contentTransition(.numericText())
-                Text("bpm").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+        LiveHeartRateObserver(hub: model.liveHeartRate) { hub in
+            if let reading = hub.reading {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(verbatim: reading.source.isLive ? String(localized: "Now")
+                                                         : LiveHeartRateCopy.age(reading, at: hub.resolvedAt))
+                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                    Text("\(reading.bpm)").font(ForgeFont.figure(17))
+                        .foregroundStyle(reading.source.isLive ? StrandPalette.metricRose : ForgeColor.secondary)
+                        .contentTransition(.numericText())
+                    Text("bpm").font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                }
             }
         }
     }

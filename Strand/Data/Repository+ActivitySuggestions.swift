@@ -16,11 +16,14 @@ extension Repository {
         let candidates = (try? await store.activityCandidates(deviceId: deviceId, from: from, to: now + 1)) ?? []
         guard !candidates.isEmpty else { return [] }
         let answers = (try? await store.activitySuggestionAnswers(from: from, to: now + 1)) ?? []
-        let workouts = await workoutRows(days: ActivitySuggestions.listDays + 2)
+        // Only their times and source are read (`ActivitySuggestions.resolve`), so no heart rate is reconciled.
+        let workouts = await workoutRows(days: ActivitySuggestions.listDays + 2, reconcileHrCap: 0)
         let dataThrough = await ActivitySuggestions.dataThrough(store: store, deviceId: deviceId)
         let sessions = (try? await store.loggedSessionSpans(from: from, to: now + 1)) ?? []
         // The wearer's own sessions of the last half year teach which kind a span most likely is (`ActivityLikeBefore`).
-        let history = await workoutRows(days: ActivityLikeBefore.historyDays)
+        // Without what "Not true" on the learned page discarded.
+        let history = ActivityLikeBefore.trusted(await confirmedSuggestionRows(days: ActivityLikeBefore.historyDays),
+                                                 preferences: (try? await store.conversationPreferences()) ?? [:])
         return ActivitySuggestions.resolve(candidates: candidates, answers: answers, workouts: workouts,
                                            sessions: sessions, legacyDismissed: legacyAutoDetectDismissedWindows,
                                            settings: settings, dataThrough: dataThrough, history: history)
@@ -43,10 +46,11 @@ extension Repository {
                 .map { ActivitySuggestions.row($0, deviceId: deviceId) }
         }
         let answers = (try? await store.activitySuggestionAnswers(from: dayStart, to: dayEnd)) ?? []
-        let workouts = await workoutRows(days: max(2, Int(Date().timeIntervalSince(day) / 86_400) + 2))
+        let workouts = await workoutRows(days: max(2, Int(Date().timeIntervalSince(day) / 86_400) + 2), reconcileHrCap: 0)
         let sessions = (try? await store.loggedSessionSpans(from: dayStart, to: dayEnd)) ?? []
         // The same history as the inbox, so both name a span's kind alike (review B9).
-        let history = await workoutRows(days: ActivityLikeBefore.historyDays)
+        let history = ActivityLikeBefore.trusted(await confirmedSuggestionRows(days: ActivityLikeBefore.historyDays),
+                                                 preferences: (try? await store.conversationPreferences()) ?? [:])
         let all = ActivitySuggestions.resolve(candidates: rows, answers: answers, workouts: workouts,
                                               sessions: sessions, settings: .init(level: .more, walks: true),
                                               history: history)
@@ -99,6 +103,8 @@ extension Repository {
         linked.workout = .init(deviceId: deviceId, startTs: confirmed.startTs, sport: confirmed.sport)
         await recordActivityAnswer(linked)
         await refresh()
+        // A confirmed strap session is the wearer's own recording: it goes to intervals.icu when upload is automatic.
+        IntervalsICUAutoRunner.afterWorkoutSaved(repo: self)
     }
 
     /// Undo: deletes the answer and the confirmed session it saved, if it saved one.

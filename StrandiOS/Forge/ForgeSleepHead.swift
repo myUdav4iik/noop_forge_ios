@@ -65,6 +65,8 @@ struct ForgeSleepHead: View {
     let rest: Double?
     let gap: SleepNeedGap?
     let typicalAsleepMin: Double?
+    /// How many nights that usual stands on (`NightSummaryFacts.typicalAsleepNights`).
+    var typicalNights: Int = 0
     /// The newest night's wake time, for the status line (nil when no night is known).
     let latestWakeTs: Int?
     /// Held off until the page has read its nights, so the status never flashes on open.
@@ -93,7 +95,7 @@ struct ForgeSleepHead: View {
                 HStack(alignment: .center, spacing: NoopMetrics.space4) {
                     NavigationLink(value: TabRoute.metric("sleep_total_min")) { durationBlock }
                         .buttonStyle(LiquidPressStyle())
-                    NavigationLink(value: ForgeRoute.rest(rest)) { ForgeHeadRestRing(rest: rest) }
+                    NavigationLink(value: restRoute) { ForgeHeadRestRing(rest: rest) }
                         .buttonStyle(LiquidPressStyle())
                 }
                 if !stagingNotes.isEmpty, night.stages.asleep > 0 {
@@ -112,6 +114,14 @@ struct ForgeSleepHead: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .forgeCard(radius: ForgeRadius.hero, padding: NoopMetrics.space4)
+    }
+
+    /// An earlier night opens its own day; the page of the newest one describes last night.
+    private var restRoute: ForgeRoute {
+        func day(_ ts: Int) -> String { Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval(ts))) }
+        let wake = day(night.session.endTs)
+        guard let latestWakeTs, wake < day(latestWakeTs) else { return .rest(rest) }
+        return .scoreDay(.rest, day: wake)
     }
 
     private func statusLine(_ words: SleepFreshnessWords) -> some View {
@@ -166,7 +176,7 @@ struct ForgeSleepHead: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let typicalAsleepMin {
-                        Text("usually \(ForgeSleepView.durationText(typicalAsleepMin))")
+                        Text(ForgeSleepView.usualText(typicalAsleepMin, nights: typicalNights))
                             .font(ForgeFont.caption).monospacedDigit().foregroundStyle(ForgeColor.secondary)
                     }
                 }

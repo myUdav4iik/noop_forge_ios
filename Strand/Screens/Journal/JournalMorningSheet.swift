@@ -15,8 +15,9 @@ enum JournalMorning {
     nonisolated static let enabledKey = "journal.morning.enabled"
     private static let shownOnKey = "journal.morning.shownOn"
 
-    /// On unless the wearer turned it off.
-    static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+    /// Off unless the wearer turned it on (plan "lebendig" 2026-12-17): the morning has one voice, and the morning talk
+    /// offers yesterday's page once its question is answered.
+    static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? false }
 
     /// Whether to open the sheet now. Marks the day as shown when it says yes, so it opens once a morning.
     static func due(repo: Repository, now: Date = Date()) async -> Bool {
@@ -40,6 +41,8 @@ enum JournalMorning {
 struct JournalMorningSheet: View {
     @StateObject private var model = JournalBookModel()
     @State private var offset = 1
+    /// Last night's rating is asked above the page, so the page does not ask it a second time.
+    @State private var sleepAskedAbove = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -48,17 +51,22 @@ struct JournalMorningSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     #if os(iOS)
                     // Last night's span and the sleep rating from the 13.1 "Last night" sheet: the morning keeps one sheet.
-                    ForgeLastNightHeader()
+                    ForgeLastNightHeader {
+                        sleepAskedAbove = true
+                        await model.reload()
+                    }
                     #endif
                     JournalDayCard(model: model, dayOffset: $offset, fixedDay: true,
                                    title: String(localized: "How was yesterday?"),
-                                   subtitle: String(localized: "Before you look at today's figures: a few taps on yesterday."))
+                                   subtitle: String(localized: "Before you look at today's figures: a few taps on yesterday."),
+                                   askedElsewhere: sleepAskedAbove ? [LivelyMoments.sleepScale] : [])
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 32)
             }
             .background(StrandPalette.surfaceBase.ignoresSafeArea())
+            .forgeUndoBar(model.undo)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

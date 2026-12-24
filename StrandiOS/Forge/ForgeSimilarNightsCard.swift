@@ -30,6 +30,6 @@ struct ForgeSimilarNightsCard: View {
                 .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
             }
         }
-        .task(id: "\(day)-\(repo.refreshSeq)") { words = await repo.similarNights(day: day) }
+        .taskEvenWhileEmpty(id: "\(day)-\(repo.refreshSeq)") { words = await repo.similarNights(day: day) }
     }
 }

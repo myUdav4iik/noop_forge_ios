@@ -22,6 +22,7 @@ that covers it. "Builds and unit tests pass" alone is not enough for BLE work.
 
 - [ ] Swift package tests pass for any package I touched (`swift test` in `Packages/<name>`)
 - [ ] The affected Apple app schemes build (`Strand` and/or `NOOPiOS`) for app-layer changes
+- [ ] Calculations and shared rules live in the Swift core (`Packages/`) where that makes sense, not in a screen
 - [ ] No new build warnings introduced
 - [ ] UI changes use only `StrandDesign` tokens — no hardcoded colors, fonts, or spacing
 - [ ] No hardcoded hex frame bytes; protocol facts live in the schema / decoders

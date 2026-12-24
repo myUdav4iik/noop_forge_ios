@@ -283,7 +283,7 @@ struct DietBurnCard: View {
         let top = max(e.burnKcal, e.strapKcal ?? 0, 1)
         return VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             bar(String(localized: "From your food and weight"), e.burnKcal, top, ForgeColor.chargeInk)
-            if let strap = e.strapKcal { bar(String(localized: "Measured by your strap"), strap, top, ForgeColor.effortInk) }
+            if let strap = e.strapKcal { bar(repo.activeDeviceIsAppleWatch ? String(localized: "Measured by your Apple Watch") : String(localized: "Measured by your strap"), strap, top, ForgeColor.effortInk) }
         }
     }
 
@@ -379,7 +379,7 @@ struct DietAdviceCard: View {
             NavigationLink(value: TabRoute.weight) { Text(DietText.adviceAction(s.action)) }
                 .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeSection.nutrition.accent))
         case .openLog:
-            NavigationLink(value: ForgeRoute.foodAdd) { Text(DietText.adviceAction(s.action)) }
+            NavigationLink(value: ForgeRoute.foodAdd()) { Text(DietText.adviceAction(s.action)) }
                 .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeSection.nutrition.accent))
         }
     }

@@ -91,13 +91,24 @@ struct ForgeAsciiSceneView<Scene: ForgeAsciiAnimation>: View, Equatable {
                                         accent: dark ? ForgeColor.artSky : ForgeColor.artCloud,
                                         highlight: ForgeColor.trainingAccent, dark: dark)
         let rate = min(12, max(1, Scene.framesPerSecond))
-        TimelineView(.animation(minimumInterval: 1 / rate, paused: !moving || paused)) { timeline in
-            Canvas(rendersAsynchronously: true) { context, size in
-                var c = context
-                let t = moving ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 86_400)
-                               : Scene.stillTime
-                Scene.draw(in: &c, size: size, time: t, palette: palette)
+        if moving {
+            // Read once, when the page starts to scroll: this view is equatable, so it is not evaluated again
+            // until the scroll ends, and the frame under the finger is the last one shown.
+            let heldAt = paused ? Date() : nil
+            TimelineView(HoldableFrameSchedule(interval: 1 / rate, held: paused)) { timeline in
+                frame(at: (heldAt ?? timeline.date).timeIntervalSinceReferenceDate
+                    .truncatingRemainder(dividingBy: 86_400), palette: palette)
             }
+        } else {
+            // Still for good: no timeline at all, since a paused one keeps the render server busy (`LiquidSky`).
+            frame(at: Scene.stillTime, palette: palette)
+        }
+    }
+
+    private func frame(at time: Double, palette: ForgeAsciiPalette) -> some View {
+        Canvas(rendersAsynchronously: true) { context, size in
+            var c = context
+            Scene.draw(in: &c, size: size, time: time, palette: palette)
         }
     }
 }
@@ -117,7 +128,7 @@ struct ForgeAnimatedBackdrop: View {
     let height: CGFloat
     /// Fade into the canvas toward the bottom, so the readings below never sit on artwork.
     var fades = true
-    /// Drifting, or resting at the start (Static, reduced motion, a scrolling page; the caller decides).
+    /// Drifting, or holding its place (Static, reduced motion, a scrolling page; the caller decides).
     var moves = true
     @Environment(\.colorScheme) private var colorScheme
 
@@ -161,13 +172,18 @@ struct ForgeAnimatedBackdrop: View {
 }
 
 /// One tile of art, twice side by side, slid left by its own width over `seconds` and started again: the second
-/// copy is where the first began, so the loop has no seam. Still, it rests at the start.
+/// copy is where the first began, so the loop has no seam. Still, it holds its place and later goes on from there:
+/// going back to the start after every scroll made a sky this slow look as if it never moved.
 private struct DriftingLayer<Art: View>: View {
     let width: CGFloat
     let seconds: Double
     let still: Bool
     @ViewBuilder let art: () -> Art
-    @State private var drifting = false
+    /// How far the slide stands in its loop, 0 to 1; animated by `follow`.
+    @State private var shift: CGFloat = 0
+    @State private var drift = LoopDrift()
+    /// Counts the starts and stops, so the end of an older slide never restarts a newer one.
+    @State private var turn = 0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -176,23 +192,40 @@ private struct DriftingLayer<Art: View>: View {
         }
         // One texture per layer: sliding it moves pixels and never re-runs the drawing.
         .drawingGroup()
-        .offset(x: drifting ? -width : 0)
+        .offset(x: -width * shift)
         .frame(width: width, alignment: .leading)
         .clipped()
-        .onAppear { start() }
-        .onDisappear { drifting = false }
-        .onChange(of: still) { _, _ in start() }
-        .onChange(of: width) { _, _ in start() }
+        .onAppear { follow(still: still) }
+        .onDisappear { follow(still: true) }
+        .onChange(of: still) { _, now in follow(still: now) }
+        .onChange(of: width) { _, _ in follow(still: still) }
     }
 
-    private func start() {
-        // Back to the start without animating, then one linear slide repeated: the loop the copies make seamless.
-        var reset = Transaction(); reset.disablesAnimations = true
-        withTransaction(reset) { drifting = false }
+    /// Puts the layer where its drift stands and, unless still, slides it on: the rest of this loop first, then
+    /// whole loops without end, which the two copies make seamless.
+    private func follow(still: Bool) {
+        turn += 1
+        let current = turn, now = Date()
+        if still { drift.hold(at: now, loop: seconds) } else { drift.start(at: now, loop: seconds) }
+        let place = drift.fraction(at: now, loop: seconds)
+        put(place)
         guard !still, width > 0 else { return }
         DispatchQueue.main.async {
-            withAnimation(.linear(duration: seconds).repeatForever(autoreverses: false)) { drifting = true }
+            guard turn == current else { return }
+            withAnimation(.linear(duration: seconds * (1 - place))) { shift = 1 } completion: {
+                guard turn == current else { return }
+                put(0)
+                DispatchQueue.main.async {
+                    guard turn == current else { return }
+                    withAnimation(.linear(duration: seconds).repeatForever(autoreverses: false)) { shift = 1 }
+                }
+            }
         }
+    }
+
+    private func put(_ place: Double) {
+        var jump = Transaction(); jump.disablesAnimations = true
+        withTransaction(jump) { shift = place }
     }
 }
 

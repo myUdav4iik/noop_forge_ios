@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import WhoopStore
 import StrandDesign
 import StrandTraining
 import StrandAnalytics
@@ -20,7 +21,7 @@ struct ForgeCycleWidget: View {
 
     var body: some View {
         if ForgeCycleAudience.applies(sex: profile.sex, bodyFormulaSex: profile.bodyFormulaSex) {
-            ForgeCycleSummaryCard(showsLogButtons: false)
+            ForgeCycleSummaryCard(showsLogButtons: false, keepsPlace: true)
         }
     }
 }
@@ -59,79 +60,84 @@ struct ForgeWidgetCard<Route: Hashable, Content: View>: View {
     }
 }
 
-/// Tonight: bedtime for the full night and tomorrow's alarm, drawn as the night they span. Opens Alarms.
+/// Tonight: when to be in bed for a full night, and beside it the alarm that will ring. Opens Alarms.
 struct ForgeTonightWidget: View {
-    /// Small: the bedtime. Over two columns: the alarm beside it.
+    /// Over two columns: the bedtime, with the alarm at its right.
     var compact: TileSize? = nil
 
     var body: some View {
-        let bed = ForgeToday.plannedBedtime(now: Date())
-        let wake = Self.wake
-        let wakeText = wake.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(AppLanguage.activeLocale))
-        if let compact {
-            return AnyView(ForgeCardTile(
-                symbol: "moon.stars.fill", label: String(localized: "Tonight"),
-                value: bed.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)
-                                                  .locale(AppLanguage.activeLocale)) },
-                caption: compact == .medium ? String(localized: "Alarm \(wakeText)") : nil,
-                tint: ForgeColor.rest, route: Optional<ForgeRoute>.none))
-        }
-        return AnyView(fullBody(bed: bed, wake: wake, wakeText: wakeText))
-    }
-
-    @ViewBuilder private func fullBody(bed: Date?, wake: Date, wakeText: String) -> some View {
-        ForgeWidgetCard(title: String(localized: "Tonight"), symbol: "moon.stars.fill", tint: ForgeColor.rest,
-                        route: MoreDestination.alarms) {
-            if let bed {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    ForgeFont.figureText(bed.formatted(.dateTime.hour().minute().locale(AppLanguage.activeLocale)), size: 28)
-                        .foregroundStyle(ForgeColor.text)
-                    Text("in bed").font(.system(.subheadline)).foregroundStyle(ForgeColor.secondary)
-                    Spacer(minLength: 0)
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        ForgeFont.figureText(ForgeTodayView.hoursMinutes(max(0, wake.timeIntervalSince(bed)) / 60), size: 15)
-                        Text("h").font(.system(.footnote, weight: .medium))
-                    }
-                    .foregroundStyle(ForgeColor.restInk)
-                }
-                // The night as one flat band from bedtime to the alarm (no gradient, no glow: STYLE.md).
-                HStack(spacing: NoopMetrics.space2) {
-                    Image(systemName: "moon.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForgeColor.rest)
-                    Capsule().fill(ForgeColor.rest)
-                        .frame(height: 6)
-                    Image(systemName: "sun.max.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
-                }
-                .accessibilityHidden(true)
-                HStack {
-                    Text(verbatim: Self.countdown(to: bed)).font(ForgeFont.caption.weight(.semibold))
-                        .foregroundStyle(ForgeColor.restInk)
-                    Spacer(minLength: 8)
-                    Text("Alarm \(wakeText)")
-                        .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
-                }
+        NextAlarmMoment { fire, now in
+            let bed = ForgeToday.plannedBedtime(now: now)
+            if let compact {
+                let alarm = NextStrapAlarm.statement(for: fire, now: now)
+                // Without a bedtime there is no figure for the alarm to stand beside: it takes the line, unless none is set.
+                ForgeCardTile(symbol: "moon.stars.fill", label: String(localized: "Tonight"),
+                              value: bed.map { Self.clock($0) },
+                              caption: bed != nil ? String(localized: "Bedtime")
+                                  : fire != nil ? alarm : String(localized: "Set a wake time to plan the night."),
+                              tint: ForgeColor.rest, route: nil, more: .alarms,
+                              trailing: compact == .medium ? alarm : nil)
             } else {
-                ForgeTileEmpty(symbol: "alarm", text: String(localized: "Set a wake time to plan the night."), tint: ForgeColor.rest)
+                full(bed: bed, wake: ForgeToday.plannedWake(now: now), fire: fire, now: now)
             }
         }
     }
 
-    /// How long until bedtime, in the evening; past it, that it is time; earlier in the day, what the
-    /// time is for.
-    private static func countdown(to bed: Date, now: Date = Date()) -> String {
-        let minutes = Int(bed.timeIntervalSince(now) / 60)
-        if minutes <= 0 { return String(localized: "Time for bed") }
-        if minutes > 4 * 60 { return String(localized: "Bedtime for a full night") }
-        if minutes < 60 { return String(localized: "In \(minutes) min") }
-        let left = ForgeTodayView.hoursMinutes(Double(minutes))
-        return String(localized: "In \(left) h")
+    private func full(bed: Date?, wake: Date?, fire: Date?, now: Date) -> some View {
+        ForgeWidgetCard(title: String(localized: "Tonight"), symbol: "moon.stars.fill", tint: ForgeColor.rest,
+                        route: MoreDestination.alarms) {
+            HStack(alignment: .top, spacing: 16) {
+                if let bed {
+                    half(String(localized: "Bedtime"), figure: Self.clock(bed), line: Self.bedLine(bed: bed, wake: wake, now: now))
+                } else {
+                    half(String(localized: "Bedtime"), figure: nil, line: String(localized: "Set a wake time to plan the night."))
+                }
+                Divider().overlay(ForgeColor.hairline)
+                // The alarm that will ring, or that none is set: never the planned wake time.
+                if let fire {
+                    half(String(localized: "Alarm"), figure: NextStrapAlarm.Style.app.format(fire), line: Self.alarmLine(fire, now: now))
+                } else {
+                    half(String(localized: "Alarm"), figure: String(localized: "Off"), line: String(localized: "Set an alarm"))
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
-    /// Tomorrow's wake time from the planner the bedtime counts back from.
-    private static var wake: Date {
-        let cal = Calendar.current
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date())) ?? Date()
-        let minutes = WindDownNudge.wakeMinutes(forWeekday: cal.component(.weekday, from: tomorrow))
-        return cal.date(byAdding: .minute, value: minutes, to: cal.startOfDay(for: tomorrow)) ?? tomorrow
+    private func half(_ title: String, figure: String?, line: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: title).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+            if let figure {
+                ForgeFont.figureText(figure, size: 28).foregroundStyle(ForgeColor.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Text(verbatim: line).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private static func clock(_ date: Date) -> String { NextStrapAlarm.Style.app.format(date) }
+
+    /// In the evening how long until bed, past it that it is time; earlier in the day the sleep the time makes room for.
+    private static func bedLine(bed: Date, wake: Date?, now: Date) -> String {
+        let minutes = Int(bed.timeIntervalSince(now) / 60)
+        if minutes <= 0 { return String(localized: "Time for bed") }
+        if minutes < 60 { return String(localized: "In \(minutes) min") }
+        if minutes <= 4 * 60 { return String(localized: "In \(ForgeTodayView.hoursMinutes(Double(minutes))) h") }
+        guard let wake else { return String(localized: "Bedtime for a full night") }
+        let sleep = ForgeTodayView.hoursMinutes(max(0, wake.timeIntervalSince(bed)) / 60)
+        return String(localized: "for \(sleep) h of sleep")
+    }
+
+    /// The day it rings: a time alone would read as tomorrow's when the next alarm is days away.
+    private static func alarmLine(_ fire: Date, now: Date) -> String {
+        if Calendar.current.isDate(fire, inSameDayAs: now) { return String(localized: "Today") }
+        if let next = Calendar.current.date(byAdding: .day, value: 1, to: now), Calendar.current.isDate(fire, inSameDayAs: next) {
+            return String(localized: "Tomorrow")
+        }
+        return fire.formatted(.dateTime.weekday(.wide).locale(AppLanguage.activeLocale))
     }
 }
 
@@ -152,9 +158,13 @@ struct ForgeBreatheWidget: View {
 struct ForgeNextSessionWidget: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var session: ActiveSessionController
-    @State private var week: [(day: Date, routine: TrainingRoutine?)] = []
-    @State private var names: [String: String] = [:]
-    @State private var loaded = false
+    /// The coming week as the last read found it, kept for the next build of the card (`ForgeLastValues`).
+    @State private var week: [(day: Date, routine: TrainingRoutine?)] = ForgeNextSessionWidget.kept?.week ?? []
+    @State private var names: [String: String] = ForgeNextSessionWidget.kept?.names ?? [:]
+    @State private var loaded = ForgeNextSessionWidget.kept != nil
+
+    private struct Kept { let week: [(day: Date, routine: TrainingRoutine?)]; let names: [String: String] }
+    private static var kept: Kept? { ForgeLastValues.value(ForgeLastValues.dayKey("nextSession")) }
 
     private var next: (day: Date, routine: TrainingRoutine)? {
         week.lazy.compactMap { entry in entry.routine.map { (entry.day, $0) } }.first
@@ -215,9 +225,13 @@ struct ForgeNextSessionWidget: View {
                 }, tint: ForgeColor.trainingData)
             }
         }
-        .task(id: repo.derivedReload) {
-            let plan = await repo.nativeTrainingPlan()
-            names = Dictionary((await repo.nativeTrainingExercises()).map { ($0.id, ExerciseNameText.title($0)) }, uniquingKeysWith: { a, _ in a })
+        .task(id: repo.reloadKey(.strength, .workouts, .profile)) {
+            // The plan and the exercise names do not depend on each other.
+            async let planRead = repo.nativeTrainingPlan()
+            async let exercisesRead = repo.nativeTrainingExercises()
+            let (plan, exercises) = await (planRead, exercisesRead)
+            guard !Task.isCancelled else { return }
+            names = Dictionary(exercises.map { ($0.id, ExerciseNameText.title($0)) }, uniquingKeysWith: { a, _ in a })
             let cal = Calendar.current
             let today = cal.startOfDay(for: Date())
             week = (0..<7).compactMap { offset in
@@ -225,6 +239,7 @@ struct ForgeNextSessionWidget: View {
                 return (day, TrainingHubModel.routines(in: plan, on: day).first)
             }
             loaded = true
+            ForgeLastValues.keep(Kept(week: week, names: names), ForgeLastValues.dayKey("nextSession"))
         }
     }
 
@@ -232,165 +247,6 @@ struct ForgeNextSessionWidget: View {
         if Calendar.current.isDateInToday(day) { return String(localized: "Today") }
         if Calendar.current.isDateInTomorrow(day) { return String(localized: "Tomorrow") }
         return day.formatted(.dateTime.weekday(.wide).locale(AppLanguage.activeLocale))
-    }
-}
-
-/// The last seven days against the seven before: the word, the tally bar and its counts, as Trends opens.
-struct ForgeChangesWidget: View {
-    @EnvironmentObject private var repo: Repository
-    @State private var rows: [TrendsChangeSummary.Row] = []
-    @State private var loaded = false
-
-    var body: some View {
-        let better = rows.filter { $0.verdict == .better }.count
-        let worse = rows.filter { $0.verdict == .worse }.count
-        let steady = rows.count - better - worse
-        ForgeWidgetCard(title: String(localized: "What changed"), symbol: "arrow.left.arrow.right", tint: ForgeColor.charge,
-                        route: TabRoute.trends, bodyOpens: false) {
-            if rows.isEmpty {
-                if loaded {
-                    ForgeTileEmpty(symbol: "calendar", text: String(localized: "Not enough days yet. After two weeks this shows what moved."),
-                                   tint: ForgeColor.charge)
-                } else {
-                    Color.clear.frame(height: 36)
-                }
-            } else {
-                let head = TrendsChangeSummary.headline(rows)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: head.title).font(.system(.title3, weight: .bold)).foregroundStyle(ForgeColor.text)
-                    Text(verbatim: head.detail).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).lineLimit(1)
-                }
-                GeometryReader { geo in
-                    let total = CGFloat(max(1, rows.count))
-                    let usable = geo.size.width - 4
-                    HStack(spacing: 2) {
-                        if better > 0 {
-                            Capsule().fill(StrandPalette.chargeColor).frame(width: usable * CGFloat(better) / total)
-                        }
-                        if worse > 0 {
-                            Capsule().fill(StrandPalette.effortColor).frame(width: usable * CGFloat(worse) / total)
-                        }
-                        if steady > 0 { Capsule().fill(ForgeColor.fill) }
-                    }
-                }
-                .frame(height: 8)
-                .accessibilityHidden(true)
-                HStack(spacing: 16) {
-                    legend(better, String(localized: "better"), StrandPalette.chargeColor)
-                    legend(worse, String(localized: "worse"), StrandPalette.effortColor)
-                    legend(steady, String(localized: "steady"), ForgeColor.tertiary)
-                    Spacer(minLength: 0)
-                }
-                // The measures that moved, each opening its own page.
-                let moved = rows.filter { $0.verdict == .better || $0.verdict == .worse }.prefix(3)
-                VStack(spacing: 0) {
-                    ForEach(Array(moved.enumerated()), id: \.element.id) { index, row in
-                        if index > 0 { Rectangle().fill(ForgeColor.separator).frame(height: 0.5).padding(.leading, 40) }
-                        NavigationLink(value: TabRoute.metricSourced(key: row.key, source: row.source)) { moverRow(row) }
-                            .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-        .task(id: repo.derivedReload) {
-            rows = await TrendsChangeSummary.rows(repo: repo, span: 7)
-            loaded = true
-        }
-    }
-
-    private func moverRow(_ row: TrendsChangeSummary.Row) -> some View {
-        let verdict = row.verdict == .better ? StrandPalette.chargeColor : StrandPalette.effortColor
-        return HStack(spacing: 12) {
-            // The measure's symbol, quiet: the arrow at the end carries the verdict's colour.
-            Image(systemName: TrendIllustration.symbol(row.key, up: row.change > 0))
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(ForgeColor.secondary)
-                .frame(width: 28)
-                .accessibilityHidden(true)
-            // The name over its change, so a long name ("Resting Heart Rate") and two values both fit.
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: row.title).font(.system(.subheadline, weight: .medium)).foregroundStyle(ForgeColor.text)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                ForgeFont.figureText("\(row.before) → \(row.now)", size: 13)
-                    .foregroundStyle(ForgeColor.secondary).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            Spacer(minLength: 8)
-            Image(systemName: row.change > 0 ? "arrow.up" : "arrow.down").font(.system(size: 11, weight: .bold))
-                .foregroundStyle(verdict)
-            Image(systemName: "chevron.right").font(.system(.caption2, weight: .semibold)).foregroundStyle(ForgeColor.tertiary)
-        }
-        .padding(.vertical, 8)
-        .contentShape(Rectangle())
-    }
-
-    private func legend(_ count: Int, _ word: String, _ color: Color) -> some View {
-        HStack(spacing: 4) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(verbatim: "\(count) \(word)").font(ForgeFont.caption.monospacedDigit()).foregroundStyle(ForgeColor.secondary)
-        }
-    }
-}
-
-/// The three habits that moved Charge the most, each on a bar out from the middle: right raised it, left
-/// lowered it, in the colours of better and worse. Opens What works.
-struct ForgeWhatWorksWidget: View {
-    @EnvironmentObject private var repo: Repository
-    @StateObject private var model = InsightsHubViewModel()
-
-    var body: some View {
-        ForgeWidgetCard(title: String(localized: "What works for your Charge"), symbol: "sparkle.magnifyingglass",
-                        tint: ForgeColor.charge, route: MoreDestination.insightsHub) {
-            let top = Array(model.ranked.prefix(3))
-            if top.isEmpty {
-                if model.loaded {
-                    ForgeTileEmpty(symbol: "book.closed.fill",
-                                   text: String(localized: "Answer the journal for a few weeks to see what moves your Charge."),
-                                   tint: ForgeColor.charge)
-                } else {
-                    Color.clear.frame(height: 36)
-                }
-            } else {
-                let widest = max(1, top.map { abs($0.delta) }.max() ?? 1)
-                VStack(spacing: 12) {
-                    ForEach(Array(top.enumerated()), id: \.offset) { _, r in row(r, widest: widest) }
-                }
-            }
-        }
-        .task(id: repo.derivedReload) { await model.load(repo: repo) }
-    }
-
-    private func row(_ r: InsightsHubViewModel.Mover, widest: Double) -> some View {
-        let look = r.look
-        // The stored difference in Charge points, adjusted for the day's strain, sleep and weekend.
-        let pct = r.delta
-        // Charge: higher is better, so a raise is the good side.
-        let tint = pct >= 0 ? StrandPalette.chargeColor : StrandPalette.effortColor
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Image(systemName: look.symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(ForgeColor.secondary)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                Text(verbatim: r.name).font(.system(.footnote, weight: .medium)).foregroundStyle(ForgeColor.text)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                ForgeFont.figureText((pct >= 0 ? "+" : "−") + UnitFormatter.localizedMark(String(format: "%.0f", abs(pct))), size: 13)
-                    .foregroundStyle(ForgeColor.text)
-            }
-            GeometryReader { geo in
-                let half = geo.size.width / 2
-                let width = max(4, half * CGFloat(abs(pct) / widest))
-                ZStack(alignment: .leading) {
-                    Capsule().fill(ForgeColor.fill)
-                    Rectangle().fill(ForgeColor.separator).frame(width: 1).offset(x: half)
-                    Capsule().fill(tint).frame(width: width).offset(x: pct >= 0 ? half : half - width)
-                }
-            }
-            .frame(height: 6)
-            .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

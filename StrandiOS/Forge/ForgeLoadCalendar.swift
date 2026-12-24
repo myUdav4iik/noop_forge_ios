@@ -75,18 +75,20 @@ struct ForgeLoadCalendar: View {
                     .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).tint(ForgeColor.secondary)
                 }
             } else {
-                Text("Training data unavailable").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                Text("Training couldn't be loaded just now. Your sessions are still saved; open this page again to retry.").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
             }
         }
         .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.cardPadding)
         .task(id: "\(repo.refreshSeq)|\(offset)") { await load() }
     }
 
+    private static let intervalFormatter = DateIntervalFormatter()
+
     private static func weekInterval(_ week: TrainingWeek) -> String? {
         guard let lastDay = week.days.last?.day,
               let start = TrainingFlagshipText.dayDate(week.start),
               let end = TrainingFlagshipText.dayDate(lastDay) else { return nil }
-        let formatter = DateIntervalFormatter()
+        let formatter = intervalFormatter
         formatter.locale = AppLanguage.activeLocale
         formatter.dateTemplate = Calendar.current.isDate(start, equalTo: end, toGranularity: .year) ? "MMMd" : "yMMMd"
         return formatter.string(from: start, to: end)

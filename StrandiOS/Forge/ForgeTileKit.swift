@@ -37,7 +37,7 @@ struct ForgeTileHeader: View {
             Text(verbatim: title)
                 .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(ForgeColor.text)
-                .lineLimit(1)
+                .lineLimit(2)
             Spacer(minLength: 8)
             if let trailing {
                 Text(verbatim: trailing)
@@ -199,24 +199,66 @@ struct ForgeWeekStrip: View {
 /// What an empty tile says: its symbol on a soft disc of its colour and one line, so an empty tile reads as waiting
 /// rather than as broken.
 struct ForgeTileEmpty: View {
-    let symbol: String
+    /// nil where the tile's header already shows the same symbol right above the line (unslop round 2026-12-18).
+    let symbol: String?
     let text: String
     let tint: Color
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(.subheadline, weight: .semibold))
-                // In the measure's colour without a disc (calm-chrome round, 2026-12-14).
-                .foregroundStyle(tint)
-                .frame(width: 24, height: 36)
-                .accessibilityHidden(true)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(.subheadline, weight: .semibold))
+                    // In the measure's colour without a disc (calm-chrome round, 2026-12-14).
+                    .foregroundStyle(tint)
+                    .frame(width: 24, height: 36)
+                    .accessibilityHidden(true)
+            }
             Text(verbatim: text)
                 .font(ForgeFont.caption)
                 .foregroundStyle(ForgeColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// Lines of text that are still being read, as quiet bars in a card that is already there. Never a sentence: a card
+/// says "nothing yet" only once its read has finished (`LoadPhase`). Android draws the same (`ForgeLinesLoading`).
+struct ForgeLinesLoading: View {
+    var lines = 2
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(0..<max(1, lines), id: \.self) { i in
+                LoadingBar(width: i.isMultiple(of: 2) ? 240 : 180, height: 12)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement()
+        .accessibilityLabel(Text("loading"))
+    }
+}
+
+/// The cards of a page that is still being read: each holds its place with a title's bar and two lines' bars, so the
+/// page keeps its shape and nothing on it claims to be empty. Android draws the same (`ForgePageLoading`).
+struct ForgePageLoading: View {
+    var cards = 2
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(0..<max(1, cards), id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 12) {
+                    LoadingBar(width: 150, height: 18)
+                    LoadingBar(width: 260, height: 12)
+                    LoadingBar(width: 200, height: 12)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .forgeCard(radius: ForgeRadius.card, padding: 16)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text("loading"))
     }
 }
 
@@ -228,15 +270,23 @@ struct ForgeStateChip: View {
     let tint: Color
 
     var body: some View {
-        HStack(spacing: 4) {
+        // Never cut: one capsule while the word fits, wrapped in a rounded box at large text sizes (review 2026-12-17).
+        ViewThatFits(in: .horizontal) {
+            content.lineLimit(1).fixedSize()
+                .background(Capsule().fill(tint.opacity(ForgeOpacity.wash)))
+            content.fixedSize(horizontal: false, vertical: true)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(ForgeOpacity.wash)))
+        }
+    }
+
+    private var content: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             if let symbol { Image(systemName: symbol).font(.system(.caption2, weight: .bold)) }
-            Text(verbatim: text).font(.system(.caption, weight: .semibold))
+            Text(verbatim: text).font(.system(.caption, weight: .semibold)).multilineTextAlignment(.leading)
         }
         .foregroundStyle(tint)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Capsule().fill(tint.opacity(ForgeOpacity.wash)))
-        .lineLimit(1)
     }
 }
 #endif

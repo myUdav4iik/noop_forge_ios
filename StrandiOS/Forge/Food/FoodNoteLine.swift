@@ -14,7 +14,7 @@ struct FoodNoteLine: View {
                 Label("Nutrition quality", systemImage: "leaf.fill")
                     .font(ForgeFont.body.weight(.semibold)).foregroundStyle(ForgeColor.text)
                     .labelStyle(TintedIconLabel(tint: ForgeColor.nutrientLeaf))
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Spacer(minLength: 8)
                 if let note {
                     // The figure in the instrument's face, the word beside it in the score's colour.

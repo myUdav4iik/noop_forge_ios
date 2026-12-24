@@ -35,7 +35,10 @@ struct ForgeBedtimeRegularityCard: View {
         VStack(alignment: .leading, spacing: NoopMetrics.space3) {
             Text("Steady bedtime").font(ForgeFont.cardTitle).foregroundStyle(ForgeColor.text)
                 .accessibilityAddTraits(.isHeader)
-            if let loaded {
+            if !repo.loaded || loaded == nil {
+                // Before the store's first refresh there are no nights in memory: loading, not "not enough nights".
+                ForgeLinesLoading(lines: 3)
+            } else if let loaded {
                 if let summary = loaded.summary {
                     content(summary, week: loaded.week)
                 } else {
@@ -48,19 +51,20 @@ struct ForgeBedtimeRegularityCard: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-            } else {
-                Color.clear.frame(height: 120)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
+        .onAppear { if loaded == nil, repo.loaded { load(now: Date()) } }
         .task(id: repo.refreshSeq) { load(now: Date()) }
     }
 
+    private func load(now: Date) { loaded = Self.compute(sleeps: repo.sleeps, now: now) }
+
     /// One clock for the whole card: the day keys, the offset and the span all come from `now`.
-    private func load(now: Date) {
+    private static func compute(sleeps: [CachedSleepSession], now: Date) -> Loaded {
         let offset = TimeZone.current.secondsFromGMT(for: now)
-        let sessions = repo.sleeps.map { SleepTimingConsistency.Interval(start: $0.effectiveStartTs, end: $0.endTs) }
+        let sessions = sleeps.map { SleepTimingConsistency.Interval(start: $0.effectiveStartTs, end: $0.endTs) }
         let onsets = BedtimeRegularity.onsets(sessions: sessions, offsetSec: offset) {
             Repository.localDayKey(Date(timeIntervalSince1970: TimeInterval($0)))
         }
@@ -73,7 +77,7 @@ struct ForgeBedtimeRegularityCard: View {
             guard let date = Self.dayParser.date(from: day) else { return nil }
             return Slot(day: day, date: date, night: byDay[day])
         }
-        loaded = Loaded(summary: summary, nightsRecorded: onsets.filter { $0.day <= today }.count, week: week)
+        return Loaded(summary: summary, nightsRecorded: onsets.filter { $0.day <= today }.count, week: week)
     }
 
     private static let dayParser: DateFormatter = {
