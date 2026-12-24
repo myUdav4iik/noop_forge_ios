@@ -45,6 +45,11 @@ struct FoodEntrySheet: View {
                         }
                         LabeledContent("Energy", value: "\(FoodText.kcal(NutrientAmounts(stored: per100g).scaled(toGrams: grams)[.energyKcal])) kcal")
                             .monospacedDigit()
+                        // Until the wearer types an amount of their own, the photo's estimate stays marked.
+                        if FoodEstimate.isAmountEstimated(entry.estimatedKeys), abs(grams - (entry.grams ?? grams)) < 0.01 {
+                            Text("The amount is estimated from your photo. Change it if you know better.")
+                                .font(.footnote).foregroundStyle(ForgeColor.secondary)
+                        }
                     }
                 }
                 Section {
@@ -131,7 +136,11 @@ struct FoodEntrySheet: View {
     }
 
     private func cancel() { dismiss() }
-    private func delete() { Task { await model.delete([entry], repo: repo); dismiss() } }
+    /// The delete waits on the Food page's undo bar, which the page shows once this sheet has closed.
+    private func delete() {
+        model.deleteWithUndo([entry], repo: repo)
+        dismiss()
+    }
     private func save() {
         Task {
             await model.update(entry, grams: entry.per100g != nil && grams > 0 ? grams : nil, at: time, meal: meal, repo: repo)

@@ -25,7 +25,9 @@ public struct FoodLogEntry: Equatable, Sendable {
     public var id: String
     /// When it was eaten (seconds since 1970).
     public var loggedAt: Int
-    /// The local calendar day of `loggedAt`, as the day totals are keyed.
+    /// The day the entry counts to, as the day totals are keyed: the LOGICAL day of `loggedAt` (rolling at 04:00,
+    /// `FoodLog.day(of:)` in StrandCore) for entries written from 2026-12-18, the calendar day for older ones. Kept as
+    /// written; never re-keyed, so each entry counts once, on one day.
     public var day: String
     /// A meal chosen by the wearer; nil groups the entry by its time.
     public var meal: String?
@@ -334,11 +336,11 @@ extension WhoopStore {
     }
 
     /// Entries on days in [from, to], in eating order.
-    public func foodLogEntries(from: String, to: String) async throws -> [FoodLogEntry] {
-        try syncRead { db in
-            try Row.fetchAll(db, sql: """
+    public nonisolated func foodLogEntries(from: String, to: String) async throws -> [FoodLogEntry] {
+        try await sharedRange("foodLogEntries", from: from, to: to, position: \.day) { db in
+            .init(rows: try Row.decodeAll(db, sql: """
                 SELECT * FROM foodLogEntry WHERE day >= ? AND day <= ? ORDER BY loggedAt, createdAt, id
-                """, arguments: [from, to]).compactMap(Self.decodeEntry)
+                """, arguments: [from, to], Self.decodeEntry).compactMap { $0 }, complete: true)
         }
     }
 
@@ -473,15 +475,15 @@ extension WhoopStore {
         }
     }
 
-    public func customFoods() async throws -> [CustomFood] {
-        try syncRead { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM foodCustom ORDER BY name COLLATE NOCASE, id")
-                .compactMap(Self.decodeCustomFood)
+    public nonisolated func customFoods() async throws -> [CustomFood] {
+        try await sharedRead("customFoods") { db in
+            try Row.decodeAll(db, sql: "SELECT * FROM foodCustom ORDER BY name COLLATE NOCASE, id", Self.decodeCustomFood)
+                .compactMap { $0 }
         }
     }
 
-    public func customFood(id: String) async throws -> CustomFood? {
-        try syncRead { db in
+    public nonisolated func customFood(id: String) async throws -> CustomFood? {
+        try await asyncRead { db in
             try Row.fetchOne(db, sql: "SELECT * FROM foodCustom WHERE id = ?", arguments: [id]).flatMap(Self.decodeCustomFood)
         }
     }

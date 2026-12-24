@@ -52,19 +52,17 @@ public enum LivelyMoments {
         public let yesterdayAnswer: Int?
     }
 
-    /// The morning moment, or nil. `previousAsleep` are the asleep minutes of the nights before this one.
-    public static func morning(latest: Night?, previousAsleep: [Double], answer: Int?, yesterdayAnswer: Int?,
+    /// The morning moment, or nil. `usualAsleep` is the wearer's usual night as the Sleep page states it
+    /// (`NightSummaryFacts.typicalAsleepMin`), nil while there are too few nights to know one.
+    public static func morning(latest: Night?, usualAsleep: Double?, answer: Int?, yesterdayAnswer: Int?,
                                now: Date, calendar: Calendar = .current) -> Morning? {
         guard let night = latest, night.asleepMinutes > 0 else { return nil }
         let age = now.timeIntervalSince(night.end)
         guard age >= 0, age <= freshHours * 3_600, calendar.isDate(night.end, inSameDayAs: now) else { return nil }
         var delta: Int?
-        let usable = previousAsleep.filter { $0 > 0 }
-        if usable.count >= 7 {
-            let sorted = usable.sorted()
-            let median = sorted.count % 2 == 1 ? sorted[sorted.count / 2]
-                : (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2
-            let d = Int((night.asleepMinutes - median).rounded())
+        if let usualAsleep, usualAsleep > 0 {
+            // In the whole minutes the sentence prints, as the Last night card counts them (`SleepGlance`).
+            let d = Int(night.asleepMinutes.rounded()) - Int(usualAsleep.rounded())
             if abs(d) >= usualDeltaMinutes { delta = d }
         }
         return Morning(day: sleepDay(wakeDay: night.end, calendar: calendar),
@@ -209,8 +207,9 @@ public enum LivelyMoments {
         let today = dayKey(now, calendar: calendar)
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map { dayKey($0, calendar: calendar) } ?? today
 
-        // The morning: the latest night's end, its asleep minutes from the wake day's row, the 14 nights before.
-        let from = StoreReader.localDayKey(now.addingTimeInterval(-16 * 86_400))
+        // The morning: the latest night's end, its asleep minutes from the wake day's row, and the usual night, read
+        // over the rows the Sleep page reads it over.
+        let from = StoreReader.localDayKey(now.addingTimeInterval(-Double(NightSummaryFacts.typicalNights + 30) * 86_400))
         let to = StoreReader.localDayKey(now.addingTimeInterval(86_400))
         let days = StoreReader.mergeDaily(imported: await reader.unionDailyMetrics(from: from, to: to),
                                           computed: await reader.unionComputedDailyMetrics(from: from, to: to))
@@ -221,12 +220,10 @@ public enum LivelyMoments {
             let end = Date(timeIntervalSince1970: TimeInterval(s.endTs))
             return asleep[dayKey(end, calendar: calendar)].map { Night(end: end, asleepMinutes: $0) }
         }
-        let wakeDay = night.map { dayKey($0.end, calendar: calendar) }
-        let previous = days.filter { d in wakeDay.map { d.day < $0 } ?? false }.suffix(14).compactMap(\.totalSleepMin)
         // The felt sleep of this night lives on the evening before the wake day, the one before on the day before.
         let evening = yesterday
         let eveningBefore = calendar.date(byAdding: .day, value: -2, to: now).map { dayKey($0, calendar: calendar) } ?? yesterday
-        let morning = morning(latest: night, previousAsleep: Array(previous),
+        let morning = morning(latest: night, usualAsleep: NightSummaryFacts.typicalAsleepMin(days),
                               answer: await sleepAnswer(store: store, day: evening, wakeDay: today),
                               yesterdayAnswer: await sleepAnswer(store: store, day: eveningBefore, wakeDay: yesterday),
                               now: now, calendar: calendar)
@@ -257,6 +254,62 @@ public enum LivelyMoments {
             return min(3, max(1, Int(value.rounded())))
         }
         return nil
+    }
+
+    // MARK: - How you felt against the measured night
+
+    /// What the morning answers add up to (plan "lebendig", 2026-12-17): the morning talk promised that over the weeks
+    /// the wearer sees whether how they feel matches the measured night, and this keeps the promise. Only a
+    /// description of the wearer's own nights, never a cause: the nights called poor against the ones woken rested from.
+    public struct FeltSleep: Equatable, Sendable {
+        /// Answers on the felt sleep scale in the window.
+        public let answered: Int
+        public let poorNights: Int
+        public let restedNights: Int
+        /// Mean asleep minutes of the nights called poor, and of the ones woken rested from; nil until each side has
+        /// `minimumPerSide` nights with a measured night.
+        public let poorMinutes: Int?
+        public let restedMinutes: Int?
+        /// How many more poor or rested nights are needed before the comparison, 0 once it stands.
+        public var missing: Int { max(0, minimumPerSide - poorNights) + max(0, minimumPerSide - restedNights) }
+
+        public init(answered: Int, poorNights: Int, restedNights: Int, poorMinutes: Int?, restedMinutes: Int?) {
+            self.answered = answered; self.poorNights = poorNights; self.restedNights = restedNights
+            self.poorMinutes = poorMinutes; self.restedMinutes = restedMinutes
+        }
+    }
+
+    /// Nights per side before the comparison is said.
+    public static let minimumPerSide = 5
+    /// The window the comparison reads.
+    public static let feltWindowDays = 120
+
+    /// The comparison from answers (day of the evening, felt scale 1...5) and asleep minutes per wake day.
+    public static func feltSleep(answers: [String: Int], asleepByWakeDay: [String: Double]) -> FeltSleep {
+        var poor: [Double] = [], rested: [Double] = []
+        for (day, scale) in answers {
+            guard let minutes = asleepByWakeDay[ConversationLedger.day(day, minus: -1)], minutes > 0 else { continue }
+            if scale <= 2 { poor.append(minutes) } else if scale >= 4 { rested.append(minutes) }
+        }
+        func mean(_ v: [Double]) -> Int? {
+            v.count >= minimumPerSide ? Int((v.reduce(0, +) / Double(v.count)).rounded()) : nil
+        }
+        let both = poor.count >= minimumPerSide && rested.count >= minimumPerSide
+        return FeltSleep(answered: answers.count, poorNights: poor.count, restedNights: rested.count,
+                         poorMinutes: both ? mean(poor) : nil, restedMinutes: both ? mean(rested) : nil)
+    }
+
+    /// The comparison read from the store, ending at `now`.
+    public static func feltSleep(reader: StoreReader, now: Date = Date()) async -> FeltSleep {
+        let to = StoreReader.localDayKey(now)
+        let from = StoreReader.localDayKey(now.addingTimeInterval(-Double(feltWindowDays) * 86_400))
+        let events = (try? await reader.store.journalEvents(from: from, to: to, behaviourId: sleepScale)) ?? []
+        var answers: [String: Int] = [:]
+        for e in events where e.answer { if let scale = e.scale { answers[e.day] = scale } }
+        let days = StoreReader.mergeDaily(imported: await reader.unionDailyMetrics(from: from, to: to),
+                                          computed: await reader.unionComputedDailyMetrics(from: from, to: to))
+        let asleep = Dictionary(days.compactMap { d in d.totalSleepMin.map { (d.day, $0) } }, uniquingKeysWith: { a, _ in a })
+        return feltSleep(answers: answers, asleepByWakeDay: asleep)
     }
 
     // MARK: - Answering

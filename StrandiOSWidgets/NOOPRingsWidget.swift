@@ -82,24 +82,40 @@ struct NOOPRingsWidgetView: View {
     var body: some View {
         switch family {
         case .systemMedium:
-            HStack(spacing: 0) {
-                RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName,
-                          side: 64)
+            VStack(spacing: 4) {
+                HStack(spacing: 0) {
+                    Link(destination: WidgetScoreLink.charge) {
+                        RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName,
+                                  side: 64)
+                    }
                     .frame(maxWidth: .infinity)
-                RingGauge(value: snap.effort, maxValue: 100, tint: WidgetForge.effortTint, label: DomainTheme.effort.productName,
-                          shown: snap.effort == nil ? nil : snap.effortDisplay, side: 64)
+                    Link(destination: WidgetScoreLink.effort) {
+                        RingGauge(value: snap.effort, maxValue: 100, tint: WidgetForge.effortTint, label: DomainTheme.effort.productName,
+                                  shown: snap.effort == nil ? nil : snap.effortDisplay, side: 64)
+                    }
                     .frame(maxWidth: .infinity)
-                RingGauge(value: snap.rest, maxValue: 100, tint: WidgetForge.restTint, label: DomainTheme.rest.productName,
-                          side: 64)
+                    Link(destination: WidgetScoreLink.rest) {
+                        RingGauge(value: snap.rest, maxValue: 100, tint: WidgetForge.restTint, label: DomainTheme.rest.productName,
+                                  side: 64)
+                    }
                     .frame(maxWidth: .infinity)
+                }
+                WidgetScoreAge(snapshot: snap, now: entry.date, font: .system(size: 10, weight: .semibold))
             }
             .padding(12)
         default:
             // .systemSmall: Charge alone — the one score that matters most at a glance (matches the
             // lock-screen accessory's headline choice in NOOPWidget). The redesign gives the lone dial the room.
-            RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName,
-                      side: 84)
-                .padding(12)
+            // A tap opens Charge; a score of an earlier night names its age.
+            VStack(spacing: 2) {
+                RingGauge(value: snap.recovery, maxValue: 100, tint: chargeTint, label: DomainTheme.charge.productName,
+                          side: 84)
+                if let age = snap.chargeAge(now: entry.date) ?? snap.chargeWaitShort {
+                    Text(age).font(.system(size: 9, weight: .semibold)).foregroundStyle(StrandPalette.textTertiary)
+                }
+            }
+            .padding(12)
+            .widgetURL(WidgetScoreLink.charge)
         }
     }
 }

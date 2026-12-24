@@ -1,10 +1,11 @@
 #if os(iOS)
-import SwiftUI
+import StrandCore
 import StrandDesign
+import SwiftUI
 
-/// How the wearer slept, in three answers, kept as the journal entry `ForgeMorningSheet.ratingQuestion` under the
-/// night's wake day (1 poorly, 2 okay, 3 rested), written on the tap and cleared by tapping the chosen answer again.
-/// The journal's morning sheet and the Sleep page show this one card, so the two can never hold different answers.
+/// How the wearer slept, in three answers (1 poorly, 2 okay, 3 rested), written on the tap and cleared by tapping the
+/// chosen answer again. The answer is the core's (`SleepRating`), the one Today's morning card and the journal page
+/// ask for too, so no two places can hold different answers for one night.
 ///
 /// The answer is the wearer's own and is stored apart from the score: it never changes it. When `score` is given and
 /// the answer disagrees with it plainly, one line under the answers says so, so a night that felt poor but scored
@@ -15,12 +16,18 @@ struct ForgeSleepRatingCard<Footer: View>: View {
     let day: String
     /// The night's sleep score, 0...100, when it has one.
     let score: Double?
+    /// Runs after every stored tap, so the page around the card counts the answer.
+    let onRated: @MainActor () async -> Void
     let footer: () -> Footer
     @State private var rating: Int?
+    /// The last tap was not stored: the choice went back to what is stored, and the card says so.
+    @State private var saveFailed = false
 
-    init(day: String, score: Double? = nil, @ViewBuilder footer: @escaping () -> Footer) {
+    init(day: String, score: Double? = nil, onRated: @escaping @MainActor () async -> Void = {},
+         @ViewBuilder footer: @escaping () -> Footer) {
         self.day = day
         self.score = score
+        self.onRated = onRated
         self.footer = footer
     }
 
@@ -36,6 +43,12 @@ struct ForgeSleepRatingCard<Footer: View>: View {
                 ratingButton(2, "Okay", symbol: "circle.dotted", tint: StrandPalette.sleepLight)
                 ratingButton(3, "Rested", symbol: "face.smiling", tint: StrandPalette.statusPositive)
             }
+            if saveFailed {
+                Text("Not saved. Your answer is as it was, tap again to try once more.")
+                    .font(ForgeFont.metadata)
+                    .foregroundStyle(ForgeColor.destructive)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let line = ForgeSleepRating.disagreement(rating: rating, score: score) {
                 Text(line)
                     .font(ForgeFont.metadata)
@@ -46,7 +59,10 @@ struct ForgeSleepRatingCard<Footer: View>: View {
         }
         .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
         .task(id: day) {
-            rating = (await repo.nativeJournalNumeric(day: day))[ForgeMorningSheet.ratingQuestion].map { Int($0) }
+            saveFailed = false
+            guard let store = await repo.storeHandle() else { return }
+            let stored = await SleepRating.stored(store: store, wakeDay: day)
+            if !Task.isCancelled { rating = stored }
         }
     }
 
@@ -75,22 +91,31 @@ struct ForgeSleepRatingCard<Footer: View>: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    /// The choice shows at once; when the write fails it goes back to what is stored and the card says so, so the
+    /// wearer can tap again (decision 7, 2026-12-17).
     private func setRating(_ value: Int?) {
+        let previous = rating
         rating = value
+        saveFailed = false
         let day = day
         Task {
-            if let value {
-                await repo.saveJournalNumeric(day: day, question: ForgeMorningSheet.ratingQuestion, value: Double(value))
-            } else {
-                await repo.clearJournalAnswer(day: day, question: ForgeMorningSheet.ratingQuestion)
+            let evening = SleepRating.evening(wakeDay: day)
+            if let store = await repo.storeHandle(),
+               (try? await SleepRating.save(store: store, wakeDay: day, answer: value)) != nil {
+                repo.journalWritten(day: evening, answersDay: value != nil)
+                MomentumStore.shared.answer(kind: .morningTalk, key: evening, value: value)
+                await onRated()
+            } else if rating == value {
+                rating = previous
+                saveFailed = true
             }
         }
     }
 }
 
 extension ForgeSleepRatingCard where Footer == EmptyView {
-    init(day: String, score: Double? = nil) {
-        self.init(day: day, score: score) { EmptyView() }
+    init(day: String, score: Double? = nil, onRated: @escaping @MainActor () async -> Void = {}) {
+        self.init(day: day, score: score, onRated: onRated) { EmptyView() }
     }
 }
 

@@ -4,6 +4,7 @@ import AppKit
 #endif
 import StrandDesign
 import StrandAnalytics
+import StrandCore
 import WhoopProtocol
 import WhoopStore
 import OuraProtocol
@@ -117,6 +118,16 @@ struct LiveView: View {
         return true
     }
 
+    /// The active device is the Apple Watch: Live shows the one live resolver's reading (a watch session it asks
+    /// for while this page is up, else the latest Apple Health reading with its age), never "choose a wearable".
+    private var activeIsAppleWatch: Bool {
+        LiveHeartRateHub.wearer(activeId: model.deviceRegistry?.activeDeviceId,
+                                devices: model.deviceRegistry?.devices ?? []) == .appleWatch
+    }
+
+    /// This screen's request for the live heart rate (`LiveHeartRateHub`), taken on appear and given back once.
+    @State private var heartRateDemandHeld = false
+
     var body: some View {
         ScreenScaffold(title: NoopVisualStyle.skin == .forge ? "Live readings" : "Live Body Console",
                        subtitle: classicOnlySubtitle("Your current heart rate and workout controls."),
@@ -133,7 +144,10 @@ struct LiveView: View {
                 // also appears in Settings). A 5/MG strap still bonded to the WHOOP app refuses pairing
                 // with "Encryption is insufficient" — this tells the user to free it and re-pair.
                 if let hint = live.pairingHint { pairingHintBanner(hint) }
-                if needsConnection {
+                if activeIsAppleWatch {
+                    LiveWatchHeartCard(hub: model.liveHeartRate)
+                    WorkoutStartControl()
+                } else if needsConnection {
                     WearableConnectionStateCard(
                         title: "No live connection",
                         detail: "Choose a wearable in Devices to start the live stream. Connection logs and protocol details are available in Test Centre.",
@@ -223,6 +237,7 @@ struct LiveView: View {
             // electrical R-R. Driven off the picked strap model, mirroring the Android twin.
             HRVSnapshotView(onClose: { showHRVSnapshot = false }, source: hrvSnapshotSource)
                 .environmentObject(model)
+                .environmentObject(model.liveHR)
                 .environmentObject(live)
         }
         .alert("End this workout?", isPresented: $confirmingEndWorkout) {
@@ -246,7 +261,10 @@ struct LiveView: View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionGap) {
             if let guide = live.reconnectGuide { reconnectGuideBanner(guide) }
             if let hint = live.pairingHint { pairingHintBanner(hint) }
-            if needsConnection {
+            if activeIsAppleWatch {
+                LiveWatchHeartCard(hub: model.liveHeartRate)
+                if let workout = model.activeWorkout { activeWorkoutCard(workout) }
+            } else if needsConnection {
                 WearableConnectionStateCard(
                     title: "No live connection",
                     detail: "Choose a wearable in Devices to start the live stream. Connection logs and protocol details are available in Test Centre.",
@@ -901,6 +919,10 @@ struct LiveView: View {
     /// guard caused. The battery read keeps that guard, because it is a command with nowhere to go
     /// while the strap is not there, and the link event below asks again.
     private func refreshLiveSession() {
+        if !heartRateDemandHeld {
+            heartRateDemandHeld = true
+            model.liveHeartRate.acquire(.liveScreen)
+        }
         if realtimeHold.take(isWhoop: activeIsWhoop) { model.startRealtimeHR() }
         guard activeConnection else { return }
         model.getBattery()
@@ -909,6 +931,10 @@ struct LiveView: View {
     /// Live tab left: give the hold back, once, and only if this screen ever took one.
     private func releaseLiveSession() {
         if realtimeHold.release() { model.stopRealtimeHR() }
+        if heartRateDemandHeld {
+            heartRateDemandHeld = false
+            model.liveHeartRate.release(.liveScreen)
+        }
     }
 
     /// Honour a one-shot "Return to workout" from the Today indicator card: present the in-exercise screen
@@ -955,13 +981,14 @@ private struct ForgeLiveHero: View {
     let detailLabel: String
     let deviceName: String
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var liveHR: LiveHeartRate
     @EnvironmentObject private var live: LiveState
 
     private var bpm: Int? {
         #if DEBUG
         if LiveDemo.isOn { return 98 }
         #endif
-        return model.bpm
+        return liveHR.liveBPM
     }
     /// The card's one colour: the page's own heart, not the heart-rate ZONE.
     ///
@@ -1091,7 +1118,7 @@ private struct ForgeLiveProof: View {
                         Text(verbatim: "ms")
                             .font(StrandFont.caption)
                             .foregroundStyle(StrandPalette.textTertiary)
-                        Text("RMSSD")
+                        Text("HRV")
                             .font(StrandFont.caption)
                             .foregroundStyle(StrandPalette.textTertiary)
                     }
@@ -1172,7 +1199,7 @@ private struct LiveHeaderStats: View {
     private var batteryLabel: String {
         LiveConsoleReadout.batteryPercent(
             activeIsWhoop: activeIsWhoop, whoopPct: live.batteryPct, ringPct: live.ouraBatteryPct,
-        ).map { "\($0)%" } ?? "—"
+        ).map { UnitFormatter.percentText("\($0)") } ?? "—"
     }
 
     /// A streaming Oura ring is definitionally worn (PPG needs skin contact), and `worn` isn't reset on a
@@ -1228,13 +1255,14 @@ private struct LiveHeartReadout: View {
     /// Resolved by the parent (#2305), same reason.
     let activeIsOura: Bool
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var liveHR: LiveHeartRate
     @EnvironmentObject private var live: LiveState
     /// The user's resolved bands (`ProfileStore.hrZoneSet`) — passed in rather than rebuilt here, so the
     /// live colour world uses the SAME zone boundaries as the workout screens and the coach.
     let zoneSet: HRZoneSet
 
-    /// Smoothed, spike-filtered live HR from AppModel (median over a short window).
-    private var displayHR: Int? { model.bpm }
+    /// The one live resolver's reading (`LiveHeartRateHub`): the strap's smoothed figure while it streams.
+    private var displayHR: Int? { liveHR.liveBPM }
     private var activeConnection: Bool { activeIsWhoop && live.connected && live.bonded }
 
     /// The live HR zone for the focal readout's colour world (presentation only). 0 = below Zone 1.
@@ -1355,7 +1383,7 @@ private struct LivePhysiology: View {
                 Spacer()
                 if let rmssd = rollingRMSSD {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("RMSSD")
+                        Text("HRV")
                             .font(StrandFont.footnote)
                             .foregroundStyle(StrandPalette.textTertiary)
                         Text("\(Int(rmssd.rounded())) ms")
@@ -1363,7 +1391,7 @@ private struct LivePhysiology: View {
                             .foregroundStyle(StrandPalette.metricCyan)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Rolling RMSSD \(Int(rmssd.rounded())) milliseconds")
+                    .accessibilityLabel("Rolling HRV \(Int(rmssd.rounded())) milliseconds")
                 }
             }
             rrTrace
@@ -1446,6 +1474,7 @@ private struct LivePhysiology: View {
 /// The Signal Trust rail's tiles. Owns LiveState so the value + tint refresh re-renders only the rail.
 private struct LiveSignalTrustRail: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var liveHR: LiveHeartRate
     @EnvironmentObject private var live: LiveState
     let activeConnection: Bool
     /// Resolved by the parent (#2075): the battery tile below must describe the ACTIVE device.
@@ -1458,7 +1487,7 @@ private struct LiveSignalTrustRail: View {
         )
     }
 
-    private var displayHR: Int? { model.bpm }
+    private var displayHR: Int? { liveHR.liveBPM }
     /// Oura ring actively streaming live HR — trusted stream without a WHOOP bond (see LiveView.ringStreaming).
     private var ringStreaming: Bool { live.connected && live.streamingLiveHR }
     /// #218: a live link for the wear stat = a WHOOP bond OR an Oura HR stream. Oura streams only while worn
@@ -1539,7 +1568,7 @@ private struct LiveSignalTrustRail: View {
                   tint: live.backfilling ? StrandPalette.metricCyan : StrandPalette.textSecondary,
                   frac: live.backfilling ? 0.6 : (live.lastSyncedAt == nil ? nil : 1)),
             .init(title: String(localized: "Battery"),
-                  value: activeBatteryPct.map { "\($0)%" } ?? String(localized: "Unknown"),
+                  value: activeBatteryPct.map { UnitFormatter.percentText("\($0)") } ?? String(localized: "Unknown"),
                   // "by strap" only when a strap is what reported it (#2075).
                   detail: live.charging == true ? String(localized: "Charging")
                           : activeIsWhoop ? String(localized: "Last reported by strap")
@@ -1568,14 +1597,15 @@ private struct LiveSignalTrustRail: View {
 /// AppModel so the 1 Hz HR/effort refresh re-renders only this block.
 private struct ActiveWorkoutLive: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var liveHR: LiveHeartRate
     let workout: AppModel.ActiveWorkout
     let effortScale: EffortScale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: NoopMetrics.gap) {
-                stat("HR", model.bpm.map { "\($0)" } ?? "—",
-                     tint: model.bpm == nil ? StrandPalette.textPrimary : StrandPalette.metricRose)
+                stat("HR", model.workoutLiveBpm.map { "\($0)" } ?? "—",
+                     tint: model.workoutLiveBpm == nil ? StrandPalette.textPrimary : StrandPalette.metricRose)
                 stat(String(localized: "Avg"), workout.avgHr > 0 ? "\(workout.avgHr)" : "—")
                 stat(String(localized: "Peak"), workout.peakHr > 0 ? "\(workout.peakHr)" : "—")
                 stat(String(localized: "Effort"), UnitFormatter.effortDisplay(workout.liveStrain, scale: effortScale),

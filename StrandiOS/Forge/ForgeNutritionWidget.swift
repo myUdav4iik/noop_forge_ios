@@ -9,8 +9,8 @@ import WhoopStore
 /// The Food page showed the plan's progress and the Energy card the burn; the macros stood nowhere at all,
 /// and neither did "what may I still eat today". This tile answers both.
 ///
-/// Small says what is left of the day and what has been eaten of the goal; two columns adds the three
-/// macros against theirs; the whole row adds them as bars and the week's calories.
+/// Over two columns it says what is left of the day, with the way to the goal as one bar and protein, the one macro
+/// people count, beside it. The whole row adds protein as its own bar, the other two as a line and the week's calories.
 ///
 /// The goal is NOT resolved here. It comes from the one order the app resolves it in
 /// (`FoodTargets.dayGoal`), over the same reads the Food page makes, so the tile and the page cannot name
@@ -19,41 +19,59 @@ struct ForgeNutritionWidget: View {
     var compact: TileSize? = nil
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
-    @State private var reading: ForgeNutritionReading?
+    /// What the last read of this run found (`ForgeLastValues`), read again behind it.
+    @State private var reading: ForgeNutritionReading? = ForgeLastValues.value(ForgeLastValues.dayKey("nutrition.reading"))
+    /// The day has been read once: until then the tile has its loading look, not a dash "left today".
+    @State private var loaded = false
+    private var loading: Bool { reading == nil && !loaded }
 
     var body: some View {
         Group {
             if let compact {
                 ForgeCardTile(symbol: "fork.knife", label: String(localized: "Nutrition"),
-                              value: left, unit: "kcal",
-                              caption: compact == .medium ? macroLine : eatenOfGoal,
-                              tint: StrandPalette.energyHighlight, route: ForgeRoute.food)
+                              value: lead?.value, unit: lead == nil ? "" : "kcal",
+                              caption: compact == .medium ? ForgeMeasureWidget.joined([lead?.words, proteinLine]) : lead?.words,
+                              tint: StrandPalette.energyHighlight, route: ForgeRoute.food, loading: loading,
+                              foot: reading?.eatenShare.map { .share($0) })
             } else {
                 full
             }
         }
-        .task(id: repo.derivedReload) { reading = await ForgeNutritionReading.load(repo: repo, profile: profile) }
+        .task(id: repo.derivedReload) {
+            let read = await ForgeNutritionReading.load(repo: repo, profile: profile)
+            guard !Task.isCancelled else { return }
+            reading = read
+            loaded = true
+            ForgeLastValues.keep(read, ForgeLastValues.dayKey("nutrition.reading"))
+        }
     }
 
-    private var left: String? {
-        reading?.leftKcal.map { Int($0.rounded()).formatted(.number.locale(AppLanguage.activeLocale)) }
+    private static func whole(_ v: Double) -> String { Int(v.rounded()).formatted(.number.locale(AppLanguage.activeLocale)) }
+
+    /// The figure the tile leads with and what it is: what is left, how far past the goal, or without a goal what was
+    /// eaten. Past the goal "0 left" hid by how much.
+    private var lead: (value: String, words: String)? {
+        guard let r = reading else { return nil }
+        guard let goal = r.goalKcal, goal > 0 else {
+            return r.eatenKcal.map { (Self.whole($0), String(localized: "Eaten today")) }
+        }
+        let left = goal - (r.eatenKcal ?? 0)
+        return left >= 0 ? (Self.whole(left), String(localized: "left today"))
+            : (Self.whole(-left), String(localized: "Over goal"))
     }
 
     private var eatenOfGoal: String? {
-        guard let eaten = reading?.eatenKcal, let goal = reading?.goalKcal else { return nil }
-        let e = Int(eaten.rounded()).formatted(.number.locale(AppLanguage.activeLocale))
-        let g = Int(goal.rounded()).formatted(.number.locale(AppLanguage.activeLocale))
-        return String(localized: "\(e) of \(g) kcal eaten")
+        guard let r = reading, let goal = r.goalKcal, goal > 0 else { return nil }
+        return String(localized: "\(Self.whole(r.eatenKcal ?? 0)) of \(Self.whole(goal)) kcal eaten")
     }
 
-    /// "P 142/160 · C 180/240 · F 55/70 g", the three macros against their goals.
-    private var macroLine: String? {
-        guard let r = reading, let p = r.proteinG, let c = r.carbsG, let f = r.fatG else { return nil }
-        func g(_ v: Double) -> String { String(Int(v.rounded())) }
-        guard let pg = r.proteinGoal, let cg = r.carbsGoal, let fg = r.fatGoal else {
-            return String(localized: "P \(g(p)) · C \(g(c)) · F \(g(f)) g")
-        }
-        return String(localized: "P \(g(p))/\(g(pg)) · C \(g(c))/\(g(cg)) · F \(g(f))/\(g(fg)) g")
+    private var proteinLine: String? {
+        guard let p = reading?.proteinG else { return nil }
+        return String(localized: "Protein") + " " + Self.grams(p, reading?.proteinGoal)
+    }
+
+    private static func grams(_ value: Double, _ goal: Double?) -> String {
+        goal.map { "\(whole(value)) / \(whole($0)) g" } ?? "\(whole(value)) g"
     }
 
     @ViewBuilder private var full: some View {
@@ -65,11 +83,15 @@ struct ForgeNutritionWidget: View {
                     Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
                         .foregroundStyle(ForgeColor.tertiary)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
-                    ForgeFont.figureText(left ?? "–", size: 28)
-                        .foregroundStyle(left == nil ? ForgeColor.secondary : ForgeColor.text)
-                        .contentTransition(.numericText())
-                    Text("left today").font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                if let lead {
+                    HStack(alignment: .firstTextBaseline, spacing: NoopMetrics.space2) {
+                        ForgeFont.figureText(lead.value, size: 28)
+                            .foregroundStyle(ForgeColor.text)
+                            .contentTransition(.numericText())
+                        Text(verbatim: ["kcal", lead.words].joined(separator: " "))
+                            .font(ForgeFont.body).foregroundStyle(ForgeColor.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
                 if let eatenOfGoal {
                     Text(verbatim: eatenOfGoal).font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary)
@@ -80,9 +102,14 @@ struct ForgeNutritionWidget: View {
                     if r.weekKcal.count > 1 {
                         Text("This week").font(ForgeFont.caption).foregroundStyle(ForgeColor.tertiary)
                         ForgeWeekBars(points: r.weekKcal.map { .init(day: $0.day, value: $0.kcal) },
-                                      today: Repository.localDayKey(Date()), goal: r.goalKcal,
+                                      today: Repository.logicalDayKey(Date()), goal: r.goalKcal,
                                       tint: StrandPalette.energyHighlight, height: 56)
                     }
+                } else if loading {
+                    ForgeLinesLoading(lines: 3).padding(.vertical, 4)
+                } else {
+                    ForgeTileEmpty(symbol: nil, text: String(localized: "Nothing recorded today yet."),
+                                   tint: StrandPalette.energyHighlight)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -142,8 +169,8 @@ struct ForgeNutritionReading {
     var fatGoal: Double?
     var weekKcal: [(day: String, kcal: Double)] = []
 
-    /// What is left of today, never below nothing: past the goal there is nothing left, not a negative.
-    var leftKcal: Double? { goalKcal.flatMap { g in eatenKcal.map { max(0, g - $0) } } }
+    /// How far the day is into its goal; nil without a goal, so no bar claims one.
+    var eatenShare: Double? { goalKcal.flatMap { $0 > 0 ? (eatenKcal ?? 0) / $0 : nil } }
     /// Whether anything has been logged at all. The gallery offers the tile only then, as it offers the
     /// cycle card only to the people it is for: an empty tile would be a goal with nothing to weigh.
     var logged: Bool { (eatenKcal ?? 0) > 0 || weekKcal.contains { $0.kcal > 0 } }
@@ -158,7 +185,10 @@ struct ForgeNutritionReading {
     /// Main-actor because the energy plan model is: the tile's own `.task` already runs there.
     @MainActor
     static func load(repo: Repository, profile: ProfileStore) async -> ForgeNutritionReading? {
-        let todayKey = Repository.localDayKey(Date())
+        // The logical day (rolls at 04:00), as Today and the Energy page: a snack logged at 00:30 belongs to the
+        // evening it ends, the day the wearer has not slept on yet, so it counts against that day's goal and the
+        // tile does not empty at midnight while Today still shows the day before (review 2026-12-17).
+        let todayKey = Repository.logicalDayKey(Date())
         // Keyed on the energy model and the analysis too, not the data refresh alone: the targets are priced
         // from the energy model, whose commit does not bump `refreshSeq`, so a reading taken before it kept
         // the first launch's protein and carbs for the whole session.
@@ -172,7 +202,7 @@ struct ForgeNutritionReading {
     @MainActor
     private static func read(repo: Repository, profile: ProfileStore) async -> ForgeNutritionReading? {
         guard let store = await repo.storeHandle() else { return nil }
-        let today = Repository.localDayKey(Date())
+        let today = Repository.logicalDayKey(Date())
         let analytics = Repository.analyticsProfile(profile)
 
         // The base goal, from the energy plan the Food page reads.

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import StrandCore
 import StrandDesign
 
@@ -14,6 +15,8 @@ struct DietPlanView: View {
     @EnvironmentObject private var repo: Repository
     @State private var editing = false
     @State private var confirmEnd = false
+    /// Set when keeping the plan's goal failed; the plan then still runs.
+    @State private var keepFailed = false
     @State private var showProteinFoods = false
 
     var body: some View {
@@ -53,7 +56,7 @@ struct DietPlanView: View {
                     if !plan.hideNumbers, plan.steering != .manual { DietBurnCard(model: model) }
                     FoodSectionHeader(title: String(localized: "Every day"))
                     // The numbers in force today: a break week or the step down to holding changes them for a while.
-                    numbers(plan, model.result(for: Repository.localDayKey(.now)) ?? r)
+                    numbers(plan, model.result(for: Repository.logicalDayKey(.now)) ?? r)
                     FoodSectionHeader(title: String(localized: "Foods that suit it"))
                     fits(plan)
                     ForEach(r.notes, id: \.self) { n in
@@ -62,6 +65,9 @@ struct DietPlanView: View {
                             .frame(maxWidth: .infinity, alignment: .leading).forgeCard()
                     }
                     actions(plan)
+                } else if model.plan != nil, !model.loaded {
+                    // The plan is there, its figures are still being read: never the invitation to make one.
+                    ForgePageLoading(cards: 3)
                 } else {
                     empty
                 }
@@ -89,9 +95,20 @@ struct DietPlanView: View {
         }
         .sheet(isPresented: $editing) { DietPlannerView(model: model, start: model.plan).environmentObject(repo) }
         .confirmationDialog("End the plan?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("End plan", role: .destructive) { model.savePlan(nil) }
+            // The plan's goal can stay as the wearer's own; otherwise the goals from before the plan act again.
+            Button("End and keep the plan's goal") {
+                Task { if await !model.endPlan(keepingGoal: true, repo: repo) { keepFailed = true } }
+            }
+            Button("End and use my earlier goals", role: .destructive) {
+                Task { _ = await model.endPlan(keepingGoal: false, repo: repo) }
+            }
         } message: {
-            Text("Your goal goes back to your usual burn. Your logged food stays.")
+            Text("Keep the plan's calories and macros as your own goal, or go back to the goals you had before the plan. Your logged food stays.")
+        }
+        .alert("The plan's goal could not be kept", isPresented: $keepFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your plan is still running. Try again in a moment.")
         }
     }
 
@@ -121,7 +138,7 @@ struct DietPlanView: View {
     /// The shared question for the coach (`DietCoachPrompt`), which Android's plan page sends too.
     private func coachPrompt(_ plan: DietPlan, _ r: DietTargets.Result) -> String {
         DietCoachPrompt.text(opening: String(localized: "Look at my diet plan and tell me how it is going and what you would change."),
-                             plan: plan, result: r, phase: model.phase(for: Repository.localDayKey(.now)),
+                             plan: plan, result: r, phase: model.phase(for: Repository.logicalDayKey(.now)),
                              week: model.planWeek, adviceKinds: model.advice.map(\.kind.rawValue))
     }
 
@@ -135,7 +152,7 @@ struct DietPlanView: View {
 
     private func numbers(_ plan: DietPlan, _ r: DietTargets.Result) -> some View {
         VStack(alignment: .leading, spacing: NoopMetrics.space3) {
-            if case let phase = model.phase(for: Repository.localDayKey(.now)), phase != .main {
+            if case let phase = model.phase(for: Repository.logicalDayKey(.now)), phase != .main {
                 Label(FoodText.phase(phase), systemImage: "pause.circle.fill").font(ForgeFont.body.weight(.semibold))
                     .foregroundStyle(ForgeSection.nutrition.accent)
             }
@@ -158,7 +175,7 @@ struct DietPlanView: View {
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let split = DietTargets.trainingAndRestKcal(plan: plan, result: r, training: model.training, day: Repository.localDayKey(.now)) {
+                if let split = DietTargets.trainingAndRestKcal(plan: plan, result: r, training: model.training, day: Repository.logicalDayKey(.now)) {
                     Text("Training days \(FoodText.kcal(split.training)) kcal · rest days \(FoodText.kcal(split.rest)) kcal")
                         .font(ForgeFont.caption).foregroundStyle(ForgeColor.secondary).monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
@@ -178,7 +195,7 @@ struct DietPlanView: View {
                 macro(String(localized: "Carbs"), r.carbsG, ForgeColor.carbs)
                 macro(String(localized: "Fat"), r.fatG, ForgeColor.fat)
             }
-            NavigationLink { EnergyPlanView() } label: {
+            NavigationLink { ForgeEnergyView() } label: {
                 HStack(spacing: NoopMetrics.space2) {
                     Text("How your burn is worked out")
                     Spacer(minLength: NoopMetrics.space2)
@@ -382,7 +399,11 @@ struct DietPlanLine: View {
     }
 
     private var title: String {
-        guard let plan = model.plan, let r = model.planResult else { return String(localized: "Plan your diet") }
+        guard let plan = model.plan else { return String(localized: "Plan your diet") }
+        // The figures are read after the page is up; until then the plan's own goal names it.
+        guard let r = model.planResult else {
+            return model.loaded ? String(localized: "Plan your diet") : DietText.goal(plan.goal)
+        }
         if r.goal == .maintain || r.goal == .recomp || plan.hideNumbers { return DietText.goal(r.goal) }
         return String(localized: "\(DietText.goal(r.goal)) · \(DietText.percent(r.pacePercent)) a week")
     }

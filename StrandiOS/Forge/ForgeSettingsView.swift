@@ -1,13 +1,11 @@
 #if os(iOS)
 import SwiftUI
+import StrandCore
 import StrandDesign
 import StrandAnalytics
 
 /// Pushes inside the redesign's Settings sheet that are not a `MoreDestination`.
 enum ForgeSettingsRoute: Hashable {
-    /// The full former More index (every screen, with search). No longer listed in Settings, where the one
-    /// search covers every screen; kept as a route for deep links.
-    case allFeatures
     /// How Charge, Effort and Rest are scored: the guide and the model, as one page.
     case scoringGuide
     /// The grouped Strap page and the Devices and data sources page.
@@ -27,6 +25,7 @@ struct ForgeSettingsView<DeviceRow: View>: View {
 
     @EnvironmentObject private var profile: ProfileStore
     @EnvironmentObject private var watch: WatchSessionBridge
+    @EnvironmentObject private var repo: Repository
     @AppStorage(CoachFeaturePrefs.enabledKey) private var coachEnabled = false
     @AppStorage(AppLanguage.storageKey) private var languageRaw = AppLanguage.system.rawValue
 
@@ -69,31 +68,40 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    NavigationLink(value: ForgeSettingsRoute.strap) {
-                        ForgeStrapRow(mark: Self.headMark)
+                    StrapOnly {
+                        NavigationLink(value: ForgeSettingsRoute.strap) {
+                            ForgeStrapRow(mark: Self.headMark)
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
                 // Goals live on the "You" page since 2026-12-05; one home, not two.
                 group("Plan and coach") {
                     pageRow(.training)
                     pageRow(.coach, value: coachEnabled ? String(localized: "On") : String(localized: "Off"))
                 }
-                group("Strap and devices") {
-                    pageRow(.strapActions)
-                    NavigationLink(value: ForgeSettingsRoute.devicesSources) {
-                        ForgeHubRowLabel(icon: SettingsIcon("arrow.triangle.branch", tint: .teal),
-                                         title: Text("Devices and data sources"),
-                                         subtitle: Text("Devices, imports and where steps come from"))
-                    }
-                    .buttonStyle(.plain)
-                    if watch.hasPairedWatch {
+                // One "Strap" entry above holds the strap, its actions, battery and recording and the devices
+                // (navigation round 2026-12-17); the watch keeps its own row while one is paired or is the wearer's
+                // device. The row is the NOOP app on the watch, named so, because the watch can be the data source
+                // (through Apple Health) while that app is not installed: when this installation cannot use it, the
+                // row is greyed out with the one reason `AppleWatchAvailability` gives (signature, bundle, pairing).
+                if watch.hasPairedWatch || repo.activeDeviceIsAppleWatch {
+                    SettingsList {
+                    if case .unusable(let reason) = AppleWatchAvailability.watchApp(
+                        AppleWatchAvailabilityReader.facts(watch: watch)) {
+                        // Grey says the watch app cannot be used here: a status, not a topic.
+                        ForgeHubRowLabel(icon: SettingsIcon("applewatch", tint: .gray),
+                                         title: Text("NOOP on Apple Watch"),
+                                         subtitle: Text(verbatim: AppleWatchAvailabilityReader.text(reason)))
+                            .opacity(0.5)
+                            .accessibilityElement(children: .combine)
+                    } else {
                         NavigationLink(value: ForgeSettingsRoute.appleWatch) {
-                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", tint: .orange),
-                                             title: Text("Apple Watch"),
+                            ForgeHubRowLabel(icon: SettingsIcon("applewatch", topic: .device),
+                                             title: Text("NOOP on Apple Watch"),
                                              subtitle: Text("Start page, zones, splits, animations"))
                         }
                         .buttonStyle(.plain)
+                    }
                     }
                 }
                 group("Look and language") {
@@ -107,6 +115,13 @@ struct ForgeSettingsView<DeviceRow: View>: View {
                 }
                 group("Data and calculation") {
                     pageRow(.dataBackup)
+                    NavigationLink(value: ForgeSettingsRoute.devicesSources) {
+                        // Data sources are the water topic, which Data & Backup holds here; mint is free.
+                        ForgeHubRowLabel(icon: SettingsIcon("square.and.arrow.down", hue: .mint),
+                                         title: Text("Data sources"),
+                                         subtitle: Text("Imports, Apple Health and where steps come from"))
+                    }
+                    .buttonStyle(.plain)
                     pageRow(.calculations)
                 }
                 group("Help and more") {
@@ -214,7 +229,9 @@ struct ForgeHubRowLabel: View {
 
 /// The strap's row at the head of the index with its state under the name. Its own view, so the strap's
 /// ticks redraw only this row. The state is the one strap battery status (`StrapBatteryStatusReader`)
-/// the battery page and the strap settings show, so this row cannot claim a level they do not.
+/// the battery page and the strap settings show, so this row cannot claim a level they do not. The row carries
+/// the strap page's device tile like every other row (owner, 2026-12-18); the level and how fresh it is are in
+/// the line under the name, which is where the ring beside it used to repeat them.
 private struct ForgeStrapRow: View {
     /// The ring's diameter, the profile photo's above it.
     var mark: CGFloat = 44

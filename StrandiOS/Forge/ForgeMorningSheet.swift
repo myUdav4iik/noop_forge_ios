@@ -1,5 +1,7 @@
 #if os(iOS)
 import SwiftUI
+import StrandAnalytics
+import StrandCore
 import StrandDesign
 import WhoopStore
 
@@ -7,11 +9,10 @@ import WhoopStore
 /// in three steps. The morning has one sheet; this is the part of the 13.1 "Last night" sheet the journal page does
 /// not already ask (merge of main into 13.1, 2026-12-07; the questions moved to the journal's own day card).
 ///
-/// The rating is stored as before: the numeric journal entry `ratingQuestion` under the wake day (1 rough, 2 okay,
-/// 3 rested), written on the tap. Nothing shows when the night is missing or older than `freshHours`.
+/// The rating is the one Today's morning card and the journal page ask for as well (`SleepRating` in the core), written
+/// on the tap, so an answer given in one place stands in all. Nothing shows when the night is missing or older than
+/// `freshHours`.
 enum ForgeMorningSheet {
-    /// The journal question the sleep rating is stored under.
-    static let ratingQuestion = "How did you sleep?"
     /// A night that ended longer ago than this is no longer "last night".
     static let freshHours = 14.0
 
@@ -20,7 +21,7 @@ enum ForgeMorningSheet {
         let end: Date
         let asleepMinutes: Double
         var id: Int { Int(end.timeIntervalSince1970) }
-        /// The local day the night ended on, the day the rating is stored under.
+        /// The local day the night ended on, the day the rating is asked for.
         var day: String { Repository.localDayKey(end) }
     }
 
@@ -37,6 +38,9 @@ enum ForgeMorningSheet {
 /// The night's span and the sleep rating (`ForgeSleepRatingCard`), at the top of the journal's morning sheet.
 struct ForgeLastNightHeader: View {
     @EnvironmentObject private var repo: Repository
+    /// Runs when the rating is on screen and after every stored tap, so the page under it leaves the question out and
+    /// counts the answer.
+    var onRating: @MainActor () async -> Void = {}
     @State private var night: ForgeMorningSheet.Night?
 
     private static func clock(_ d: Date) -> String {
@@ -48,16 +52,17 @@ struct ForgeLastNightHeader: View {
             if let night {
                 VStack(alignment: .leading, spacing: NoopMetrics.space3) {
                     span(night)
-                    ForgeSleepRatingCard(day: night.day)
+                    ForgeSleepRatingCard(day: night.day, onRated: onRating)
                 }
             }
         }
-        .task {
+        .taskEvenWhileEmpty {
             let latest = await ForgeRecentSleep.load(repo: repo, days: 2).nights.max { $0.end < $1.end }
             let found = ForgeMorningSheet.fresh(
                 latest: latest.map { ForgeMorningSheet.Night(start: $0.start, end: $0.end, asleepMinutes: $0.asleepMinutes) },
                 now: Date())
             night = found
+            if found != nil { await onRating() }
         }
     }
 

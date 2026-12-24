@@ -22,16 +22,25 @@ final class StudioController: ObservableObject {
     @Published private(set) var loaded = false
     @Published private(set) var active: StudioPlan?
     @Published private(set) var drafts: [StudioPlan] = []
+    /// Today's open strength routines of the active plan (`StudioPlanSync.todayRoutines`), which its starts look their
+    /// own session up in: the followed programme's open routines never hold them, because the carrier rests.
+    @Published private(set) var todayRoutines: [TrainingRoutine] = []
     @Published private(set) var profile = AthleteProfile(computedFor: "")
     @Published private(set) var exercises: [TrainingExercise] = []
     /// The catalogue name of each lift the profile keys by `ExerciseIdentity` key, resolved once per load.
     private var liftNames: [String: String] = [:]
-    @Published private(set) var candidates: [StudioCandidate] = []
+    /// Written by `solve` and `showRaceTimes` only.
+    @Published var candidates: [StudioCandidate] = []
     @Published private(set) var solving = false
     @Published private(set) var forecast: StudioForecast?
     @Published private(set) var lastError: String?
 
-    private var history: [PlanSimulation.DailyLoad] = []
+    private(set) var history: [PlanSimulation.DailyLoad] = []
+
+    /// The race page's finishing times by goal, which the forecast repeats (`StudioController+Race.swift`).
+    var raceTimes: [String: TimeRange] = [:]
+    /// The wearer's own hills, read once a day.
+    var raceGradient: (day: String, value: PersonalGradient)?
 
     /// Where AgeLess prices a plan from: the wearer's age and sex, and their newest AgeLess week when there is one.
     struct AgeLessStart: Equatable {
@@ -67,9 +76,21 @@ final class StudioController: ObservableObject {
         }
         active = rows.first { $0.status == .active }?.plan
         drafts = rows.filter { $0.status == .draft }.compactMap(\.plan)
+        await loadTodayRoutines(repo: repo)
         // The cardio lane's own load, the unit `PlanSimulation` prices the plan in (never the day strain).
         history = await repo.studioCardioLaneDailyLoads()
+        if let active { await loadRaceTimes(active, repo: repo) }
         loaded = true
+    }
+
+    /// Reads today's open strength routines of the active plan again (after a logged or skipped session too).
+    func loadTodayRoutines(repo: any StudioRepository) async {
+        guard active != nil, let store = await repo.studioStore() else {
+            if !todayRoutines.isEmpty { todayRoutines = [] }
+            return
+        }
+        let open = StudioSessionText.routines(await StudioPlanSync.todayRoutines(store: store, today: today), of: active)
+        if open != todayRoutines { todayRoutines = open }
     }
 
     /// Reads the AgeLess start once per screen: nil without an age or a sex in the profile.
@@ -123,6 +144,7 @@ final class StudioController: ObservableObject {
             #endif
             return PlanSolver.solve(request, catalog: catalog, now: Int(Date().timeIntervalSince1970))
         }.value
+        showRaceTimes()
     }
 
     func context(for plan: StudioPlan, limits: PlanLimits) -> ValidationContext {
@@ -147,7 +169,8 @@ final class StudioController: ObservableObject {
 
     /// The plan run forward on the cardio lane from today, from the wearer's own load history.
     func simulate(_ plan: StudioPlan) {
-        forecast = PlanSimulation.run(plan: plan, profile: profile, history: history, from: today, catalog: exercises)
+        forecast = PlanSimulation.run(plan: plan, profile: profile, history: history, from: today, catalog: exercises,
+                                      raceTimes: raceTimes)
     }
 
     // MARK: Storing
@@ -172,9 +195,7 @@ final class StudioController: ObservableObject {
         guard let store = await repo.studioStore() else { return }
         do {
             _ = try await store.saveStudioPlan(plan)
-            let activation = try await StudioPlanSync.activate(store: store, planId: plan.id, today: today,
-                                                               stored: { UserDefaults.standard.string(forKey: $0) })
-            for key in activation?.ladderSettingKeysToClear ?? [] { UserDefaults.standard.removeObject(forKey: key) }
+            _ = try await StudioPlanSync.activate(store: store, planId: plan.id, today: today)
             await applyEating(of: plan, repo: repo)
             if let kg = plan.goals.goals.first(where: { $0.kind == .weightLoss })?.targetWeightKg {
                 await repo.studioAdoptWeightTarget(kg)
@@ -245,8 +266,20 @@ final class StudioController: ObservableObject {
                       repo: any StudioRepository) async {
         let now = Int(Date().timeIntervalSince1970)
         guard let row = StudioSessionRecord.workout(session, activeSeconds: finish.seconds, startTs: finish.startTs,
-                                                    endTs: finish.endTs) else { return }
+                                                    endTs: finish.endTs) else {
+            // The next session must find the recorder free.
+            if finish.sensors { SensorRecording.shared.discard() }
+            return
+        }
         await repo.studioSaveManualWorkout(row)
+        if finish.sensors {
+            if let store = await repo.studioStore(),
+               let key = await SessionMeasures.key(startTs: row.startTs, sport: row.sport, store: store) {
+                _ = try? await SensorRecording.shared.finish(for: key, endTs: row.endTs, store: store)
+            }
+            // Whatever happened, the next session starts with an empty recording.
+            SensorRecording.shared.discard(startedBefore: row.endTs)
+        }
         // Effort goes to the one session-RPE store, keyed by the workout's start like any rating of a manual workout.
         if let effort = finish.effort {
             await repo.studioRecordSessionRPE(Double(effort), startTs: row.startTs, sport: row.sport, ratedAtTs: now)
@@ -664,6 +697,12 @@ protocol StudioRepository: AnyObject, HealthspanSeriesReading {
     var studioLowEnergy: Bool { get }
     /// The profile's age in years, 0 when unknown.
     var studioProfileAge: Int { get }
+    /// The profile's height, nil when unknown.
+    var studioHeightCm: Double? { get }
+    /// The wearer's answers about warning signs, pregnancy and conditions (`TrainingSafety.Settings`).
+    var studioSafety: TrainingSafety.Settings { get }
+    /// Where the newest recorded route started, for the weather of training and of a race nearby. Callers round it.
+    func studioTrainingPlace() async -> (lat: Double, lon: Double)?
     /// A weight-loss goal's target becomes the weight page's target (C.P3.1).
     func studioAdoptWeightTarget(_ kg: Double) async
     /// The plan's rows changed: the session reminders are planned again.

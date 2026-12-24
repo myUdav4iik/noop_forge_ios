@@ -7,6 +7,10 @@ import StrandDesign
 enum ForgeYouRoute: Hashable {
     case settings
     case badges
+    /// "What Forge learned": what the answers taught the app, and how to correct it.
+    case learned
+    /// "Your data": export, backup and delete in one place.
+    case yourData
 }
 
 /// The gear opens Settings directly. The adjacent personal page keeps every tool in reach.
@@ -71,6 +75,15 @@ struct ForgeYouView: View {
                     ForgeYouFeatureTile(item: .goals, tall: true)
                     ForEach(ForgeYouItem.grid) { ForgeYouFeatureTile(item: $0) }
                 }
+                ForgeGroup {
+                    row(ForgeYouRoute.learned, symbol: "lightbulb", hue: MenuTopic.coach.role,
+                        title: String(localized: "What Forge learned"),
+                        subtitle: String(localized: "What your answers taught the app"))
+                    ForgeRowDivider(inset: ForgeRowDivider.menuInset)
+                    row(ForgeYouRoute.yourData, symbol: "externaldrive", hue: MenuTopic.water.role,
+                        title: String(localized: "Your data"),
+                        subtitle: String(localized: "Export, backup and delete"))
+                }
             }
             .padding(.horizontal, NoopMetrics.screenHPadding)
             .padding(.top, NoopMetrics.space2)
@@ -78,6 +91,17 @@ struct ForgeYouView: View {
         }
         // The plain canvas of every page in the redesign: the colour belongs to the tiles, not to a wash.
         .background(ForgeColor.canvas.ignoresSafeArea())
+    }
+
+    /// One row: the symbol on the menu tile in its topic's colour, no colour twice on the page (menu colours,
+    /// 2026-12-18).
+    private func row<Route: Hashable>(_ route: Route, symbol: String, hue: AppleInspiredColorRole, title: String,
+                                      subtitle: String?) -> some View {
+        NavigationLink(value: route) {
+            ForgeRow(systemImage: symbol, tint: hue.color, title: title, subtitle: subtitle,
+                     compact: true, menuRole: hue)
+        }
+        .buttonStyle(.plain)
     }
 
     /// The photo large, so the page reads as the person's own; a tap opens the profile. Beside it the strap's
@@ -152,7 +176,8 @@ private struct ForgeYouGroundFacts: View {
                  value: Text(verbatim: ForgeSleepView.durationText(Double(WindDownNudge.sleepNeedMinutes))),
                  source: needLearned ? Text("learned") : Text("starting value"))
             NavigationLink(value: MoreDestination.alarms) {
-                fact(symbol: "bed.double.fill", tint: ForgeColor.rest,
+                // The sleep need keeps Rest's colour; the bedtime takes the evening's orange, so the two differ.
+                fact(symbol: "bed.double.fill", tint: AppleInspiredColorRole.orange.color,
                      label: Text("Bedtime"),
                      value: bed.map { Text($0, format: .dateTime.hour().minute().locale(AppLanguage.activeLocale)) }
                         ?? Text("Not set yet"),

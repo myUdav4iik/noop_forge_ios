@@ -35,6 +35,7 @@ final class TrainingHubModel: ObservableObject {
     /// and stays the one answer to what to train today.
     @Published private(set) var programs: [TrainingProgram] = []
     @Published private(set) var workouts: [NativeWorkout] = []
+    private var muscleFeedback: [MuscleSessionFeedback] = []
     @Published private(set) var resolvedHistory = ResolvedStrengthHistory(
         sessions: [], workouts: [], templates: [:])
     @Published private(set) var trackers: [SessionTrackerAttribution] = []
@@ -59,12 +60,14 @@ final class TrainingHubModel: ObservableObject {
         async let plan = repo.nativeTrainingPlan(weekStartsOn: weekStartsOn)
         async let programs = repo.nativeTrainingPrograms()
         async let workouts = repo.nativeWorkouts()
+        async let feedback = repo.muscleFeedback()
         async let trackers = repo.nativeTrainingTrackers()
         async let resolved = repo.resolvedStrengthHistory(days: ResolvedStrengthHistory.allHistoryDays)
         self.exercises = await exercises
         self.plan = await plan
         self.programs = await programs
         self.workouts = await workouts
+        self.muscleFeedback = await feedback
         self.trackers = await trackers
         self.resolvedHistory = await resolved
         refreshPerformanceHistory()
@@ -79,7 +82,7 @@ final class TrainingHubModel: ObservableObject {
 
     var startContext: TrainingStartContext {
         TrainingStartContext(exercises: exercises, plan: plan, programs: programs,
-                             workouts: workouts, performance: performanceHistory)
+                             workouts: workouts, performance: performanceHistory, muscleFeedback: muscleFeedback)
     }
 
     private func refreshPerformanceHistory() {
@@ -185,7 +188,7 @@ final class TrainingHubModel: ObservableObject {
             try await repo.saveNativeTrainingRoutine(placed)
             await refreshPlans(repo: repo)
         } catch {
-            errorMessage = String(localized: "The routine could not be saved.")
+            errorMessage = String(localized: "The routine couldn't be saved. Nothing was changed; try again.")
         }
     }
 
@@ -328,7 +331,7 @@ final class TrainingHubModel: ObservableObject {
             try await repo.saveNativeTrainingRoutine(placed)
             await refreshPlans(repo: repo)
         } catch {
-            errorMessage = String(localized: "The routine could not be saved.")
+            errorMessage = String(localized: "The routine couldn't be saved. Nothing was changed; try again.")
         }
     }
 
@@ -350,7 +353,7 @@ final class TrainingHubModel: ObservableObject {
             }
             await refreshPlans(repo: repo)
         } catch {
-            errorMessage = String(localized: "The routine could not be saved.")
+            errorMessage = String(localized: "The routine couldn't be saved. Nothing was changed; try again.")
         }
     }
 
@@ -455,7 +458,7 @@ final class TrainingHubModel: ObservableObject {
             }
             showRoutineImport(result, source: .hevy)
         } catch {
-            errorMessage = String(localized: "The Hevy routines could not be loaded.")
+            errorMessage = String(localized: "The Hevy routines couldn't be loaded. Nothing on this phone was changed; check the connection and try again.")
         }
     }
 

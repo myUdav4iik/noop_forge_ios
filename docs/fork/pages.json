@@ -31,7 +31,7 @@
   ],
   "not_pages": {
     "ios": {
-      "tab:more": "the new design has no More tab (tag 4); the More index is route:allfeatures"
+      "tab:more": "the new design has no More tab (tag 4); every screen is listed under its tab's All in list (2026-12-17)"
     }
   },
   "unrouted": [
@@ -105,14 +105,6 @@
       "tier": "core",
       "scrolls": true,
       "ios": {"status": "opens", "launch": "route:settings-hub", "aliases": ["screen:forgesettings"]}
-    },
-    {
-      "id": "allfeatures",
-      "title": "All screens (More index with search)",
-      "group": null,
-      "tier": "extended",
-      "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:allfeatures"}
     },
     {
       "id": "settings-strap",
@@ -323,6 +315,14 @@
       "ios": {"status": "opens", "launch": "route:sub-datasources", "aliases": ["route:datasources", "route:more-datasources", "route:tab-datasources"]}
     },
     {
+      "id": "sub-intervalsicu",
+      "title": "intervals.icu",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:intervalsicu", "aliases": ["route:more-intervalsicu"]}
+    },
+    {
       "id": "sub-testcentre",
       "title": "Test Centre",
       "group": "settings",
@@ -353,6 +353,54 @@
       "tier": "extended",
       "scrolls": true,
       "ios": {"status": "opens", "launch": "route:sub-equipment"}
+    },
+    {
+      "id": "sub-straphealth",
+      "title": "Strap Health",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-straphealth"}
+    },
+    {
+      "id": "sub-trainingsensors",
+      "title": "Training sensors",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-trainingsensors"}
+    },
+    {
+      "id": "sub-sensortest",
+      "title": "Test a sensor",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-sensortest"}
+    },
+    {
+      "id": "sub-warmupsteps",
+      "title": "Warm-up steps",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-warmupsteps"}
+    },
+    {
+      "id": "sub-resttimer",
+      "title": "Rest timer",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-resttimer"}
+    },
+    {
+      "id": "sub-ownedweights",
+      "title": "Weights I have",
+      "group": "settings",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:sub-ownedweights"}
     },
     {
       "id": "sub-exercisemedia",
@@ -611,12 +659,52 @@
       "ios": {"status": "opens", "launch": "route:metric-steps"}
     },
     {
-      "id": "health",
-      "title": "Health (full page)",
+      "id": "vitalbands",
+      "title": "Your vitals (each vital against the usual)",
       "group": "health",
       "tier": "extended",
       "scrolls": true,
-      "ios": {"status": "opens", "launch": "route:tab-health", "aliases": ["route:more-health", "screen:health"]}
+      "ios": {"status": "opens", "launch": "route:vitalbands"}
+    },
+    {
+      "id": "jetlag",
+      "title": "Time zones (jet-lag plan)",
+      "group": "jet-lag",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:jetlag"}
+    },
+    {
+      "id": "learned",
+      "title": "What Forge learned",
+      "group": "learned-about-you",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:learned"}
+    },
+    {
+      "id": "accuracy",
+      "title": "How accurate is Forge?",
+      "group": "accuracy",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:accuracy"}
+    },
+    {
+      "id": "yearletter",
+      "title": "Year letter (coach letter view)",
+      "group": null,
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:yearletter"}
+    },
+    {
+      "id": "inbox",
+      "title": "Messages (letters and app messages, one inbox)",
+      "group": null,
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:inbox"}
     },
     {
       "id": "focus-fitness",
@@ -841,6 +929,38 @@
       "tier": "extended",
       "scrolls": true,
       "ios": {"status": "opens", "launch": "route:muscles"}
+    },
+    {
+      "id": "trainingstudio",
+      "title": "Training Studio",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:trainingstudio"}
+    },
+    {
+      "id": "race",
+      "title": "Race",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:race"}
+    },
+    {
+      "id": "strengthchanges",
+      "title": "Changes to your plan",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:strengthchanges"}
+    },
+    {
+      "id": "endurancestrength",
+      "title": "Strength for endurance",
+      "group": "training",
+      "tier": "extended",
+      "scrolls": true,
+      "ios": {"status": "opens", "launch": "route:endurancestrength"}
     },
     {
       "id": "cardio",

@@ -100,15 +100,33 @@ extension WorkoutsView {
             .foregroundStyle(canMerge ? StrandPalette.effortColor : StrandPalette.textTertiary)
 
             Button(role: .destructive) {
-                let toDelete = chosen
-                selectionMode = false; selected.removeAll()
-                Task { await repo.bulkDeleteWorkouts(toDelete); await reload() }
+                // Several sessions ask first; one goes straight to the undo bar (decision 7, 2026-12-17).
+                if UndoDelete.needsConfirmation(.workout, count: chosen.count) {
+                    confirmingBulkDelete = chosen
+                } else {
+                    selectionMode = false; selected.removeAll()
+                    deleteWithUndo(chosen)
+                }
             } label: {
                 Label(String(localized: "Delete (\(chosen.count))"), systemImage: "trash")
                     .font(StrandFont.subhead)
             }
             .disabled(chosen.isEmpty)
             .foregroundStyle(chosen.isEmpty ? StrandPalette.textTertiary : StrandPalette.metricRose)
+            .confirmationDialog(String(localized: "Delete \(confirmingBulkDelete.count) workouts?"),
+                                isPresented: Binding(get: { !confirmingBulkDelete.isEmpty },
+                                                     set: { if !$0 { confirmingBulkDelete = [] } }),
+                                titleVisibility: .visible) {
+                Button(String(localized: "Delete"), role: .destructive) {
+                    let toDelete = confirmingBulkDelete
+                    confirmingBulkDelete = []
+                    selectionMode = false; selected.removeAll()
+                    deleteWithUndo(toDelete)
+                }
+                Button(String(localized: "Cancel"), role: .cancel) { confirmingBulkDelete = [] }
+            } message: {
+                Text("You can undo it right after.")
+            }
 
             Spacer(minLength: 0)
             Button(String(localized: "Cancel")) {
@@ -444,7 +462,7 @@ extension WorkoutsView {
 
     /// Right-click actions per row. A grandfathered DETECTED bout can be re-labelled as a real manual
     /// session or dismissed with its legacy marker retained. A MANUAL session can be edited or deleted.
-    /// Imported rows are never rewritten; an Apple Health or Health Connect session can be removed from NOOP.
+    /// Imported rows are never rewritten; most can be removed from NOOP (`WorkoutSource.removableImport`).
     @ViewBuilder
     func rowMenu(_ row: WorkoutRow) -> some View {
         switch WorkoutSource.classify(row.source) {

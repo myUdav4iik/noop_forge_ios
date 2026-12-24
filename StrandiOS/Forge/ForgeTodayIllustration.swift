@@ -77,6 +77,7 @@ struct ForgeTodayArt: View {
         .offset(y: visible ? 0 : NoopMetrics.space3)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+        // empty-card: "Minimal" draws no picture, so there is nothing to bring in.
         .onAppear {
             guard reveals else { return }
             withAnimation(visible ? nil : .easeOut(duration: 0.72)) { revealed = true }

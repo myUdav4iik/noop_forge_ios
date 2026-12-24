@@ -17,10 +17,44 @@ struct ForgeWorkoutsView: View {
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @AppStorage(UnitPrefs.distanceSystemKey) private var distanceSystemRaw = ""
     @AppStorage("training.weekStartsOn") private var weekStartRaw = TrainingWeekStart.monday.rawValue
-    @State private var rows: [WorkoutRow] = []
-    /// False until the first read, so the empty state never shows while the list is still loading.
-    @State private var loaded = false
+    /// The sessions as the last read in this run found them (`ForgeLastValues`), so the page opened again draws its
+    /// list at once and keeps it while each refresh reads again.
+    @State private var rows: [WorkoutRow] = ForgeLastValues.value(ForgeLastValues.dayKey("workouts.rows")) ?? [] {
+        didSet { memo.key = nil }
+    }
+    /// The sessions by week and the calendar's day totals, worked out once per change of `rows`, the first weekday or
+    /// the day: the page redraws on every published change of the store, and grouping a quarter of sessions with
+    /// calendar arithmetic each time was wasted.
+    @State private var memo = Memo()
+    private final class Memo {
+        var key: String?
+        var weeks: [Week] = []
+        var load: [Date: Double] = [:]
+    }
+
+    private var grouped: Memo {
+        let cal = calendar
+        let key = "\(cal.firstWeekday)|\(Repository.localDayKey(Date()))|\(cal.timeZone.identifier)"
+        if memo.key == key { return memo }
+        let byWeek = Dictionary(grouping: rows) { cal.dateInterval(of: .weekOfYear, for: Date(timeIntervalSince1970: TimeInterval($0.startTs)))?.start ?? .distantPast }
+        memo.weeks = byWeek.keys.sorted(by: >).map { Week(start: $0, rows: byWeek[$0] ?? []) }
+        var load: [Date: Double] = [:]
+        for r in rows {
+            let day = cal.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(r.startTs)))
+            load[day, default: 0] += r.energyKcal ?? (r.strain ?? 0) * 8
+        }
+        memo.load = load
+        memo.key = key
+        return memo
+    }
+    /// Set after the first read, so the empty page's photograph does not flash before the sessions arrive.
+    @State private var loaded = (ForgeLastValues.value(ForgeLastValues.dayKey("workouts.rows")) as [WorkoutRow]?) != nil
     @State private var scrolledPast = false
+    @EnvironmentObject private var intelligence: IntelligenceEngine
+    /// The shared undo bar (decision 7, 2026-12-17): a deleted session leaves the page at once and is deleted when
+    /// the bar goes. `hidden` holds the natural keys waiting on it.
+    @StateObject private var undo = ForgeUndoQueue()
+    @State private var hidden: Set<String> = []
 
     private var effortScale: EffortScale { UnitPrefs.resolveEffortScale(effortScaleRaw) }
     private var distanceSystem: UnitSystem {
@@ -36,10 +70,12 @@ struct ForgeWorkoutsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: NoopMetrics.space4) {
                 ForgeDetailHeader(overline: nil, title: String(localized: "Workouts"),
-                                  scrolledPast: $scrolledPast, picture: PagePicture(symbol: "figure.run", accent: "flame.fill", tint: ForgeColor.effort))
+                                  scrolledPast: $scrolledPast)
                 actions
                 calendarCard
                 weekNumbers
+                // Heart rate after training over time (wave 2, the long view); hidden until enough sessions.
+                ForgeWorkoutHeartRecovery()
                 ForEach(weeks, id: \.start) { week in
                     Text(Self.weekTitle(week.start, calendar: calendar))
                         .font(.system(.subheadline, weight: .semibold)).foregroundStyle(ForgeColor.secondary)
@@ -71,11 +107,47 @@ struct ForgeWorkoutsView: View {
         }
         .background(ForgeBackground(tab: .training))
         .forgeDetailBar(title: String(localized: "Workouts"), showsTitle: scrolledPast)
-        .task(id: repo.refreshSeq) {
-            rows = (await repo.workoutRows(days: 91, reconcileHrCap: 0)).sorted { $0.startTs > $1.startTs }
-            loaded = true
-        }
+        .environment(\.forgeWorkoutDelete, { deleteWithUndo($0) })
+        .forgeUndoBar(undo)
+        .task(id: repo.refreshSeq) { await load() }
         .sheet(item: $editor) { ForgeWorkoutEditor(target: $0) }
+    }
+
+    private static func key(_ row: WorkoutRow) -> String { "\(row.startTs)|\(row.sport)" }
+
+    private func load() async {
+        let read = (await repo.workoutRows(days: 91, reconcileHrCap: 0)).sorted { $0.startTs > $1.startTs }
+        guard !Task.isCancelled else { return }
+        rows = read.filter { !hidden.contains(Self.key($0)) }
+        loaded = true
+        ForgeLastValues.keep(rows, ForgeLastValues.dayKey("workouts.rows"))
+    }
+
+    /// The session leaves the page at once and is deleted when the undo bar goes; its GPS route only after the row
+    /// is gone, so a failed delete keeps it.
+    private func deleteWithUndo(_ row: WorkoutRow) {
+        let key = Self.key(row)
+        hidden.insert(key)
+        rows.removeAll { Self.key($0) == key }
+        let day = Date(timeIntervalSince1970: TimeInterval(row.startTs))
+            .formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.activeLocale))
+        undo.offer(String(localized: "Deleted: \(WorkoutSource.displaySport(row.sport)), \(day)"),
+                   failure: String(localized: "Not deleted. Your workout is still there."),
+                   undo: {
+                       hidden.remove(key)
+                       Task { await load() }
+                   },
+                   commit: {
+                       let deleted = await repo.deleteWorkout(row)
+                       if deleted {
+                           RouteStore.remove(startTs: row.startTs, sport: row.sport)
+                           await intelligence.analyzeRecent(allowDayReuse: false)
+                       }
+                       hidden.remove(key)
+                       await repo.refresh()
+                       await load()
+                       return deleted
+                   })
     }
 
     // MARK: Actions
@@ -101,11 +173,7 @@ struct ForgeWorkoutsView: View {
         let today = cal.startOfDay(for: Date())
         let thisWeek = cal.dateInterval(of: .weekOfYear, for: today)?.start ?? today
         let first = cal.date(byAdding: .weekOfYear, value: -12, to: thisWeek) ?? thisWeek
-        var load: [Date: Double] = [:]
-        for r in rows {
-            let day = cal.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(r.startTs)))
-            load[day, default: 0] += r.energyKcal ?? (r.strain ?? 0) * 8
-        }
+        let load = grouped.load
         let top = max(load.values.max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: NoopMetrics.space2) {
             // The title and what a cell measures; they wrap under each other rather than truncate at large text.
@@ -129,7 +197,7 @@ struct ForgeWorkoutsView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Training days in the last 13 weeks"))
-            .accessibilityValue(Text("\(Set(load.keys).count) days with a workout"))
+            .accessibilityValue(loaded ? Text("\(load.count) days with a workout") : Text("loading"))
         }
         .forgeCard(radius: ForgeRadius.card, padding: NoopMetrics.space4)
     }
@@ -180,11 +248,7 @@ struct ForgeWorkoutsView: View {
 
     private struct Week { let start: Date; let rows: [WorkoutRow] }
 
-    private var weeks: [Week] {
-        let cal = calendar
-        let grouped = Dictionary(grouping: rows) { cal.dateInterval(of: .weekOfYear, for: Date(timeIntervalSince1970: TimeInterval($0.startTs)))?.start ?? .distantPast }
-        return grouped.keys.sorted(by: >).map { Week(start: $0, rows: grouped[$0] ?? []) }
-    }
+    private var weeks: [Week] { grouped.weeks }
 
     static func weekTitle(_ start: Date, calendar: Calendar) -> String {
         guard let thisWeek = calendar.dateInterval(of: .weekOfYear, for: Date())?.start else { return "" }

@@ -56,7 +56,7 @@ struct DietChangeCard: View {
             .buttonStyle(ForgeSecondaryButtonStyle(tint: ForgeSection.nutrition.accent))
     }
 
-    private var today: String { Repository.localDayKey(.now) }
+    private var today: String { Repository.logicalDayKey(.now) }
 
     private var lines: [String] {
         var out: [String] = []

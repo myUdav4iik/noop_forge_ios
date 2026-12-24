@@ -36,9 +36,11 @@ enum UpstreamMigrationBridge {
     /// with `equivalents`, but kept apart from it, because `equivalents` also marks a store as created by
     /// upstream (`openedFromUpstreamMigrations`) and a renamed fork migration says nothing of the kind.
     /// `v122-daily-rest-night-facts` was written beside `v122-food-pot-portions` on another branch and
-    /// renumbered after v124 when the two met (2026-12-18).
+    /// renumbered v125 when the two met (2026-12-18), then v133 when v125 to v132 arrived (2026-12-23). Both
+    /// earlier names ran on stores, so both lead to the current one.
     static let renamed: [(old: String, new: String)] = [
-        ("v122-daily-rest-night-facts", "v125-daily-rest-night-facts"),
+        ("v122-daily-rest-night-facts", "v133-daily-rest-night-facts"),
+        ("v125-daily-rest-night-facts", "v133-daily-rest-night-facts"),
     ]
 
     /// Records the fork identifiers for already-applied upstream migrations and renamed fork migrations. A

@@ -196,6 +196,13 @@ public struct DeviceRegistryStore: Sendable {
     /// CBPeripheral.identifier.uuidString on iOS/Mac; passing nil un-adopts it.
     public func setPeripheralId(_ id: String, peripheralId: String?) throws {
         try dbQueue.write { db in
+            // The system gave the same strap a new identifier: its pairing goes with it, so this is no new one.
+            if let peripheralId, !peripheralId.isEmpty {
+                try db.execute(sql: """
+                    UPDATE strapPairing SET peripheralId = :new WHERE strapId = :id AND lower(peripheralId) =
+                        (SELECT lower(peripheralId) FROM pairedDevice WHERE id = :id AND peripheralId != '')
+                    """, arguments: ["new": peripheralId, "id": id])
+            }
             try db.execute(sql: "UPDATE pairedDevice SET peripheralId = ? WHERE id = ?",
                            arguments: [peripheralId, id])
         }
@@ -231,6 +238,9 @@ public struct DeviceRegistryStore: Sendable {
         "workoutHeartRateFill",
         // v121: the phases of an interval workout; keyed like `workout`, so they go with it.
         "workoutLap",
+        // v130: what sensors measured during a workout and the lengths of a pool swim; keyed like `workout`, so they go
+        // with it.
+        "sessionSeries", "sessionPoolLength",
         // Added: device-keyed tables introduced by later migrations that the list previously missed, so a
         // "delete all of this device's data" left raw captures (rawBatch), user-entered lab/blood markers
         // (labMarker), banked band sleep-state (sleepStateSample) and live coaching sessions
@@ -317,6 +327,12 @@ public struct DeviceRegistryStore: Sendable {
             }
             try db.execute(sql: "DELETE FROM cursors WHERE name = ?",
                            arguments: [WhoopStore.activityCandidateDataThroughCursor(deviceId)])
+            // What this strap brought from before it was paired is this strap's data too.
+            try db.execute(sql: """
+                DELETE FROM olderStrapRecord WHERE pairingId IN (SELECT id FROM strapPairing WHERE strapId = ?)
+                """, arguments: [deviceId])
+            try db.execute(sql: "UPDATE strapPairing SET keepSince = NULL, scoreFrom = NULL WHERE strapId = ?",
+                           arguments: [deviceId])
             // Provenance also references the physical/import source separately from its computed
             // namespace. Forgetting a provider must remove those associations too.
             try db.execute(sql: "DELETE FROM scoreInputProvenance WHERE sourceId = ?",
@@ -381,6 +397,7 @@ public struct DeviceRegistryStore: Sendable {
                     try db.execute(sql: "DELETE FROM \(table) WHERE deviceId = ?", arguments: [from])
                 }
             }
+            try StrapPairing.reKey(db, from: activeId, to: serialId)
             // Drop ONLY the provisional CB-UUID registry rows; other oura-* pairings are left as-is.
             try db.execute(sql: "DELETE FROM pairedDevice WHERE id = ?", arguments: [activeId])
             try db.execute(sql: "DELETE FROM device WHERE id = ?", arguments: [activeId])
@@ -402,6 +419,7 @@ public struct DeviceRegistryStore: Sendable {
                     try db.execute(sql: "DELETE FROM \(table) WHERE deviceId = ?", arguments: [a])
                 }
             }
+            try StrapPairing.reKey(db, from: from, to: to)
             try WhoopStore.markAnalysisDeviceChanged(db, deviceId: to)
         }
     }

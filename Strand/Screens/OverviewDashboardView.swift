@@ -523,7 +523,7 @@ struct OverviewDashboardView: View {
         // "no reading on this row", not "nobody measured".
         case .bloodOxygen:
             return vitalCarry.spo2Pct(displayDay).map {
-                String(format: "%.0f%%", locale: AppLanguage.activeLocale, $0)
+                UnitFormatter.percent($0)
             } ?? "—"
         case .respiratory:
             return vitalCarry.respRateBpm(displayDay).map {
@@ -940,7 +940,7 @@ struct OverviewDashboardView: View {
     private var sleepInsightMiniCard: some View {
         NavigationLink(value: TabRoute.sleep) { miniCard(icon: "moon.stars.fill", tint: StrandPalette.restColor, title: "Sleep insight") {
             VStack(alignment: .leading, spacing: 5) {
-                StrandFont.numberText(restScore.map { "\(Int($0.rounded()))%" } ?? "—", size: 16).foregroundStyle(StrandPalette.textPrimary)
+                StrandFont.numberText(restScore.map { UnitFormatter.percent($0) } ?? "—", size: 16).foregroundStyle(StrandPalette.textPrimary)
                 Text("Sleep quality").font(StrandFont.footnote).foregroundStyle(StrandPalette.textSecondary)
                 Text(restScore.map { $0 >= 70 ? String(localized: "Well rested") : String(localized: "Under-slept") } ?? "—")
                     .font(StrandFont.footnote.weight(.semibold)).foregroundStyle(StrandPalette.restColor)

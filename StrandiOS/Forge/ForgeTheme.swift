@@ -67,6 +67,9 @@ enum ForgeColor {
     static let cycleFollicular = dyn(0x21877B, 0x5FD3C4)
     static let cycleShift = dyn(0xB07A0C, 0xE8B64A)
     static let cycleFertile = dyn(0x4E9F2E, 0x9BDB6B)
+    /// Text on a period-red fill, the cycle page's primary button: white on the light red (4.5:1), black on the
+    /// bright dark-mode pink (8.5:1).
+    static let onCyclePeriod = dyn(0xFFFFFF, 0x000000)
 
     /// Food: calories in ember red, the three macronutrients in their own luminous hues (magenta, azure, yellow), so
     /// the four rings of the Food page never blur into each other and a ring is never mistaken for a score. Android's `ForgePalette` carries the same values.
@@ -351,8 +354,9 @@ private struct ForgeTodayMotif: View {
     var body: some View {
         scene
             // Calmer than the painting itself (calm-chrome round, owner 2026-12-14): the rings are the colour on
-            // this page, the morning behind them is atmosphere.
+            // this page, the morning behind them is atmosphere. A little darker since 2026-12-18, so only the rings glow.
             .saturation(Self.saturation)
+            .brightness(colorScheme == .dark ? -0.1 : -0.03)
     }
 
     @ViewBuilder private var scene: some View {
@@ -376,7 +380,7 @@ private struct ForgeTodayMotif: View {
     /// Down to just under the rings card, where the scene has faded out.
     private static let heroHeight: CGFloat = 384
     /// How much of the painting's colour the page keeps.
-    private static let saturation: Double = 0.7
+    private static let saturation: Double = 0.6
 }
 
 // MARK: - Glass cards
@@ -452,6 +456,11 @@ enum ForgeOpacity {
 }
 
 extension View {
+    /// Lets a control be touched `beyond` its drawn edge without taking more room, so one drawn smaller than 44 pt
+    /// still answers over 44 pt. Goes on the button's label. Inside a horizontal scroll row a touch outside the row's
+    /// own bounds is cut off, so there the height itself has to be 44 pt.
+    func tapArea(_ beyond: CGFloat) -> some View { contentShape(Rectangle().inset(by: -beyond)) }
+
     func forgeCard(radius: CGFloat = ForgeRadius.card, padding: CGFloat = 16, wash: Color? = nil) -> some View {
         modifier(ForgeCardModifier(radius: radius, padding: padding, wash: wash))
     }
@@ -487,6 +496,8 @@ struct ForgeHeaderIcon: View {
     var unread = false
 
     var body: some View {
+        // Smaller and all the same glass (owner, 2026-12-18): the filled blue plus was the loudest thing in the
+        // header. The prominent one keeps its place by its glyph's colour.
         Image(systemName: symbol)
             .font(ForgeFont.headerSymbol)
             .foregroundStyle(prominent ? ForgeColor.onAccent : ForgeColor.text)

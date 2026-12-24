@@ -58,10 +58,15 @@ extension SettingsPageContent {
         .padding(.vertical, NoopVisualStyle.skin == .forge ? NoopMetrics.space2 : 0)
 
         rowDivider
+        SettingsSubLink(title: "Strap Health", hint: Text("Last night, skin contact, clock and battery")) { StrapHealthView() }
+        rowDivider
         // Analysis migration required: no. Diagnostics live in one dedicated place while every
         // existing copy/export action remains available in Test Centre.
         SettingsNavRow(
             icon: (symbol: "stethoscope", id: "testCentre"),
+            // The strap's log and readouts, written down: the journal topic, so it does not take the heart's red
+            // from Continuous HRV on the same Strap page.
+            topic: .journal,
             title: "Connection diagnostics",
             subtitle: "Strap log, connection readouts and exports",
             route: .testCentre
@@ -101,7 +106,8 @@ extension SettingsPageContent {
             }
             #if os(iOS)
             SettingsList {
-                SettingsToggleRow(icon: SettingsIcon("sun.max.fill"), title: "Keep screen on while syncing",
+                // A device setting, but Devices holds blue on the Strap page; the sun keeps yellow.
+                SettingsToggleRow(icon: SettingsIcon("sun.max.fill", hue: .yellow), title: "Keep screen on while syncing",
                                   info: Text("Only while a sync runs and NOOP is open. Uses a little more battery."),
                                   isOn: $syncKeepScreenOn)
             }
@@ -390,7 +396,7 @@ extension SettingsPageContent {
                         try fm.copyItem(at: url, to: dest)
                     } catch {
                         backupAlertTitle = String(localized: "Export failed")
-                        backupAlertMessage = error.localizedDescription
+                        backupAlertMessage = BackupProblemText.say(BackupProblemText.code(writing: error), restoring: false)
                         showBackupAlert = true
                     }
                     #else
@@ -401,7 +407,7 @@ extension SettingsPageContent {
                 await MainActor.run {
                     rawCsvBusy = false
                     backupAlertTitle = String(localized: "Export failed")
-                    backupAlertMessage = error.localizedDescription
+                    backupAlertMessage = BackupProblemText.say(BackupProblemText.code(writing: error), restoring: false)
                     showBackupAlert = true
                 }
             }
@@ -413,6 +419,7 @@ extension SettingsPageContent {
         // "Your data" leads the page: what is recorded, where it is kept and every way it can leave,
         // before the actions that move it.
         yourDataEntry
+        CounterpartSettingsEntry.learned
         if NoopVisualStyle.skin == .forge {
             backupGroups
         } else {
@@ -427,7 +434,8 @@ extension SettingsPageContent {
             NavigationLink { YourDataView() } label: {
                 HStack(spacing: 8) {
                     HStack(alignment: .center, spacing: SettingsListMetrics.gap) {
-                        SettingsTile(icon: SettingsIcon("hand.raised.fill", tint: .teal))
+                        // What is recorded and where: written down, the journal topic.
+                        SettingsTile(icon: SettingsIcon("hand.raised.fill", topic: .journal))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Your data")
                                 .font(.system(.body))
