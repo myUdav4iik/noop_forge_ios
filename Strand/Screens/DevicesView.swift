@@ -430,6 +430,9 @@ private struct DevicesContent: View {
                     onMakeActive: { switchTarget = device },
                     onRename: { renameDraft = device.nickname ?? device.displayName; renameTarget = device },
                     onRemove: { removeTarget = device },
+                    // The strap in use only: the link goes to it, whatever card was tapped.
+                    onConnect: device.status == .active && SourceCoordinator.isWhoop(device) ? { model.scan() } : nil,
+                    onDisconnect: device.status == .active && SourceCoordinator.isWhoop(device) ? { model.disconnect() } : nil,
                     // Restart is offered only for a live-connected WHOOP that is NOT a 4.0: the strap-log
                     // analysis on #275 showed no safe frame reboots a 4.0 (empty bodies are ignored; any
                     // non-empty body just wedges the BLE link for ~7s, sensor stays on), so a 4.0 Restart
@@ -637,7 +640,8 @@ private struct DevicesContent: View {
 
     private var removedSection: some View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
-            sectionHead("REMOVED", trailing: String(localized: "Data kept"), removed: true)
+            sectionHead(NoopVisualStyle.skin == .forge ? "Removed" : "REMOVED",
+                        trailing: String(localized: "Data kept"), removed: true)
             ForEach(removedDevices) { device in
                 DeviceCard(
                     device: device,
@@ -1118,6 +1122,9 @@ private struct DeviceCard: View {
     var onMakeActive: () -> Void
     var onRename: () -> Void
     var onRemove: (() -> Void)?
+    /// Connect and disconnect by hand, the way back when the automatic reconnect stays stuck (WHOOP only).
+    var onConnect: (() -> Void)? = nil
+    var onDisconnect: (() -> Void)? = nil
     /// Restart the strap (WHOOP-only, connected-only; confirmation-gated by the parent). nil for a
     /// non-WHOOP source or a device that isn't the live-connected one. (#166)
     var onReboot: (() -> Void)? = nil
@@ -1569,6 +1576,14 @@ private struct DeviceCard: View {
                     }
                 }
             } else {
+                if let onConnect, let onDisconnect {
+                    if isLiveConnected {
+                        Button { onDisconnect() } label: { Label("Disconnect", systemImage: "xmark.circle") }
+                    } else {
+                        Button { onConnect() } label: { Label("Reconnect", systemImage: "arrow.triangle.2.circlepath") }
+                    }
+                    Divider()
+                }
                 if !isActive && !device.isImportSource {
                     Button { onMakeActive() } label: { Label("Make active", systemImage: "bolt.fill") }
                 }
@@ -1650,12 +1665,16 @@ private struct DeviceCard: View {
         }
     }
 
+    /// The strap is the band, not a watch: drawn as one, it read as a second watch in the list.
     private var icon: String {
         if device.sourceKind == .ftms { return "figure.run.treadmill" }
         if device.sourceKind == .huami { return "waveform.path.ecg.rectangle" }
-        if device.sourceKind == .liveAppleWatch { return "applewatch" }
+        // Health's row names the wearable it reads (`AppleWatchDevice.device`): only an Apple Watch is drawn as one.
+        if device.sourceKind == .liveAppleWatch {
+            return AppleWatchDevice.otherSource(device.model) ? "waveform.path.ecg.rectangle" : "applewatch"
+        }
         if device.sourceKind == .oura { return "circle.circle" }
-        return SourceCoordinator.isWhoop(device) ? "applewatch.side.right" : "heart.circle"
+        return SourceCoordinator.isWhoop(device) ? "sensor.tag.radiowaves.forward" : "heart.circle"
     }
 
     /// The honest, per-model capability + function summary for this device's card.
@@ -1784,11 +1803,14 @@ struct DeviceCapabilityProfile {
                 (.steps, String(localized: "Steps")), (.spo2, String(localized: "Blood oxygen")), (.skinTemp, String(localized: "Wrist temp")),
             ]
             let captures = labels.filter { d.capabilities.contains($0.0) }.map { $0.1 }.joined(separator: " · ")
+            let other = AppleWatchDevice.otherSource(d.model)
             return DeviceCapabilityProfile(
-                displayModel: "Apple Watch",
+                displayModel: other ? d.model : "Apple Watch",
                 captures: captures.isEmpty ? String(localized: "Calibrating, no data yet") : captures,
                 powers: String(localized: "Powers Rest, Effort, Fitness Age and steps, plus Charge once recovery calibrates"),
-                footnote: String(localized: "Computed live from your Apple Watch via Health. Recovery needs about a week of nights to calibrate, and every watch-derived score is labelled with its confidence. Only the metrics your watch actually records are listed above."))
+                footnote: other
+                    ? String(localized: "Only the readings this device has delivered are listed. Recovery needs about a week of nights to calibrate.")
+                    : String(localized: "Computed live from your Apple Watch via Health. Recovery needs about a week of nights to calibrate, and every watch-derived score is labelled with its confidence. Only the metrics your watch actually records are listed above."))
         }
         // Generic heart-rate strap: live HR + R-R only; drives the live console + Effort, nothing nightly.
         // (Same WHOOP test as SourceCoordinator.isWhoop, inlined so this stays nonisolated.)
