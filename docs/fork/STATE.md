@@ -3,11 +3,31 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-24 (origin/main merged on `merge/origin-2026-12-23`, local code first; lag fix on top)
+Last updated: 2026-12-24 evening (origin/main `a43a820d9` merged into local `main`, two app icons added; nothing pushed)
 
 # This branch
 
-## Checkpoint 2026-12-24 (merge of origin/main 13.2.0, on `merge/origin-2026-12-23`, not pushed)
+## Checkpoint 2026-12-24 evening (on `main`, not pushed)
+
+`main` holds the merge below, the owner's Health edits, the stress reading (display only, unused until decision D1), and
+now origin/main `a43a820d9` (10 commits: "Tester reports of 2026-12-24" below). ryanbr/noop still has nothing newer.
+
+- Merge, Analysis migration required: yes, on origin's unshipped AI-42 (zone minutes, one Apple Watch entry); no second
+  bump and no new database migration. The local layout of Devices stays, with origin's connect, disconnect, "Restart strap"
+  and new device symbols in it. origin took the clock line off the device card; here it stays, under the card's technical
+  readings. `Tools/test_android_ios_parity.py` stays removed with Android.
+- App icons, Analysis migration required: no. White (the mark on plain white, also when the phone is dark) and ASCII (the
+  mark in the app's characters, paper by day and graphite by night) beside Default and Navy. `Tools/make_forge_icons.py`
+  draws them from the primary icon, `Tools/test_app_icons.py` holds picker, project.yml and pictures together. The picker
+  reads the icon back from iOS, so the old `appIcon.alt` setting is gone.
+- Checked: WhoopProtocol 1028 and WhoopStore 1219 tests pass on the merge, the 46 stress tests before it, 601 Tools Python
+  tests, the i18n gate and the doc lint with the icons in. StrandCore: started, result not recorded yet.
+- Not compiled yet: the app targets with this merge and the icons. The owner wants to change a few things before the next
+  phone build (2026-12-24), so no build was started.
+- Not run: `Tools/local-tests.sh` (needs 15 GB free, about 2 GB are), StrandTests with the new `AppStorage` and on this
+  merge, NOOPiOSTests, the pinned Xcode, a real strap.
+
+## Checkpoint 2026-12-24 (merge of origin/main 13.2.0, on `merge/origin-2026-12-23`, now in `main`)
 
 Merges origin/main `9ccdb8513` (813 commits since `5d1edc787`: 13.2.0, NOOP without a strap, intervals.icu, triathlon
 and race pages, Strap Health, older strap records, `AppPages`) into local main `0bdb15776`. ryanbr/noop had nothing
@@ -22,8 +42,7 @@ Analysis migration required: yes. It rides on origin's unshipped AI-42; no secon
   Taken from origin whole: Trends, the goal rows, the Changes and What works tiles.
 - Put back because a merge had dropped them by accident: "Sync now" (now under Strap, the Health Monitor left the
   iPhone), Sleep's measure picker, `StrapSyncWarningCard` on Today, the out-of-range card on Health.
-- `ForgeLongTermTile` is unused now (its two pages are in "All in Health"); it stays until the uncommitted Health edit in
-  the main checkout is in, since removing it would conflict with that edit.
+- `ForgeLongTermTile` is unused now (its two pages are in "All in Health") and can go: the Health edit it waited for is in.
 - The device registry is read off the main thread in origin's new steps too (`activeStrapIsWhoop`, `RhythmAgeFeature`,
   the food-journal rebuild step).
 - Checked on the merged tree: StrandCore 2048, WhoopStore 1216, StrandAnalytics 4046, WhoopProtocol 1025, StrandTraining
@@ -44,9 +63,9 @@ Analysis migration required: yes. It rides on origin's unshipped AI-42; no secon
   table lost a row, `dailyMetric` identical.
 - Looked at in a simulator with demo data, light mode, first screenful only: Today, Health, Sleep, Training, Nutrition,
   You, Strap, Recovery, Strain, Sleep score, Search, the week, Focus Sleep, Journal, Trends, Goals. Nothing crashed.
-  Health's second "Live readings" row is on local main too; the uncommitted Health edit removes it.
-- Installed on the owner's iPhone 13 Pro at the owner's request (2026-12-24): this merge plus the uncommitted edits of
-  the main checkout, Debug, 13.2.0 (337). Opened by the owner; a read-only copy
+  Health's second "Live readings" row is gone since the owner's Health edit is in.
+- Installed on the owner's iPhone 13 Pro at the owner's request (2026-12-24): this merge plus the owner's then
+  uncommitted edits, Debug, 13.2.0 (337). Opened by the owner; a read-only copy
   of its store shows v125 to v133 applied, quick_check ok, all 54 days, no crash log. It predates the sky fix below.
 - Not run: `Tools/local-tests.sh`, NOOPiOSTests, the pinned Xcode, a real strap.
 
@@ -59,7 +78,7 @@ Analysis migration required: no.
 - Fix: `AppStorage` is now `StoredSetting` (StrandDesign) in both apps and the package: same keys and stored values, a view
   follows only its own setting. The five tab pages are `SteadyPage`s, so a rebuilt shell no longer rebuilds them.
 - Checked: StrandDesign passes with 11 of the 13 new tests in the full run (308) and all 13 in a filtered run; NOOPiOS builds
-  for the iPhone under Xcode 27.2 and is installed there, together with the main checkout's uncommitted edits.
+  for the iPhone under Xcode 27.2 and is installed there, together with the owner's then uncommitted edits.
 - Not checked: the Strand (macOS) build and StrandTests with the new `AppStorage`, and a before/after measurement with the
   fix (the recordings failed or missed the start; the owner stopped the last one).
 - iOS closed the app once in the background with the fix installed (scene-update watchdog, 10 s, phone hot from the
