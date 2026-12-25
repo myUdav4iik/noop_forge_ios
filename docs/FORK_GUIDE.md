@@ -39,8 +39,8 @@ Compared with the original NOOP, everything NOOP Forge added is here too: the co
 fixed entries, native training, the Watch app and the new design. The rule that Swift and Android must give identical
 results does not apply here.
 
-[`fork/decisions.md`](fork/decisions.md) records why things are the way they are. Entries before 25 December 2026 were
-written by DX23876 for NOOP Forge.
+[`fork/decisions.md`](fork/decisions.md) records why things are the way they are. Most entries before 25 December 2026
+were written by DX23876 for NOOP Forge.
 
 Some parts still use DX23876's servers and files: the update check, the Project page, food packs and the coach's
 memory model. [Privacy](PRIVACY_SECURITY.md#1-when-the-app-goes-online) lists them.

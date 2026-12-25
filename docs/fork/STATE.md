@@ -14,7 +14,9 @@ Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge` created, documents re
   decisions before this date is DX23876.
 - The fork on GitHub is still an unchanged copy of NOOP Forge, with Android. This `main` is ahead of it.
 - Commits from here on carry `myUdav4iik` and GitHub's private address. `.githooks/pre-commit`, `.githooks/pre-push`
-  and `source-hygiene.yml` check for that identity and this repository. The commits made here before still name DX23876.
+  and `source-hygiene.yml` check for that identity and this repository. The 72 commits
+  made here before were changed from DX23876 to that name on 25 December; `refs/backup/before-author-change-2026-12-25`
+  keeps the old ones on this Mac.
 - Documents rewritten for this fork and version 13.2: README, support, contributing, security, features, FAQ, iPhone,
   build, privacy, scope, architecture (corrected), contributor guide, fork guide, technical overview, other heart rate
   devices, issue forms. The large references were corrected, not rewritten: data model (migrations v95 to v133 added),
