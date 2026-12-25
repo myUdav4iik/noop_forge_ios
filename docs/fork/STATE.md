@@ -3,7 +3,7 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge_ios` created, documents rewritten; nothing pushed)
+Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge_ios` created, documents rewritten, published as `my-version`)
 
 # This branch
 
@@ -13,7 +13,10 @@ Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge_ios` created, document
   hooks, workflows and issue forms use the new name. The app itself is still called NOOP Forge.
 - The website in the About box and the README is the owner's GitHub profile. One link in the app still opens DX23876's
   firmware page (`StrapHistoryAccess.helpURL`), because this fork has no page like it.
-- Nothing pushed yet. Analysis migration required: no.
+- Published on 25 December as the branch `my-version` of that fork, which is also its default branch. `main` there is still
+  the unchanged copy of NOOP Forge. `Tools/local-tests.sh` has not run on this tree; it has to pass before `main` moves.
+- Before that push, comments and notes stopped naming the owner's own nights (`refs/backup/before-privacy-edit-2026-12-25`
+  on this Mac keeps the old commits). Code is unchanged. Analysis migration required: no.
 
 ## Checkpoint 2026-12-25 (own fork and documents, on `main`, not pushed)
 
