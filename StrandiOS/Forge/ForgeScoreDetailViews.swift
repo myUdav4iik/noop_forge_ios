@@ -204,7 +204,7 @@ struct ForgeRestDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NoopMetrics.space6) {
-                ForgeDetailHeader(overline: String(localized: "Last night"), title: DomainTheme.rest.productName,
+                ForgeDetailHeader(overline: carriedCaption ?? String(localized: "Last night"), title: DomainTheme.rest.productName,
                                   scrolledPast: $scrolledPast)
                 VStack(spacing: NoopMetrics.space2) {
                     // The page's illustrated moment: the dial inside a bloom in Rest's colour.

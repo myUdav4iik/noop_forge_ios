@@ -36,7 +36,7 @@ struct FoodDayPicker: View {
             .accessibilityHint(Text("Choose a day"))
             if !model.isToday {
                 // The chip's inset tone with the tab's ink, as the page's other small controls (ForgeChip).
-                Button("Today") { model.day = Repository.localDayKey(.now) }
+                Button("Today") { model.day = Repository.logicalDayKey(.now) }
                     .font(ForgeFont.body.weight(.semibold))
                     .padding(.horizontal, NoopMetrics.space3).padding(.vertical, NoopMetrics.space1 + NoopMetrics.spaceHalf)
                     .background(Capsule().fill(ForgeColor.fill))

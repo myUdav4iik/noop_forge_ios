@@ -125,7 +125,9 @@ struct ForgeTodayWidgetView: View {
                     .font(.system(size: 12, weight: .semibold)).widgetAccentable()
                 Text("\(snap.recovery.map(String.init) ?? "–") · \(snap.effortDisplay ?? snap.effort.map(String.init) ?? "–") · \(snap.rest.map(String.init) ?? "–")")
                     .font(.system(size: 20, weight: .medium, design: .monospaced))
-                Text("Charge · Effort · Rest").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(verbatim: [DomainTheme.charge.productName, DomainTheme.effort.productName,
+                                DomainTheme.rest.productName].joined(separator: " · "))
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         case .systemLarge, .systemMedium:
             VStack(alignment: .leading, spacing: 10) {

@@ -1276,6 +1276,13 @@ private struct DeviceCard: View {
                 .foregroundStyle(StrandPalette.textSecondary)
                 .accessibilityLabel("Firmware version \(fw)")
         }
+        // Whether the strap itself is locked, beside the firmware it belongs to.
+        if let lock = liveStrapLock?.lockState, lock == "locked" || lock == "unlocked" {
+            if !usesForgeDevices { Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary) }
+            Text(lock == "locked" ? String(localized: "Strap locked") : String(localized: "Strap unlocked"))
+                .font(StrandFont.footnote.weight(lock == "locked" ? .semibold : .regular))
+                .foregroundStyle(lock == "locked" ? StrandPalette.statusWarningForeground : StrandPalette.textSecondary)
+        }
         // #592: strap pack voltage beside the percent, when the battery event has reported it.
         if let mv = liveBatteryMv {
             if !usesForgeDevices { Text("·").font(StrandFont.footnote).foregroundStyle(StrandPalette.textTertiary) }
@@ -1373,6 +1380,7 @@ private struct DeviceCard: View {
             }
             pairingHelp
             clockWarning
+            if let access = liveStrapLock?.access { StrapHistoryAccessNote(access: access) }
             if let pct = liveBatteryPct { batteryTube(pct) }
             packReading
             if let onAbortSync {

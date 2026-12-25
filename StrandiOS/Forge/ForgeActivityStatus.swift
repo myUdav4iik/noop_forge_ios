@@ -82,7 +82,11 @@ struct ForgeBellButton: View {
         // Shown only while something is new (owner, 2026-12-18); the inbox stays reachable from search, and the
         // sheet below stays attached, so a help topic's "Show me" still opens it.
         Button { HelpTour.mark(.bell, coachAvailable: CoachFeaturePrefs.isEnabled); open = true } label: {
-            ForgeHeaderIcon(symbol: unread > 0 ? "bell.fill" : "bell", unread: unread > 0)
+            if unread > 0 {
+                ForgeHeaderIcon(symbol: "bell.fill", unread: true)
+            } else {
+                Color.clear.frame(width: 0, height: 0)
+            }
         }
         .buttonStyle(.plain)
         .disabled(unread == 0)

@@ -242,7 +242,9 @@ struct ForgeHealthMeasureTile: View {
         let m = metric ?? ForgeWidgetMeasures.descriptor(key, source)
         // Weight has its own page (trend, forecast, dates, reports); every other measure opens its explorer.
         NavigationLink(value: key == "weight" ? TabRoute.weight
-                                              : TabRoute.metricSourced(key: m?.key ?? key, source: m?.source ?? source)) {
+                                              : TabRoute.metricSourced(key: m?.key ?? key,
+                                                                       source: MetricCatalog.detailSource(key: m?.key ?? key,
+                                                                                                          source: m?.source ?? source))) {
             ForgeInstrumentTile(label: label,
                             value: key == "stress"
                                 ? values.last.map { ForgeMeasureWidget.stressWord($0) }

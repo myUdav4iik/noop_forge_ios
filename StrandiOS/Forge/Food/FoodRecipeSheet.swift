@@ -17,8 +17,14 @@ struct FoodRecipeSheet: View {
         NavigationStack {
             Form {
                 TextField("Name", text: $name)
-                Stepper("Servings: \(servings)", value: $servings, in: 1...20)
-                    .monospacedDigit()
+                Stepper(value: $servings, in: 0.5...40, step: 0.5) {
+                    LabeledContent("Servings", value: FoodPortionText.servings(servings)).monospacedDigit()
+                }
+                Section {
+                    Toggle("Cooked as a pot", isOn: $asPot)
+                } footer: {
+                    Text("The foods leave this day and become a pot. Log a portion of it whenever you eat one.")
+                }
                 Section("Foods") {
                     ForEach(batch.entries.filter { $0.grams != nil }) { entry in
                         LabeledContent(entry.name, value: "\(FoodText.grams(entry.grams)) g").monospacedDigit()

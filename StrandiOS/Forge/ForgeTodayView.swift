@@ -406,7 +406,8 @@ struct ForgeTodayView: View {
             .padding(.bottom, 16)
             dayList(highlights)
             // "All in Today" (package F): everything the tab holds, one tap each, at the foot of the page.
-            ForgeTodayAllIn().padding(.horizontal, 16)
+            // The room for the tab bar's fade (`ForgeTodayEdges`) ends the page here, so its last row clears it.
+            ForgeTodayAllIn().padding(.horizontal, 16).padding(.bottom, 130)
         }
         .padding(.top, NoopMetrics.space2)
         .environment(\.forgeSurfaceOpacity, surfaceOpacity)

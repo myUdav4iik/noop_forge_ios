@@ -107,9 +107,10 @@ struct ForgeDayHeartWidget: View {
             if compact {
                 Image(systemName: "chevron.forward").font(ForgeFont.dialLabel).foregroundStyle(ForgeColor.secondary)
                     .accessibilityHidden(true)
+            } else {
+                Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
+                    .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
             }
-            Image(systemName: "chevron.right").font(.system(.footnote, weight: .semibold))
-                .foregroundStyle(ForgeColor.tertiary).accessibilityHidden(true)
         }
     }
 

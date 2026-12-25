@@ -3,7 +3,7 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-24 evening (origin/main `a43a820d9` merged into local `main`, two app icons added; nothing pushed)
+Last updated: 2026-12-25 (origin/main `a43a820d9` merged, two app icons, nine fixes, installed on the owner's iPhone; nothing pushed)
 
 # This branch
 
@@ -22,8 +22,15 @@ now origin/main `a43a820d9` (10 commits: "Tester reports of 2026-12-24" below). 
   reads the icon back from iOS, so the old `appIcon.alt` setting is gone.
 - Checked: WhoopProtocol 1028, WhoopStore 1219 and StrandCore 2053 tests pass on the merge, the 46 stress tests before it,
   601 Tools Python tests, the i18n gate and the doc lint with the icons in.
-- Not compiled yet: the app targets with this merge and the icons. The owner wants to change a few things before the next
-  phone build (2026-12-24), so no build was started.
+- Found by a stopped code review and put back (2026-12-25), most of it lost when local code won in the merges of 2026-12-18
+  and 2026-12-24: the pot switch and half servings in "Save as recipe", the steps tiles on Health and Focus opening the
+  fused steps, the food diary's "Today" after midnight, whose night the Sleep score page shows, the strap's history note
+  and lock state on the iPhone device card, the score names on the Lock Screen widget, the room under Today's last row.
+  The bell is drawn only while something is new again, and the small heart card has one arrow. Analysis migration
+  required: no. The review did not finish: most of the code was not reviewed.
+- Built for the iPhone under Xcode 27.2 (not the pinned 26.6) and installed on the owner's iPhone 13 Pro at the owner's
+  request (2026-12-25), Debug, 13.2.0 (337): this merge, the icons and the fixes above. Started once and still running after
+  25 s, no crash log. None of the nine fixes was looked at on a screen yet. The 601 Tools Python tests pass with them.
 - Not run: `Tools/local-tests.sh` (needs 15 GB free, about 2 GB are), StrandTests with the new `AppStorage` and on this
   merge, NOOPiOSTests, the pinned Xcode, a real strap.
 
