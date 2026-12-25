@@ -78,8 +78,7 @@ Firmware 50.43.1.0 and 50.43.2.0 are reported to hold back data from apps like t
 from the phone you use here.
 
 This app never updates firmware. It shows your version on the Devices page, and says there when a strap is
-locked. DX23876 collects reports and what helps on the
-[firmware page](https://dx23876.github.io/forge/firmware/).
+locked. The reports were collected by [DX23876](https://github.com/DX23876/noop_forge).
 
 ### Can I use the app without a strap?
 

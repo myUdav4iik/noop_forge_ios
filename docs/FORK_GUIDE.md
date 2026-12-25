@@ -5,7 +5,7 @@ How this fork relates to the projects it comes from, and how to keep it up to da
 ```
 ryanbr/noop                the original NOOP
    └─ DX23876/noop_forge   NOOP Forge: new design, coach, food, training, watch app
-         └─ myUdav4iik/noop_forge   this fork
+         └─ myUdav4iik/noop_forge_ios   this fork
 ```
 
 - [What is different here](#what-is-different-here)
@@ -49,19 +49,19 @@ memory model. [Privacy](PRIVACY_SECURITY.md#1-when-the-app-goes-online) lists th
 
 | Name | Repository | Use |
 |---|---|---|
-| `origin` | `myUdav4iik/noop_forge` | This fork. Pushes go here |
+| `origin` | `myUdav4iik/noop_forge_ios` | This fork. Pushes go here |
 | `forge` | `DX23876/noop_forge` | NOOP Forge. Read only |
 | `upstream` | `ryanbr/noop` | The original NOOP. Read only |
 
 ```bash
-git clone https://github.com/myUdav4iik/noop_forge.git && cd noop_forge
+git clone https://github.com/myUdav4iik/noop_forge_ios.git && cd noop_forge
 git remote add forge https://github.com/DX23876/noop_forge.git
 git remote add upstream https://github.com/ryanbr/noop.git
 git config core.hooksPath .githooks
 ```
 
 The `gh` command can pick the wrong repository when there are several remotes. Always add
-`-R myUdav4iik/noop_forge`.
+`-R myUdav4iik/noop_forge_ios`.
 
 ## Commits
 
@@ -131,7 +131,7 @@ git commit --amend --trailer "Main-CI: overridden (<reason>)"
 then nothing below runs, and the push hook needs the `Main-CI` line above. No runs does not mean that all is well:
 
 ```bash
-gh run list -R myUdav4iik/noop_forge --commit <sha>
+gh run list -R myUdav4iik/noop_forge_ios --commit <sha>
 ```
 
 | Workflow | Checks or does | Starts |

@@ -15,7 +15,7 @@ all workflows on NOOP Forge in November 2026. These rules keep that from happeni
    Support. No second account.
 
 GitHub switches the workflows off on every new fork. Until you turn them on in the **Actions** tab, nothing is
-checked online. Check with `gh run list -R myUdav4iik/noop_forge` before you call a push green, and rely on
+checked online. Check with `gh run list -R myUdav4iik/noop_forge_ios` before you call a push green, and rely on
 `Tools/local-tests.sh` until then.
 
 ## Before a release

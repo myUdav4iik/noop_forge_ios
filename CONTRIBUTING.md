@@ -5,7 +5,7 @@ Bug reports, ideas and code are welcome. This page is the short version. The ful
 
 ## Before you write code
 
-Open an [issue](https://github.com/myUdav4iik/noop_forge/issues) and wait for a yes, so that you do not work for
+Open an [issue](https://github.com/myUdav4iik/noop_forge_ios/issues) and wait for a yes, so that you do not work for
 nothing. [Scope](docs/SCOPE.md) says what does not belong in this app: no server, no accounts, no medical claims.
 
 If your change would also help [NOOP Forge](https://github.com/DX23876/noop_forge) or

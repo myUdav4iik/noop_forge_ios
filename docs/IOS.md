@@ -6,7 +6,7 @@ There is no App Store version, no TestFlight and, so far, no ready-made download
 Mac and put it on your own phone with your own Apple ID. That is free.
 
 > If you want a download instead, use the project this fork is based on:
-> [NOOP Forge's install guide](https://dx23876.github.io/forge/install/). That is DX23876's app, without the
+> [NOOP Forge](https://github.com/DX23876/noop_forge). That is DX23876's app, without the
 > changes made here.
 
 ## Install with Xcode
@@ -17,8 +17,8 @@ iPhone. The simulator shows the screens but cannot reach a strap.
 1. **Get the code and generate the project.**
 
    ```bash
-   git clone https://github.com/myUdav4iik/noop_forge.git
-   cd noop_forge
+   git clone https://github.com/myUdav4iik/noop_forge_ios.git
+   cd noop_forge_ios
    brew install xcodegen
    Tools/bootstrap-nomic.sh
    ```

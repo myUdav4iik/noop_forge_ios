@@ -93,7 +93,7 @@ You can vote, send a wish, report a problem or donate a recording of wrist movem
 - If you sent a report, the app looks for an answer at most every six hours. Switch that off under Alerts.
 
 > In this fork, all of this still goes to **DX23876's project**, not to this fork. For problems with this fork,
-> open an [issue here](https://github.com/myUdav4iik/noop_forge/issues).
+> open an [issue here](https://github.com/myUdav4iik/noop_forge_ios/issues).
 
 ### 1.1h Food
 

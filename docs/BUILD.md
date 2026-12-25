@@ -28,8 +28,8 @@ Mac can still fail there.
 ## Get the code
 
 ```bash
-git clone https://github.com/myUdav4iik/noop_forge.git
-cd noop_forge
+git clone https://github.com/myUdav4iik/noop_forge_ios.git
+cd noop_forge_ios
 git config core.hooksPath .githooks     # checks before each commit and push
 Tools/bootstrap-nomic.sh                # once: llama.cpp and the coach's memory model
 xcodegen generate
@@ -160,5 +160,5 @@ To check a download:
 
 ```bash
 shasum -a 256 -c NOOP-ios-v<VERSION>-dx.sha256
-gh attestation verify <file> --repo myUdav4iik/noop_forge
+gh attestation verify <file> --repo myUdav4iik/noop_forge_ios
 ```

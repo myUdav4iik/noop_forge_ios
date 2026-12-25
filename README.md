@@ -1,13 +1,14 @@
 <p align="center">
-  <img src="docs/assets/forge-icon.png" alt="NOOP Forge" width="112">
+  <img src="docs/assets/forge-icon.png" alt="noop_forge_ios" width="112">
 </p>
 
-<h1 align="center">NOOP Forge, myUdav4iik's fork</h1>
+<h1 align="center">noop_forge_ios</h1>
 
 <p align="center">
   <b>Your strap. Your numbers. No subscription.</b><br>
   Recovery, sleep and training from a WHOOP 4.0, 5.0 or MG strap, worked out on your own device.<br>
-  For iPhone, iPad, Mac and Apple Watch. No account, no cloud.
+  For iPhone, iPad, Mac and Apple Watch. No account, no cloud.<br>
+  <sub>By <a href="https://github.com/myUdav4iik">myUdav4iik</a></sub>
 </p>
 
 <p align="center">
@@ -27,8 +28,8 @@
 > [!WARNING]
 > **Keep your strap away from the official WHOOP app.** It installs firmware updates by itself. On WHOOP
 > 5.0 and MG, firmware **50.43.1.0** and **50.43.2.0** are reported to hold back data from independent apps,
-> and WHOOP offers no way back. DX23876 keeps a
-> [page on what has been reported and how to check your strap](https://dx23876.github.io/forge/firmware/).
+> and WHOOP offers no way back.
+> [How to check your strap](docs/FAQ.md#should-i-update-my-whoop-50-or-mg)
 
 <p align="center">
   <img src="docs/assets/screenshots/v13.2.0/hero.webp" width="940" alt="Four screens of this fork in demo mode: Today with the Recovery, Strain and Sleep rings, the Sleep page, the Training page, and Today in dark mode with the Halftone sky">
@@ -78,8 +79,8 @@ All changes with pictures: **[What this fork changed](docs/CHANGES.md)**
 There are no ready-made downloads of this fork yet, so you build it yourself on a Mac with Xcode:
 
 ```bash
-git clone https://github.com/myUdav4iik/noop_forge.git
-cd noop_forge
+git clone https://github.com/myUdav4iik/noop_forge_ios.git
+cd noop_forge_ios
 brew install xcodegen
 Tools/bootstrap-nomic.sh     # once: files for the coach's on-device memory
 xcodegen generate
@@ -87,7 +88,8 @@ open Strand.xcodeproj
 ```
 
 Choose the scheme **NOOPiOS** and your iPhone, or **Strand** for the Mac, then press Run. A free Apple ID is
-enough, but the app then has to be installed again every seven days. Step by step:
+enough, but the app then has to be installed again every seven days. On your phone the app is called NOOP Forge.
+Step by step:
 [iPhone and iPad](docs/IOS.md), [Mac and everything else](docs/BUILD.md).
 
 | Device | Needs |
@@ -116,7 +118,7 @@ coach, food lookups or a Hevy connection. No ads, no tracking, no analytics. The
 
 ## Help
 
-Found a bug or have an idea? Open an [issue](https://github.com/myUdav4iik/noop_forge/issues) and attach the
+Found a bug or have an idea? Open an [issue](https://github.com/myUdav4iik/noop_forge_ios/issues) and attach the
 strap log. [SUPPORT.md](SUPPORT.md) says how to save it.
 
 ## Credits

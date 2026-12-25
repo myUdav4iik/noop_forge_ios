@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        This form is for the version in **myUdav4iik/noop_forge**. Please look at the [FAQ](https://github.com/myUdav4iik/noop_forge/blob/main/docs/FAQ.md) first: many
+        This form is for the version in **myUdav4iik/noop_forge_ios**. Please look at the [FAQ](https://github.com/myUdav4iik/noop_forge_ios/blob/main/docs/FAQ.md) first: many
         things that look like a bug are a known limit of a strap.
 
         The app has no server, so nobody can look at your data from outside. For problems with a strap, the **strap
@@ -133,7 +133,7 @@ body:
       options:
         - label: I attached a strap log, or the problem has nothing to do with a strap and I described how to see it.
           required: true
-        - label: I read the [FAQ](https://github.com/myUdav4iik/noop_forge/blob/main/docs/FAQ.md) and this is not a known limit.
+        - label: I read the [FAQ](https://github.com/myUdav4iik/noop_forge_ios/blob/main/docs/FAQ.md) and this is not a known limit.
           required: true
         - label: I left out personal things, such as the serial number, my e-mail address and health data I do not want to share.
           required: true

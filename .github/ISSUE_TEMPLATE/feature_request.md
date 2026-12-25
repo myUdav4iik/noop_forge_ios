@@ -6,7 +6,7 @@ labels: enhancement
 
 <!--
 The app works without a server and without an account. Ideas that need one are out of scope:
-https://github.com/myUdav4iik/noop_forge/blob/main/docs/SCOPE.md
+https://github.com/myUdav4iik/noop_forge_ios/blob/main/docs/SCOPE.md
 -->
 
 ## The problem

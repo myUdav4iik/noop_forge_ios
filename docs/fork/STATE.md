@@ -3,13 +3,21 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge` created, documents rewritten; nothing pushed)
+Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge_ios` created, documents rewritten; nothing pushed)
 
 # This branch
 
+## Checkpoint 2026-12-25 (project renamed)
+
+- The fork on GitHub is now `myUdav4iik/noop_forge_ios` (before: `noop_forge`; the old address forwards). README, docs,
+  hooks, workflows and issue forms use the new name. The app itself is still called NOOP Forge.
+- The website in the About box and the README is the owner's GitHub profile. One link in the app still opens DX23876's
+  firmware page (`StrapHistoryAccess.helpURL`), because this fork has no page like it.
+- Nothing pushed yet. Analysis migration required: no.
+
 ## Checkpoint 2026-12-25 (own fork and documents, on `main`, not pushed)
 
-- The owner has a fork of their own, `myUdav4iik/noop_forge`. Remotes: `origin` is that fork, `forge` is
+- The owner has a fork of their own, `myUdav4iik/noop_forge_ios`. Remotes: `origin` is that fork, `forge` is
   `DX23876/noop_forge`. In entries below this one, `origin` means what is now `forge`, and "the owner" of rules and
   decisions before this date is DX23876.
 - The fork on GitHub is still an unchanged copy of NOOP Forge, with Android. This `main` is ahead of it.

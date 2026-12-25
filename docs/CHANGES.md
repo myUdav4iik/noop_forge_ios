@@ -89,7 +89,7 @@ The Android app and everything that belonged only to it. If you need it, use
 - The documents are rewritten for this fork.
 - After a merge, a script removes the Android files again ([fork guide](FORK_GUIDE.md)).
 - 600 unused translation entries are gone.
-- The full history is in the [commits](https://github.com/myUdav4iik/noop_forge/commits/main).
+- The full history is in the [commits](https://github.com/myUdav4iik/noop_forge_ios/commits/main).
 
 ## More pictures
 

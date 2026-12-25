@@ -5,8 +5,8 @@ This is a personal fork, kept up in spare time. There is no company behind it an
 1. **Look in the [FAQ](docs/FAQ.md) first.** It covers the common questions about scores, steps, backups and
    firmware.
 2. **Still stuck, or found a bug?** Search the
-   [issues](https://github.com/myUdav4iik/noop_forge/issues?q=is%3Aissue), then open a
-   [new one](https://github.com/myUdav4iik/noop_forge/issues/new/choose).
+   [issues](https://github.com/myUdav4iik/noop_forge_ios/issues?q=is%3Aissue), then open a
+   [new one](https://github.com/myUdav4iik/noop_forge_ios/issues/new/choose).
 3. **A security problem?** Do not open a public issue. Follow [SECURITY.md](SECURITY.md).
 
 ## What to put in a bug report

@@ -1,13 +1,13 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and known limits
-    url: https://github.com/myUdav4iik/noop_forge/blob/main/docs/FAQ.md
+    url: https://github.com/myUdav4iik/noop_forge_ios/blob/main/docs/FAQ.md
     about: "What each strap can do, missing data, imports, privacy and updates."
   - name: Install or update the app
-    url: https://github.com/myUdav4iik/noop_forge/blob/main/docs/IOS.md
+    url: https://github.com/myUdav4iik/noop_forge_ios/blob/main/docs/IOS.md
     about: "Step by step for iPhone and iPad. The Mac is on the Build page."
   - name: Security problem
-    url: https://github.com/myUdav4iik/noop_forge/blob/main/SECURITY.md
+    url: https://github.com/myUdav4iik/noop_forge_ios/blob/main/SECURITY.md
     about: "Please do not write details about a security problem in a public issue."
   - name: NOOP Forge, the project this is based on
     url: https://github.com/DX23876/noop_forge

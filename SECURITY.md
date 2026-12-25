@@ -3,8 +3,8 @@
 ## Reporting a vulnerability
 
 **Do not put details in a public issue.** Open the **Security** tab of
-[this repository](https://github.com/myUdav4iik/noop_forge/security) and choose **Report a vulnerability**. If that
-button is missing, open an [issue](https://github.com/myUdav4iik/noop_forge/issues) that only says you found a
+[this repository](https://github.com/myUdav4iik/noop_forge_ios/security) and choose **Report a vulnerability**. If that
+button is missing, open an [issue](https://github.com/myUdav4iik/noop_forge_ios/issues) that only says you found a
 security problem, without how it works, and wait for an answer.
 
 Please include:

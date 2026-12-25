@@ -13,7 +13,7 @@ verbatim. Where the two disagree, this file wins. Everything else that is true h
   Android back is the owner's decision. Where `AGENTS.md` or an upstream document describes Android, it does
   not apply here.
 - This repository is a fork of `DX23876/noop_forge` (remote `forge`), which is a fork of `ryanbr/noop` (remote
-  `upstream`). Pushes go to `origin`, `myUdav4iik/noop_forge`, and never to the other two. "The owner" is the
+  `upstream`). Pushes go to `origin`, `myUdav4iik/noop_forge_ios`, and never to the other two. "The owner" is the
   owner of this fork.
 - Both of the others still carry `android/`. After a merge from either, `Tools/resolve-upstream-merge.py --apply`
   takes the fork's removal of every path in `Tools/fork_removed_paths.txt`; `sync-upstream.yml` runs it.
@@ -93,7 +93,7 @@ without a passing run for exactly that tree.
   later: from 2026-11-02 to 2026-11-14 no run started on `DX23876/noop_forge`, shown only as a banner on the
   Actions tab while Settings › Actions still read enabled. Only the owner can switch them on, with the button
   under that banner. Before calling a push green, check that
-  `gh run list -R myUdav4iik/noop_forge --commit <sha>` shows runs at all. When it shows none, say so, and rely on
+  `gh run list -R myUdav4iik/noop_forge_ios --commit <sha>` shows runs at all. When it shows none, say so, and rely on
   the local run, the `Tools/` Python tests (`cd Tools && python3 -m unittest discover -p 'test_*.py'`) and
   `python3 Tools/i18n_audit.py --ci origin/main`. A push is green when runs exist and they passed, never because
   a push happened.
