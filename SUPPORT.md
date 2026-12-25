@@ -1,34 +1,31 @@
-# Getting help with NOOP Forge
+# Getting help
 
-NOOP Forge is a free project built in spare time, an independent fork of
-[ryanbr/noop](https://github.com/ryanbr/noop). There is no company behind it and no paid support. The
-[FAQ](docs/FAQ.md#help-bug-reports-and-support) explains the channels below in more detail.
+This is a personal fork, kept up in spare time. There is no company behind it and no paid support.
 
-- **❓ First stop → the [FAQ](docs/FAQ.md)** and the wiki's
-  [Troubleshooting](https://github.com/DX23876/noop_forge/wiki/Troubleshooting) (pairing, sync, "no data")
-  and [WHOOP 5.0 / MG status](https://github.com/DX23876/noop_forge/wiki/WHOOP-5.0-and-MG-Status) pages.
-  Most questions are answered there.
-- **💬 Questions, setup help, "is this normal?" → [Discord](https://discord.com/invite/wKgyqVdjrP)** or
-  [GitHub Discussions](https://github.com/DX23876/noop_forge/discussions).
-- **💡 Ideas and feature requests → [GitHub Discussions](https://github.com/DX23876/noop_forge/discussions).**
-- **🐞 A confirmed bug → a [GitHub issue](https://github.com/DX23876/noop_forge/issues/new/choose)** with the
-  bug template (Android testing builds have their own form). Search the
-  [existing issues](https://github.com/DX23876/noop_forge/issues?q=is%3Aissue) first. Include the **NOOP
-  version**, **platform** and **strap model**, plus a **strap log**: NOOP runs entirely on your device,
-  so without one a real fault usually cannot be told apart from a setup detail.
-  - iPhone, iPad and Mac: Settings → **Connection diagnostics** → *Strap log* → **Save…** or **Copy**
-  - Android testing builds: Settings → **Help & Diagnostics** → **Share strap log**
+1. **Look in the [FAQ](docs/FAQ.md) first.** It covers the common questions about scores, steps, backups and
+   firmware.
+2. **Still stuck, or found a bug?** Search the
+   [issues](https://github.com/myUdav4iik/noop_forge/issues?q=is%3Aissue), then open a
+   [new one](https://github.com/myUdav4iik/noop_forge/issues/new/choose).
+3. **A security problem?** Do not open a public issue. Follow [SECURITY.md](SECURITY.md).
 
-  A bug reported only on Discord tends to get lost; an issue is tracked until it is fixed.
-- **🔒 A security problem → do not open a public issue.** Follow [SECURITY.md](SECURITY.md).
-- **📖 Docs → the [README](README.md)** covers install (AltStore/SideStore on iPhone, macOS Gatekeeper,
-  the Android testing APK), privacy and importing your history. Android testers:
-  [docs/fork/android/TESTING.md](docs/fork/android/TESTING.md).
-- **☕ Support the project → [Ko-fi](https://ko-fi.com/dx23876).** Optional; the app is the same either
-  way.
+## What to put in a bug report
 
-Using ryanbr's original NOOP rather than this fork? Its own channels are listed in
-[its repository](https://github.com/ryanbr/noop).
+The app runs only on your device, so there is no server where anyone could look up what happened. Please
+include:
 
-NOOP Forge is an independent, unofficial project, **not affiliated with WHOOP, Inc.**, and **not a
-medical device**.
+- the app version (Settings → About) and your iOS, macOS or watchOS version
+- your strap (WHOOP 4.0, 5.0 or MG), or "Apple Watch, no strap"
+- what you did, what you expected and what happened instead
+- roughly when it happened
+- **the strap log:** Settings → Strap → Connection diagnostics → Strap log → **Save…** or **Copy**
+
+Save the log soon after the problem. The strap's serial number and Bluetooth addresses are masked, but it is
+still your data, so read through it before you post it.
+
+## Not this fork?
+
+Please do not report problems with this fork to the projects it is based on. If you use one of them, ask there:
+[NOOP Forge](https://github.com/DX23876/noop_forge) or [NOOP](https://github.com/ryanbr/noop).
+
+This project is not affiliated with WHOOP and is not a medical device.

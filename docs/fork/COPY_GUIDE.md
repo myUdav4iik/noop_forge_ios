@@ -43,8 +43,7 @@ its other uses in that language.
 
 ## Numbers and plurals
 
-- A count beside a noun needs a plural form (`variations.plural` in the String Catalog, `<plurals>` on
-  Android), also when today's ranges never reach one: "1 day", "2 days". `Tools/test_singular_blind_strings.py`
+- A count beside a noun needs a plural form (`variations.plural` in the String Catalog), also when today's ranges never reach one: "1 day", "2 days". `Tools/test_singular_blind_strings.py`
   counts the places that do not, and the count may only go down.
 - Figures use the wearer's locale (decimal comma in German). Never build a number with a fixed `.`.
 
@@ -55,6 +54,6 @@ its other uses in that language.
    from the build's `.stringsdata` files (one per source file under the DerivedData `Objects-normal`
    folder), append them to the catalog with Python `json` (`indent=2`, separators `(",", " : ")`, key order
    kept), and add all nine languages: de, es, fr, it, pl, pt-PT, ru, zh-Hans, zh-Hant. Mirror them into
-   `Tools/translations/<lang>.json`. Android: the same meaning in `values*/strings.xml`.
+   `Tools/translations/<lang>.json`.
 3. Run `python3 Tools/i18n_audit.py --ci origin/main` and `cd Tools && python3 -m unittest test_singular_blind_strings`.
    Judge them by exit code, not by their last line.

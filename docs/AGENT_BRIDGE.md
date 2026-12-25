@@ -40,7 +40,7 @@ Every cleartext host NAME is refused before any connection, MagicDNS names under
 included (owner, 2026-12-16): a `.ts.net` name that Tailscale Funnel publishes is reachable from the
 internet, and a name says nothing about where it resolves. Use HTTPS for a MagicDNS name (`tailscale serve`
 issues the certificate), or the device's `100.x.y.z` address for plain HTTP. The token is kept in
-the Keychain on iPhone and in the Android Keystore on Android and is never logged.
+the Keychain and is never logged.
 
 ## Versions
 
@@ -208,8 +208,7 @@ Receivers answer errors as in protocol 1.0, with a bounded body NOOP keeps only 
 
 ## When NOOP pushes
 
-- Android: the background worker after every strap offload and app start, as in protocol 1.0.
-- iPhone: when the app opens, after a strap sync, and when iOS grants a background refresh. iOS decides
+- When the app opens, after a strap sync, and when iOS grants a background refresh. iOS decides
   when, and how often, background refreshes run; there is no guaranteed schedule. A phone that is not
   opened for days pushes nothing in between.
 

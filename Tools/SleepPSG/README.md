@@ -223,7 +223,7 @@ python3 -m venv ~/datasets/.venv-sleep && ~/datasets/.venv-sleep/bin/pip install
 
 The E4 clock drifts against the PSG recorder, so each subject's E4 is put on the PSG clock with a linear lag
 fitted hour by hour from the E4 inter-beat intervals against the PSG ECG's R-R intervals; no sleep label takes
-part. That alignment follows ayiskakov's `Tools/SleepTrain/prepare_wearanize.py`. Subjects whose E4 recording is
+part. That alignment follows a script by ayiskakov that is not part of this repository. Subjects whose E4 recording is
 not on the server are skipped. The loader reads `rr/<id>_rr.txt` when it exists, so the recipe's beat-interval
 terms are live on this set. ayiskakov fitted the trained model (`SleepStagerTrained`) on Wearanize+, so its row
 here is not a test of it.

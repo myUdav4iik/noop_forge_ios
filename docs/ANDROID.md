@@ -1,17 +1,18 @@
 # Android
 
-NOOP Forge no longer builds an Android app. The Android app, its build and release workflows and the bridge
-that ran the shared Swift core on Android (`Packages/NoopCoreJNI`) were removed on 2026-12-15
-([`fork/decisions.md`](fork/decisions.md)). New releases carry no APK; the APKs already attached to earlier
-releases stay where they are, but they receive no fixes.
+This fork has no Android app. It was removed on 2026-12-15, together with its build, its release workflows and
+the bridge that ran the shared Swift code on Android ([decision](fork/decisions.md)).
 
-For an Android app for WHOOP straps, see [RyanBR's upstream NOOP](https://github.com/ryanbr/noop).
+If you want one, use:
 
-## History
+- [DX23876/noop_forge](https://github.com/DX23876/noop_forge), the project this fork is based on. Its Android
+  app uses the same Swift core.
+- [ryanbr/noop](https://github.com/ryanbr/noop), the original NOOP. Its Android app is written in Kotlin.
 
-The cross-platform parity contract was retired on 2026-07-23, and the upstream-derived `android/` tree
-with its Gradle and GitHub Actions jobs was first removed on 2026-08-14, when the fork shipped Apple
-platforms only. Phase D of the shared-core plan restored `android/` from the upstream merge base on
-2026-10-25 and wired the core into every build; from 13.0 (28 November 2026) Android shipped as a released
-platform, a Kotlin shell around the shared Swift core. It was removed again on 2026-12-15. Older commits,
-release notes and protocol investigations that describe Android refer to that code or to upstream's.
+## What is left of it here
+
+- **Backups.** The app can still open an Android backup and move its data into its own database.
+- **Names in the code.** Some comments, database tables and older documents mention Android, Kotlin, Room or
+  Health Connect. They describe those two projects, or this code before the removal.
+- **Merges.** Both projects still have an `android/` folder. `Tools/resolve-upstream-merge.py` keeps it out
+  when their changes are merged ([how](FORK_GUIDE.md#taking-changes-from-the-other-projects)).

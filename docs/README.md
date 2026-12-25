@@ -1,100 +1,89 @@
-# Documentation map
+# Documentation
 
-This index separates current guidance from historical records. The current fork, NOOP Forge 13.0
-(28 November 2026), ships iPhone and iPad, Mac, an optional Apple Watch companion and Android, all on one
-shared Swift core. Android is a Kotlin shell around that core ([Android status](ANDROID.md)). The project
-website, [dx23876.github.io/forge](https://dx23876.github.io/forge/), has the
-[install guide](https://dx23876.github.io/forge/install/), the
-[feature tour](https://dx23876.github.io/forge/features/) and the
-[firmware status](https://dx23876.github.io/forge/firmware/) for WHOOP 5.0 and MG.
+All documents of this fork, sorted by what you want to do. For what the app is and how it differs from the
+projects it is based on, start with the [README](../README.md).
 
-## Start here
+## Use the app
 
-- [README](../README.md) — product overview and downloads.
-- [Project website](https://dx23876.github.io/forge/) — install guide, features, comparison with the other
-  apps and the firmware page.
-- [iOS installation](IOS.md) — AltStore/SideStore, Full IPA, and source builds.
-- [Android](ANDROID.md) — the Android app was removed on 2026-12-15; what that means for its users.
-- [Build and release](BUILD.md) — XcodeGen, package/app builds, and publication.
-- [Features](FEATURES.md) — current product surfaces.
-- [FAQ](FAQ.md) — common score, privacy, firmware and calibration questions.
-- [Privacy and security](PRIVACY_SECURITY.md) — exact local/network boundaries.
-- [Homebrew](HOMEBREW.md) — why there is no tap today, and how one would be published.
+| Document | What it answers |
+|---|---|
+| [Install on iPhone and iPad](IOS.md) | How to build, sign and update the app |
+| [Features](FEATURES.md) | What every page does, on iPhone, Mac and Watch |
+| [FAQ](FAQ.md) | Scores, steps, backups, firmware, bug reports |
+| [Privacy and security](PRIVACY_SECURITY.md) | What is stored, and every case in which the app goes online |
+| [AI coach](fork/COACH.md) | Setup, providers, what it may read, its tools and memory |
+| [Android](ANDROID.md) | Why there is no Android app here, and where to find one |
+| [Homebrew](HOMEBREW.md) | Why there is no `brew install` |
 
-## Coach, scores and health features
+## Understand the numbers
 
-- [AI coach](fork/COACH.md) — all 38 tools, permission purposes, goal gates, the plan book, memory and
-  providers.
-- [Technical deep-dive](fork/DETAILS.md) — fork rationale, tool overview, prompt caching and the
-  relationship to upstream.
-- [Fitness Age](FITNESS_AGE.md) — the VO₂max model behind it and its limits.
-- [Liquid Today](fork/LIQUID_TODAY_REDESIGN.md) — the classic Today design (still the Mac design) and its
-  animated rings. On iPhone the new design is the only design since 2026-11-20.
-- [Health sync](fork/health-sync.md) — what is read from and written to Apple Health.
-- [Sleep heart-rate contrast](sleep-heart-rate-contrast.md) and
-  [validation protocol](VALIDATION_PROTOCOL.md) — how new signals are checked before they are trusted.
+| Document | What it answers |
+|---|---|
+| [Analytics](ANALYTICS.md) | How each score is calculated, with sources |
+| [Fitness Age](FITNESS_AGE.md) and [AgeLess](AGELESS.md) | The two age estimates and their limits |
+| [Training load](fork/TRAINING_LOAD_PLAN.md) | Strength, cardio and session load |
+| [Muscle analytics](fork/MUSCLE_ANALYTICS.md) | [Balance](fork/MUSCLE_BALANCE.md), [fatigue](fork/MUSCLE_FATIGUE.md) and [strength](fork/MUSCLE_STRENGTH.md) |
+| [Sleep heart-rate contrast](sleep-heart-rate-contrast.md) | One signal behind the sleep stages |
+| [Validation protocol](VALIDATION_PROTOCOL.md) | How a new formula is checked before it is trusted |
 
-## Contributor and architecture guides
+## Change the code
 
-- [Contributing](CONTRIBUTING.md)
-- [System architecture](ARCHITECTURE.md)
-- [Cross-platform architecture](CROSS_PLATFORM.md)
-- [Package library](LIBRARY.md)
-- [Data model](DATA_MODEL.md)
-- [Analytics](ANALYTICS.md)
-- [Fork maintenance](FORK_GUIDE.md)
-- [Fork agent rules](fork/AGENT_RULES.md) — what overrides `AGENTS.md` here: the shared core, the
-  analysis-migration rule and the local test gate.
-- [Scope and non-goals](SCOPE.md)
-- [GitHub and release safeguards](SAFEGUARDS.md)
+| Document | What it answers |
+|---|---|
+| [Build](BUILD.md) | Tools, builds, tests and releases |
+| [Contributing](CONTRIBUTING.md) | Rules for Bluetooth, design, migrations and pull requests |
+| [Fork guide](FORK_GUIDE.md) | What is different here, taking changes from the other projects, CI, translations |
+| [Architecture](ARCHITECTURE.md) | How the packages and apps fit together |
+| [Platforms](CROSS_PLATFORM.md) | What is shared between iPhone, Mac and Watch |
+| [Package library](LIBRARY.md) | What each Swift package offers |
+| [Data model](DATA_MODEL.md) | Database tables and migrations |
+| [Scope](SCOPE.md) | What belongs in the app and what does not |
+| [Copy guide](fork/COPY_GUIDE.md) | How texts in the app are written |
+| [Agent rules](fork/AGENT_RULES.md) | Rules for AI agents working in this repository |
+| [Test matrix](fork/TEST_MATRIX.md) | Which test runs where (generated, do not edit) |
+| [Safeguards](SAFEGUARDS.md) | How automation on GitHub stays bounded |
 
-## Training and strength
+## Data in and out
 
-- [Native training](fork/opengym-integration.md) — routines, workout logger, resolved strength
-  history, long-term statistics, training settings and accessibility.
-- [Live strength workouts](fork/LIVE_STRENGTH_WORKOUTS.md) — workout lifecycle, trackers and resume.
-- [Muscle analytics methodology](fork/MUSCLE_ANALYTICS.md) — Balance, Fatigue and Strength with
-  their limits and import behaviour, detailed in [Balance](fork/MUSCLE_BALANCE.md),
-  [Fatigue](fork/MUSCLE_FATIGUE.md) and [Strength](fork/MUSCLE_STRENGTH.md).
-- [Training Load](fork/TRAINING_LOAD_PLAN.md) — strength, cardio and session load lanes.
-- [Lift log program import](LIFT_LOG_PROGRAM_IMPORT.md) — importing a training program spreadsheet.
-- Live cardio recording, GPS handling, voice feedback, auto-pause and interval plans are described in
-  the [feature guide](FEATURES.md#training).
-- [Exercise content and media](fork/EXERCISE_CONTENT_AND_MEDIA.md) and
-  [third-party notices](fork/THIRD_PARTY_NOTICES.md).
+| Document | What it answers |
+|---|---|
+| [Apple Health](fork/health-sync.md) | What is read and written |
+| [Native training](fork/opengym-integration.md) and [live strength workouts](fork/LIVE_STRENGTH_WORKOUTS.md) | Routines, logger and history |
+| [Training program import](LIFT_LOG_PROGRAM_IMPORT.md) | The spreadsheet format |
+| [Exercise content](fork/EXERCISE_CONTENT_AND_MEDIA.md) and its [notices](fork/THIRD_PARTY_NOTICES.md) | Where names, texts and pictures come from |
+| [intervals.icu](fork/intervals-icu/PLAN.md) | What is exchanged and when |
+| [Food block format](FOOD_BLOCK_FORMAT.md) | Text the food log can read |
+| [Push protocol](PUSH_PROTOCOL.md) and [agent bridge](AGENT_BRIDGE.md) | Sending data to your own server |
+| [Raw data capture](RAW_DATA_CAPTURE.md) | Recording sensor data for research |
 
-## Protocol and device references
+## Straps and other devices
 
-- [WHOOP protocol](PROTOCOL.md), with its chapters on [concepts](PROTOCOL_CONCEPTS.md),
+- **WHOOP:** [overview](PROTOCOL.md), then [concepts](PROTOCOL_CONCEPTS.md),
   [transport](PROTOCOL_TRANSPORT.md), [commands](PROTOCOL_COMMANDS.md),
-  [configuration](PROTOCOL_CONFIGURATION.md), [sensors](PROTOCOL_SENSORS.md),
-  [alarms](PROTOCOL_ALARMS.md), [ECG](PROTOCOL_ECG.md), [firmware updates](PROTOCOL_UPDATES.md),
+  [configuration](PROTOCOL_CONFIGURATION.md), [sensors](PROTOCOL_SENSORS.md), [alarms](PROTOCOL_ALARMS.md),
+  [ECG](PROTOCOL_ECG.md), [firmware updates](PROTOCOL_UPDATES.md),
   [implementation](PROTOCOL_IMPLEMENTATION.md), [WHOOP 4.0](PROTOCOL_WHOOP4.md) and
   [WHOOP 5.0/MG](PROTOCOL_WHOOP5.md)
-- [Raw data capture](RAW_DATA_CAPTURE.md) and [push protocol](PUSH_PROTOCOL.md)
-- [BLE reverse engineering](BLE_REVERSE_ENGINEERING.md)
-- [WHOOP 5/MG deep data](WHOOP5_DEEP_DATA.md)
-- [WHOOP 5/MG optical experiment](WHOOP5_OPTICAL_EXPERIMENT.md)
-- [Oura BLE protocol](OURA_PROTOCOL.md)
-- [Device support roadmap](DEVICE_SUPPORT_ROADMAP.md)
-- [Device-driver architecture](DEVICE_DRIVER_ARCHITECTURE.md)
+- **Research notes:** [reverse engineering](BLE_REVERSE_ENGINEERING.md),
+  [5.0/MG deep data](WHOOP5_DEEP_DATA.md), [5.0/MG optical experiment](WHOOP5_OPTICAL_EXPERIMENT.md)
+- **Oura:** [Bluetooth protocol](OURA_PROTOCOL.md)
+- **More devices:** [driver architecture](DEVICE_DRIVER_ARCHITECTURE.md),
+  [support roadmap](DEVICE_SUPPORT_ROADMAP.md)
 
-Some protocol documents retain clearly labelled Kotlin/Android observations as historical
-provenance. They describe upstream's Kotlin implementation or the fork's pre-2026-08-14 tree, not the
-current shared-core Android app.
+## Records
 
-## Historical records — do not rewrite as current behavior
+These describe a moment in the past. They are kept as they were written and are not updated:
 
-- `docs/releases/` — upstream-era release notes.
-- `docs/fork/releases/` — fork release notes; `v13.0.0.md` belongs to the 13.0 release.
-- [Testing NOOP Forge 13](fork/TESTING-13.0.0.md) — the checklist of the 13.0 testing round, kept as a record.
-- `docs/fork/decisions.md` — chronological decisions; later rows may supersede earlier rows.
-- `docs/superpowers/` — dated plans and specifications.
-- `docs/fork/redesign-*`, `docs/fork/feature-spec.md` and `docs/fork/design/` — implementation inputs
-  retained for design provenance.
-- Dated fork work notes such as `docs/fork/today-ui-fixes-2026-10-03.md`,
-  `docs/fork/workout-background-test.md`, `docs/fork/APPLE_WORKOUT_HR_PLAN.md` and
-  `docs/fork/research/` — records of one investigation, not maintained guides.
-- [R-R optimization](RR-OPTIMIZATION.md) — historical experiment record plus current Swift outcome.
+- [`fork/decisions.md`](fork/decisions.md): decisions in order of date. A later one can replace an earlier one.
+- [`fork/STATE.md`](fork/STATE.md): the running work log, newest first.
+- `fork/releases/` and `releases/`: release notes of NOOP Forge and of NOOP.
+- `superpowers/`, `fork/agent-runs/`, `fork/code-health/`, `fork/research/`, `fork/design/`,
+  `fork/ios-redesign/`, `fork/lebendig/`, `fork/training-studio/`: plans, reviews and research.
+- `fork/redesign-briefing.md`, `fork/redesign-prompts.md`, `fork/feature-spec.md`,
+  `fork/LIQUID_TODAY_REDESIGN.md`, `fork/ONBOARDING_PLAN.md`, `fork/STRESS_PLAN.md`,
+  `fork/TESTING-13.0.0.md`, `fork/HANDOVER-2026-12-22.md`, [`RR-OPTIMIZATION.md`](RR-OPTIMIZATION.md) and
+  other dated notes.
 
-When current guidance conflicts with a historical record, the current guide and the source tree win.
+Many records speak of "the fork" and "the owner". Up to December 2026 that means NOOP Forge and DX23876.
+
+If two documents disagree, the source code is right, then the newest decision, then the guide.

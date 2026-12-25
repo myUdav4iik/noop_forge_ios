@@ -1,266 +1,156 @@
 # FAQ
 
-Answers to the questions that come up most often in issues and on Discord. If your question isn't
-here, [ANALYTICS.md](ANALYTICS.md) documents how every score is computed,
-[PRIVACY_SECURITY.md](PRIVACY_SECURITY.md) covers what stays on your device, and the wiki has
-[Troubleshooting](https://github.com/DX23876/noop_forge/wiki/Troubleshooting) (pairing, sync, "no data"),
-the [WHOOP 5.0 / MG status](https://github.com/DX23876/noop_forge/wiki/WHOOP-5.0-and-MG-Status) page and
-the [project website](https://dx23876.github.io/forge/) with the install guide and the
-[firmware status](https://dx23876.github.io/forge/firmware/).
+- [Scores and numbers](#scores-and-numbers)
+- [Strap and firmware](#strap-and-firmware)
+- [Your data](#your-data)
+- [Installing and updating](#installing-and-updating)
+- [Help and bug reports](#help-and-bug-reports)
 
-Something broken, or want to help? Jump to
-[Help, bug reports and support](#help-bug-reports-and-support).
+## Scores and numbers
 
----
+### Why is my resting heart rate lower than in the WHOOP app?
 
-## Why is NOOP's resting heart rate lower than the WHOOP app's?
+The two apps measure different things in the same night. This app shows the **lowest level your heart held for
+five minutes**. The WHOOP app's number is closer to the **average of the whole night**, which is a few beats
+higher. A gap of 5 to 8 bpm is normal, and neither number is wrong.
 
-**Because they are different statistics over the same night, and the gap is expected.**
-
-NOOP's resting HR is the **lowest sustained level** during your in-bed window — the minimum of the
-night's 5-minute non-overlapping bin means. That rejects single-beat dips while capturing the night's
-true floor.
-
-The WHOOP app's figure sits closer to the **whole-night average**, which is naturally a few bpm
-higher. Typical reported gaps are 5–8 bpm.
-
-Neither number is wrong. NOOP logs both side by side so you can check it yourself — look for this
-line in your strap log:
+You can check it in the strap log:
 
 ```
 rhr day=2026-07-16 floor=44 nightMean=50 inBedSamples=30247
-(floor = WHOOP-style lowest-sustained = NOOP RHR; mean = sleeping-HR-app number)
 ```
 
-`floor` is what NOOP shows you; `nightMean` is the number closer to what the WHOOP app displays. If
-the difference between those two is roughly the difference you're seeing between the apps, there is
-nothing wrong with your data.
+`floor` is what this app shows, and `nightMean` is close to the WHOOP app. If their difference matches the
+difference you see, your data is fine.
 
-## Why is my HRV different from the WHOOP app's?
+### Why is my HRV different from the WHOOP app?
 
-HRV is computed from the R-R (beat-to-beat) intervals your strap banks overnight, and small
-differences in which beats are accepted move the number. A large difference — roughly double — is
-worth reporting, because it usually means the R-R stream is over-covered.
-
-Your strap log carries the diagnostic:
+HRV comes from the time between heartbeats, and small differences in which beats count change the result. A small
+gap is normal. If the value is about **twice** as high, report it with this line from the strap log:
 
 ```
 hrv diag day=2026-07-16 rmssd=52ms sdnn=98ms coverage=2.54 collapsedCov=1.99 dupBeats=62
 ```
 
-`coverage` above 1.0 means more R-R data arrived than wall-clock time allows, which points at
-duplicated beats. Include that line if you file an issue — it turns a "my HRV looks wrong" report
-into something diagnosable.
+A `coverage` above 1.0 means that more beats arrived than fit into the time, so some were counted twice.
 
-## Does my data ever leave my device?
+### Why does a score say "Calibrating"?
 
-NOOP has no server, account, telemetry, or cloud sync. Raw sensor streams and the local database stay
-on your device unless you explicitly export/share them. A few user-controlled paths can use the
-network: the optional Coach sends your question and an approved compact text summary to the provider
-you configure; a source-built Oura lane pulls your own Oura history in; an optional Hevy connection
-reads your own Hevy workouts and routines with your key; the optional exercise media pack and a
-personal ExerciseDB source are downloaded only when you ask; a food lookup or food pack is fetched only if
-you choose one in the food setup; the Project page (Roadmap, Problems, Wishes) reads a public feed; and the
-update checker reads public release metadata from GitHub when you tap it or, when enabled, at most once per
-day. The update check never installs anything and can be disabled under Settings → About.
+A score compares you with yourself, so it needs a few nights first. The app shows how many are missing. Do not
+press **Reset Charge baseline** to speed it up: that starts the count from zero.
 
-NOOP can also send a few things, but only when you press send: a vote on the roadmap, a wish, a problem
-report (with a log you review first, if you attach one) and a donated recording of raw wrist motion. The
-switch **Send things from this device** (Settings → Project) turns all of them off. On Android, an
-Experimental, default-off setting can push your data one way to a server you own and configure; it does not
-exist on iPhone, iPad or Mac.
+### Why does my sleep score say it is an estimate?
 
-Two exports can carry your data off-device **when you choose where to send them**:
+The strap recorded too little that night, for example without movement data. The app still gives a score, but tells
+you not to rely on it.
 
-- a `.noopbak` backup, which is a copy of the whole local database
-- the CSV/JSON export
+### Which numbers are measured and which are estimated?
 
-Both are user-initiated. See [docs/PRIVACY_SECURITY.md](PRIVACY_SECURITY.md).
+- **Measured by the strap:** heart rate, the time between beats, skin temperature, movement, and steps on a WHOOP
+  5.0 or MG.
+- **Calculated from that:** resting heart rate, HRV, breathing rate, sleep times and sleep stages.
+- **The app's own scores:** Charge, Effort, Rest, stress, Fitness Age, Vitality and AgeLess.
 
-## Are `.noopbak` backups compatible with RyanBR's NOOP?
+[Analytics](ANALYTICS.md) explains each one. In the app, "How accurate is Forge?" (Settings → About) shows how the
+sleep results compare with a sleep lab. If a value needs something your strap cannot measure, the app says so
+instead of guessing.
 
-**From RyanBR's NOOP to NOOP Forge: yes.** Forge migrates an upstream Apple database forward, and
-`UpstreamStoreUpgradeTests` open stores from upstream 11.5 and 11.7 with their history intact.
+### Why are my steps missing, marked "est." or wrong?
 
-**From NOOP Forge back to RyanBR's NOOP: not guaranteed.** Forge's database carries many more
-migrations than upstream's (v85 on the current main tree, the 13.0 release; upstream was at
-v47 at the last recorded comparison, the upstream sync of 2026-10-01), and some upstream migrations were
-renumbered when they were merged. GRDB ignores unknown later migrations, and
-`testV40DatabaseRemainsReadableByRyanbrV37Migrator` pins that for an older reader, but no test opens a
-current Forge backup in a current upstream build.
+- **WHOOP 4.0** sends no steps. The app estimates them from movement and marks them "est.". It tunes the estimate
+  with your phone's count, and a real count from the phone wins. Adjust it under Settings → Strap → Steps.
+- **WHOOP 5.0 and MG** count steps. If the total is always off by the same factor, use **Step correction** in the
+  same place.
 
-The retired Android parity contract means byte-for-byte Swift/Room agreement is no longer a release
-gate, not that the backup was deliberately made incompatible. Keep an untouched backup before
-switching between forks, and restore with the same or a newer build of the same app when possible.
+The total can differ from Apple Health for two reasons. A day here ends after your night, not at midnight. And if
+your iPhone and Apple Watch both counted a walk, the app takes the higher count instead of adding them.
 
-## Is there an Android version?
+### Is this a medical device?
 
-Not any more. NOOP Forge shipped an Android app from 13.0 (28 November 2026) and removed it on 2026-12-15;
-new releases carry no APK, and the APKs attached to earlier releases receive no fixes. For an Android app
-for WHOOP straps, see [RyanBR's upstream NOOP](https://github.com/ryanbr/noop). Details:
-[ANDROID.md](ANDROID.md).
+No. All values are estimates for personal use, not a diagnosis.
 
-## Should I update my WHOOP 5.0 or MG firmware?
+## Strap and firmware
 
-**Keep the strap away from the official WHOOP app.** The WHOOP app installs firmware updates by itself,
-and there is no downgrade. On WHOOP 5.0 and MG, firmware **50.43.1.0** and **50.43.2.0** are reported
-(November 2026) to hold back data from independent apps such as NOOP. A strap that is already on one of them
-cannot be put back, so the advice is: never connect the strap to the WHOOP app again, and uninstall the app
-from the phone you use with NOOP. NOOP never updates firmware and never sends a command that could.
+### Should I update my WHOOP 5.0 or MG?
 
-What has been reported, how to read your strap's firmware (its card on the Devices screen shows "FW" and the version) and what is
-known to work is kept current on the website's
-[firmware page](https://dx23876.github.io/forge/firmware/). If your strap is on one of these versions and
-data is missing, say so in a problem report together with the strap log.
+**Keep the strap away from the official WHOOP app.** It installs updates by itself, and there is no way back.
+Firmware 50.43.1.0 and 50.43.2.0 are reported to hold back data from apps like this one. Uninstall the WHOOP app
+from the phone you use here.
 
-## Which numbers are measured, and which are NOOP's own estimates?
+This app never updates firmware. It shows your version on the Devices page, and says there when a strap is
+locked. DX23876 collects reports and what helps on the
+[firmware page](https://dx23876.github.io/forge/firmware/).
 
-Measured from the strap: heart rate, R-R intervals, resting HR, skin temperature, respiratory rate,
-sleep duration and stages.
+### Can I use the app without a strap?
 
-NOOP's own on-device scores, not clinical measures: Charge (recovery), Effort (strain), Rest (sleep
-performance), Stress, Fitness Age and Vitality. [docs/ANALYTICS.md](ANALYTICS.md) documents the
-formula behind each one.
+Yes, as a beta. During setup, choose the Apple Watch. Its heart rate, HRV and sleep are then scored instead. You
+can also import your history and look at it without any device.
 
-NOOP does not invent values it cannot measure. Where a figure needs an input your strap doesn't
-provide, the feature stays locked and says so rather than guessing.
+### Does it work with other devices?
 
-## Why does a score say "Calibrating"?
+Any Bluetooth heart-rate strap works for live heart rate and workouts. Oura, Amazfit, Mi Band and Garmin are
+experimental. See [Devices](FEATURES.md#devices).
 
-Baseline-relative scores need history before they mean anything. Charge needs several nights of HRV
-before it can tell a high night from a low one, so it shows a countdown instead of a number.
+## Your data
 
-Tapping **Recalibrate baseline** restarts that countdown from zero — it discards the nights already
-banked. If you're sitting at "Calibrating" and tap it again, you reset your own progress.
+### Does my data leave my device?
 
-## Why are my steps missing, marked "est." or wrong?
+Not on its own. There is no server and no account. The app goes online for the daily update check, which you can
+switch off, and for things you turn on or press yourself, for example the coach, food lookups, Hevy or
+intervals.icu. [Privacy](PRIVACY_SECURITY.md) lists every case.
 
-It depends on the strap:
+### How do I bring in my history?
 
-- **WHOOP 4.0** does not send a step count over Bluetooth. NOOP estimates your steps from the strap's
-  motion and marks them "est.". The estimate calibrates itself against your phone's step count (Apple
-  Health or Health Connect), and on a day where the phone has a real count, the phone's count wins.
-  You can see the fit and set it by hand under Settings → **Strap** → *Steps* → **Step estimate**.
-- **WHOOP 5.0 and MG** count steps themselves. If the total is off by a fixed factor (for example
-  10,000 steps after a counted 1,000-step walk), adjust **Step correction** in the same place. Leave
-  it at 1.0 when the count looks right.
+Settings → Data & Backup. Everything is read on your device.
 
-Two differences from other apps are expected. NOOP's day follows your sleep, not midnight, so a late
-night does not split one day's walking across two dates and a daily total can differ from the Health
-app's. And when an iPhone and an Apple Watch both counted the same walk, NOOP keeps the higher of the
-two instead of adding them together.
+- **WHOOP:** ask for your data export at app.whoop.com, then import the zip.
+- **Apple Health:** connect it directly, or import the export from the Health app for the full history.
+- **Training:** Hevy, Liftosaur, Strong and FitNotes, and GPX, TCX and FIT files.
+- **Others:** Oura, Fitbit, Garmin and Mi Fitness exports, and food from Cronometer or MacroFactor.
 
-## How do I bring in my WHOOP history or other data?
+### Can I use a backup from NOOP or NOOP Forge?
 
-Everything is imported on your device; nothing is uploaded. Imports live under Settings → **Data &
-Backup** (on the Mac, also in the **Data Sources** sidebar entry):
+**Into this app: yes.** It opens backups (`.noopbak`) from ryanbr's NOOP and from NOOP Forge.
 
-- **WHOOP history:** request a data export at app.whoop.com → *Data Management*, then import the
-  `.zip` (or the unzipped folder) under **Data Sources**. It covers recovery, strain, sleep and
-  workouts for 4.0, 5.0 and MG.
-- **Apple Health:** on iPhone, NOOP can read Apple Health directly (**Apple Health** in the same
-  section). For your full history, import the export from the Health app (profile picture → *Export
-  All Health Data*). Large exports take a minute or two.
-- **Others:** Hevy and Liftosaur files, Strong and FitNotes CSVs (iPhone, iPad and Mac), nutrition CSVs
-  from Cronometer or MacroFactor, Oura, Fitbit and Garmin exports, Mi Band (Mi Fitness export) and GPX,
-  TCX and FIT workout files. On Android, Health Connect brings in what other apps stored there.
-- **A backup from RyanBR's NOOP:** restore the `.noopbak` under Data & Backup; see the backup question
-  above.
+**Back from this app: do not count on it.** This app's database is newer and nobody has tested the way back.
+Keep the old backup before you switch.
 
-## How do I update, and do I keep my data?
+### Where should I keep a backup?
 
-Updating keeps your data. A backup before a big update costs nothing, though (Settings → **Data &
-Backup**).
+Choose a folder under Settings → Data & Backup → Backup & Sync, for example in iCloud Drive. The app then saves
+one a day when you open it. The file is not encrypted, so keep it somewhere only you can open.
 
-- **iPhone and iPad:** if you added the NOOP Forge source to AltStore or SideStore, updates appear
-  there. With a free Apple ID the app must be refreshed every seven days, which the sideloader does
-  in the background. Details are in the [iOS guide](IOS.md).
-- **Mac:** download the newest build from the
-  [latest release](https://github.com/DX23876/noop_forge/releases/latest) and replace the app in your
-  Applications folder.
-- **Android:** install the newer APK from the release over the old one; it keeps your data.
+## Installing and updating
 
-The website's [install guide](https://dx23876.github.io/forge/install/) shows each step with pictures.
+### How do I install or update it?
 
-Settings → **About** → **Check for updates** tells you whether a newer release exists, and **Check
-automatically** does that at most once a day. It only reads the public release information from
-GitHub; it never downloads or installs anything. What changed is in the release notes on the
-[releases page](https://github.com/DX23876/noop_forge/releases).
+You build it with Xcode: [iPhone and iPad](IOS.md), [Mac](BUILD.md#mac). Updating keeps your data. With a free
+Apple ID you have to install it again every seven days.
 
-## Is NOOP a medical device?
+### "Check for updates" offers me a version. Should I take it?
 
-No. It is not a medical device and makes no diagnostic claim. Values are raw readings or
-locally-computed estimates, for personal and informational use only.
+No. The check still looks at the releases of NOOP Forge, the project this fork is based on. That is a different
+app and it would not have the changes made here. You can switch the check off under Settings → About. To update
+this fork, use `git pull`.
 
----
+### Is there an Android app?
 
-# Help, bug reports and support
+Not here. See [Android](ANDROID.md) for the projects that have one.
 
-NOOP Forge is a free project built in spare time. There is no company behind it and no paid support,
-so the questions below are about getting help quickly and about how to help back.
+### Why is some text in English?
 
-## Where do I ask a question, and where do I report a bug?
+The app speaks ten languages. Exercise instructions stay in English. If you find other English text, please
+report the page and your language.
 
-- **Questions, setup help, "is this normal?":** [Discord](https://discord.com/invite/wKgyqVdjrP), or
-  [GitHub Discussions](https://github.com/DX23876/noop_forge/discussions). Please read this FAQ and the
-  [Troubleshooting](https://github.com/DX23876/noop_forge/wiki/Troubleshooting) page first; most questions
-  are already answered there.
-- **Ideas and feature requests:** [GitHub Discussions](https://github.com/DX23876/noop_forge/discussions).
-- **A confirmed bug:** a [GitHub issue](https://github.com/DX23876/noop_forge/issues/new/choose), using the
-  bug template.
+## Help and bug reports
 
-Bugs reported only in Discord tend to get lost: nobody can read the whole chat in their free time to
-collect them. An issue is tracked until it is fixed.
+[SUPPORT.md](../SUPPORT.md) says where to ask and what to include. The most important part is the strap log:
+Settings → Strap → Connection diagnostics → Strap log.
 
-Before opening an issue, search the
-[existing issues](https://github.com/DX23876/noop_forge/issues?q=is%3Aissue). If yours is already there, add
-a 👍 or add **new** information (another device, another strap, a log). A comment that only says "same
-here" changes nothing.
+### How can I help?
 
-## What makes a bug report useful?
-
-NOOP runs entirely on your device. There is no server to look at, so everything a fix needs has to be
-in the report. "X doesn't work" on its own cannot be investigated. Please include:
-
-- the NOOP version (Settings → About) and the platform with its OS version
-- the strap model (WHOOP 4.0, 5.0 or MG) and where the data comes from (live strap, import)
-- what you did, what you expected, and what happened instead
-- when it happened, so the right part of the log can be found
-- **the strap log**, which is the single most helpful thing you can attach:
-  - iPhone, iPad and Mac: Settings → **Connection diagnostics** → *Strap log* → **Save…** (or
-    **Copy**)
-  - Android: Settings → **Help & Diagnostics** → **Share strap log**
-  - Or, in the app on any platform: Settings → **Project** → **Report a problem**. Nothing is sent until you
-    press send.
-
-Save the log soon after the problem happens, while the relevant part is still in it. The strap's
-serial number and Bluetooth addresses are masked automatically, but it is still your data, so have a
-quick look before you post it publicly.
-
-## Why is some text still in English?
-
-The iPhone and iPad app was rebuilt into a new design that is the only design there since 2026-11-20 (tabs
-Today, Training, Nutrition, Sleep and Health). Translations were completed on the new screens first. The
-Mac keeps the classic screens for now, and on Android the **Classic screens** row in About shows them, so
-those older screens can still show English text.
-
-If a **new** screen shows untranslated text, that is worth reporting; say which screen and which
-language. Translation help is welcome too.
-
-## How can I help?
-
-You do not need to be able to code. Any of these helps:
-
-- **Test:** try new releases and report what breaks, and also what works ("works on iOS 18 with a 4.0"
-  is useful information).
-- **Report well:** a complete bug report with a log, as described above, often saves days of
-  back-and-forth.
-- **Give concrete feedback:** say what is confusing or hard to find and, ideally, suggest something
-  better.
-- **Help others:** answer questions on Discord or point people to the right FAQ entry.
-- **Translate:** help with a language you speak.
-- **Contribute code:** pull requests are welcome. Read [AGENTS.md](../AGENTS.md) and
-  [CONTRIBUTING.md](CONTRIBUTING.md) first, keep one topic per pull request, and test on your own
-  device before you submit. Untested patches have broken the app before.
-- **Donate:** if you have neither time nor the skills, you can support NOOP Forge on
-  [Ko-fi](https://ko-fi.com/dx23876). It is optional; the app is the same either way.
+- Report what breaks, with the log.
+- Say what is confusing and what would be better.
+- Correct a translation.
+- Change the code: read [Contributing](CONTRIBUTING.md) first.
+- Support DX23876, who wrote most of this app, on [Ko-fi](https://ko-fi.com/dx23876).

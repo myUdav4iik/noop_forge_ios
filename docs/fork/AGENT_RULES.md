@@ -1,4 +1,4 @@
-# Fork agent rules (DX23876)
+# Fork agent rules (myUdav4iik)
 
 These rules apply in this fork on top of [`AGENTS.md`](../../AGENTS.md), which is ryanbr/noop's guide kept
 verbatim. Where the two disagree, this file wins. Everything else that is true here and not upstream is in
@@ -8,11 +8,14 @@ verbatim. Where the two disagree, this file wins. Everything else that is true h
 ## Scope
 
 - iOS, macOS and watchOS only. The Android app, its workflows, its core bridge (`Packages/NoopCoreJNI`) and
-  every Android-only gate were removed on 2026-12-15 at the owner's request ([`decisions.md`](decisions.md));
+  every Android-only gate are removed here ([`decisions.md`](decisions.md), [`../ANDROID.md`](../ANDROID.md));
   the last tree that had them is `refs/backup/pre-android-removal` in the owner's local clone. Bringing
   Android back is the owner's decision. Where `AGENTS.md` or an upstream document describes Android, it does
   not apply here.
-- ryanbr/noop still carries `android/`. After an upstream merge, `Tools/resolve-upstream-merge.py --apply`
+- This repository is a fork of `DX23876/noop_forge` (remote `forge`), which is a fork of `ryanbr/noop` (remote
+  `upstream`). Pushes go to `origin`, `myUdav4iik/noop_forge`, and never to the other two. "The owner" is the
+  owner of this fork.
+- Both of the others still carry `android/`. After a merge from either, `Tools/resolve-upstream-merge.py --apply`
   takes the fork's removal of every path in `Tools/fork_removed_paths.txt`; `sync-upstream.yml` runs it.
 - The cross-platform parity contract `AGENTS.md` calls the #1 rule is retired here (2026-07-23): no Kotlin
   twin, no byte-identical Room/GRDB or `.noopbak` gate. Offline, no server, no account and anonymity still
@@ -20,20 +23,17 @@ verbatim. Where the two disagree, this file wins. Everything else that is true h
 
 ## Commit identity
 
-Every commit in this fork is authored and committed as `DX23876 <176692557+DX23876@users.noreply.github.com>`,
-with no AI co-author trailer. A fresh clone (a cloud agent session, a new machine) has neither that identity
-nor the repository's hooks, and three commits authored "Claude <noreply@anthropic.com>" reached `main` from
-one on 2026-11-08. Before the first commit in such a clone, set `user.name` and `user.email` to the identity
-above in the clone's git config and run `git config core.hooksPath .githooks`; `.githooks/pre-commit` then
-refuses any other author or committer and `.githooks/commit-msg` any AI trailer. A cloud agent session gets
-these settings from its environment's own setup script, kept with the owner's account and not in this
-public repository.
+Every commit of the owner's work in this fork is authored and committed as
+`myUdav4iik <63876858+myUdav4iik@users.noreply.github.com>`, with no AI co-author trailer. The owner's real name
+and private e-mail address never go into a commit, a file or a post. A fresh clone (a cloud agent session, a new
+machine) has neither that identity nor the repository's hooks. Before the first commit in such a clone, set
+`user.name` and `user.email` to the identity above in the clone's git config and run
+`git config core.hooksPath .githooks`; `.githooks/pre-commit` then refuses any other author or committer and
+`.githooks/commit-msg` any AI trailer.
 
-The rule covers commits made here. A pull request to this fork that lands as submitted is merged with its
-author's own commits (decided 2026-11-27), so GitHub shows it as merged: the identity rule is for the
-owner's work, not for work someone sent. The merge commit and every change the fork makes on top are
-DX23876's, as separate commits after the merge. Where a local push guard checks identities, that one push
-uses its override, after checking that the only other identities in it are the pull request's own commits.
+Commits made by other people keep their authors: those merged from `forge` and `upstream`, and those of a pull
+request to this fork that lands as submitted. The merge commit and every change made on top are the owner's, as
+separate commits after the merge.
 
 ## Analysis changes and upstream updates
 
@@ -86,21 +86,17 @@ without a passing run for exactly that tree.
 - A full run is long (the touched packages, macOS StrandTests, the iOS tests). For work in several
   steps, commit each step, test it narrowly (`swift test` in the touched package, the `Tools/` Python
   tests), and run the full script once on the final tree before the one push.
-- Finished fork work goes straight to `origin/main`; no pull request. Contributions to `ryanbr/noop` are
-  separate branches based on `upstream/main` and go through a pull request there.
-- **Do not assume a push ran CI.** From 2026-11-02 (about 22:45 UTC) no GitHub Actions run started on
-  `DX23876/noop`: GitHub had disabled the workflows on this fork ("Workflows on this fork have been
-  disabled ... to reduce the amount of compute that is wasted"), shown as a banner on the Actions tab while
-  Settings › Actions still read enabled. A manual dispatch answers "Actions has been disabled for this
-  repository". Only the owner can switch them back on, with the button under that banner, and GitHub can
-  do it again. Before calling a push green, check that `gh run list -R DX23876/noop --commit <sha>` shows
-  runs at all; when it shows none, look for that banner first, say so, and rely on the local run, the
-  `Tools/` Python tests (`cd Tools && python3 -m unittest discover -p 'test_*.py'`) and
-  `python3 Tools/i18n_audit.py --ci origin/main`.
-  **They run again since 2026-11-14** (checked 2026-11-15: Android CI, Tools Python CI, i18n Coverage and
-  Source Hygiene all completed on `ca89d48b5`). The rule above stands unchanged, because GitHub disabled
-  them once without notice and can do it again: a push is green when runs exist and they passed, never
-  because a push happened.
+- Finished fork work goes straight to `origin/main`; no pull request. Contributions to `DX23876/noop_forge` or
+  `ryanbr/noop` are separate branches based on `forge/main` or `upstream/main` and go through a pull request
+  there.
+- **Do not assume a push ran CI.** GitHub switches Actions off in a new fork, and it can switch them off again
+  later: from 2026-11-02 to 2026-11-14 no run started on `DX23876/noop_forge`, shown only as a banner on the
+  Actions tab while Settings › Actions still read enabled. Only the owner can switch them on, with the button
+  under that banner. Before calling a push green, check that
+  `gh run list -R myUdav4iik/noop_forge --commit <sha>` shows runs at all. When it shows none, say so, and rely on
+  the local run, the `Tools/` Python tests (`cd Tools && python3 -m unittest discover -p 'test_*.py'`) and
+  `python3 Tools/i18n_audit.py --ci origin/main`. A push is green when runs exist and they passed, never because
+  a push happened.
 - **A local run cannot clear app-target Swift: the workflows compile it with an older Xcode.** The
   workflows pin `macos-26` (Xcode 26.6); this machine runs a newer Xcode, and the newer compiler accepts
   code the shipping one rejects. On 2026-11-18 `Tools/local-tests.sh` built and tested the macOS scheme on

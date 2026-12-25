@@ -62,7 +62,7 @@ Raise the recovery sleep weight and add an HRV/RHR-ratio term in `RecoveryScorer
 
 Recalibrate the recovery logistic (`logisticK`, `logisticZ0`). The shipped `logisticK = 1.6` is too steep and saturates the extremes; a gentler slope cut the recovery MAE from about 20 to about 9 leave-one-out. This centers to the user's current elevated-RHR period, so it needs more nights before the constants are hardcoded, and it should likely become a personal calibration rather than a fixed constant.
 
-Raise the per-window beat floors toward 20 to 30 beats. `sessionHrvWindows` allows a window RMSSD from two beats and `rollingRmssd` from eight, both below Baek (2015)'s roughly 30-beat reliability floor for RMSSD. Cheap and pure-Kotlin, and independent of the WHOOP-match work.
+Raise the per-window beat floors toward 20 to 30 beats. `sessionHrvWindows` allows a window RMSSD from two beats and `rollingRmssd` from eight, both below Baek (2015)'s roughly 30-beat reliability floor for RMSSD. Cheap, and independent of the WHOOP-match work.
 
 ## References
 

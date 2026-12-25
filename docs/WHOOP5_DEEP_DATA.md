@@ -49,12 +49,6 @@ not exact computation times. This reconstruction recovered the complete firmware
 `generated a valid SPO2 during sleep`; it contains no numeric oxygen result and does not validate
 the byte-82 candidate. Raw captures remain private; tests use synthetic wrap headers.
 
-**Platform scope:** this investigation is explicitly limited to macOS and the shared Swift core.
-The Android console decoder and its parity vectors are therefore deferred; Android still exposes
-the incorrect u16 `record_index`. This is a deliberate scope limit, not a
-cross-platform parity claim. Update the Kotlin twin and matching wrap/header vectors before
-including this correction in a cross-platform release.
-
 ## Existing public sources
 
 One `SET_CONFIG` (cmd `0x78`) per flag; the 40-byte body is the flag name as ASCII NUL-padded to 32
@@ -62,10 +56,7 @@ bytes, the value byte (an ASCII `'1'`/`'2'`) at offset 32, then 7 zeros. `SET_CO
 legacy sender name for it; the protocol schema calls 120 `SET_FF_VALUE`, so that is what a
 strap log shows when the strap answers one. Same opcode, two names. The exact ordered set, with
 values, is in [`Whoop5Config.swift`](../Packages/WhoopProtocol/Sources/WhoopProtocol/Whoop5Config.swift).
-Kotlin references in this document describe upstream's Android implementation. This fork's Android
-app (restored 2026-10-25) still carries those Kotlin protocol decoders for its Bluetooth transport
-(`android/app/src/main/java/com/noop/protocol/`, including `Whoop5Config.kt`), while its analysis and
-storage run on the shared Swift core. `enable_r22_packets` is the one that opens the type-`0x2F` biometric stream; the rest
+`enable_r22_packets` is the one that opens the type-`0x2F` biometric stream; the rest
 tune channel selection, wear detection and sleep behaviour. Flags 1–15 come from judes.club's
 frame-builder; the 16th, `enable_sig12`, was added from a real on-strap HCI capture ([#103](https://github.com/ryanbr/noop/issues/103))
 that otherwise reproduced flags 1–15 byte-for-byte in this order.

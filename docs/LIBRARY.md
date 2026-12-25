@@ -49,7 +49,10 @@ documented in detail below; the others are summarised from their sources and man
 | **OuraProtocol** | Oura BLE protocol decode (experimental support), plus the `oura-decode` CLI | ✅ Pure | none |
 | **PolarProtocol** | Clean-room Polar Measurement Data (PMD) decoder and control-point command builder, and Polar model identification, from Polar's public BLE SDK documentation; no BLE wiring | ✅ Pure | none |
 | **StrandTraining** | Training catalogue (bundled offline exercise catalogue and anatomy), plans, programs, routines, progression and the workout engine | ✅ Pure | none |
-| **StrandCore** (fork) | The platform-neutral app core shared by the Apple apps: daily analysis and its host, `AnalysisRecipe`, raw collection and backfill, backup archive, metric resolver, energy, Hevy sync, exercise media, score provenance | ✅ No SwiftUI/Combine/StrandDesign; also builds for Android | GRDB, ZIPFoundation, swift-crypto (+ WhoopProtocol, WhoopStore, StrandAnalytics, StrandTraining, StrandImport) |
+| **StrandPush** | One-way push to a server the wearer runs, and the agent inbox ([protocol](PUSH_PROTOCOL.md)) | ✅ Pure | GRDB, swift-crypto (+ WhoopStore) |
+| **StrandWatchLink** | Messages between iPhone and Watch | ✅ Pure | (StrandTraining) |
+| **StrandUtterance** | Turns a spoken set into numbers | ✅ Pure | none |
+| **StrandCore** | The platform-neutral app core shared by the Apple apps: daily analysis and its host, `AnalysisRecipe`, raw collection and backfill, backup archive, metric resolver, energy, Hevy sync, exercise media, score provenance | ✅ No SwiftUI/Combine/StrandDesign; also builds on Linux | GRDB, ZIPFoundation, swift-crypto (+ WhoopProtocol, WhoopStore, StrandAnalytics, StrandTraining, StrandImport) |
 | **SemanticMemory** | Local Coach memory index (`SemanticIndexStore`, ranking) | ✅ Pure | GRDB |
 | **MuscleMap** | SwiftUI muscle-map views and rendering (third-party, MIT) | SwiftUI | none |
 | **NoopLocalAccess** | `noop-local-access`: bounded, read-only local access to NOOP health data over MCP (stdio) or one-shot JSON queries; no network or write path | macOS 13+ | GRDB |
@@ -58,9 +61,11 @@ All packages build with **swift-tools-version 5.9**, and each manifest declares 
 
 | Platforms | Packages |
 |---|---|
-| iOS 16+, macOS 13+ | `WhoopProtocol`, `WhoopStore`, `StrandImport`, `StrandCore`, `StrandTraining`, `OuraProtocol`, `PolarProtocol` |
-| iOS 16+, macOS 13+, watchOS 10+ | `StrandAnalytics`, `StrandDesign` |
-| iOS 17+, macOS 13+ | `SemanticMemory`, `MuscleMap` |
+| iOS 16+, macOS 13+ | `WhoopProtocol`, `WhoopStore`, `StrandImport`, `StrandCore`, `StrandPush`, `OuraProtocol`, `PolarProtocol` |
+| iOS 16+, macOS 13+, watchOS 10+ | `StrandAnalytics`, `StrandDesign`, `StrandWatchLink`, `StrandUtterance` |
+| iOS 16+, macOS 13+, watchOS 9+ | `StrandTraining` |
+| iOS 17+, macOS 13+ | `SemanticMemory` |
+| iOS 17+, macOS 13+, watchOS 10+ | `MuscleMap` |
 | macOS 13+ only | `NoopLocalAccess` |
 
 `Package.swift` is authoritative. The protocol, store, analytics, import, training and core packages are
@@ -90,8 +95,7 @@ StrandCore     ──► WhoopProtocol, WhoopStore, StrandAnalytics, StrandTrain
 The reference app target (`Strand/`, macOS SwiftUI) is the integration layer: it
 owns the CoreBluetooth transport, wraps the protocol library's UUID *strings* in
 `CBUUID`, and wires the pure packages together. The released macOS and iOS apps consume these
-packages directly; the platform-neutral packages run unchanged across both Apple targets. This fork
-has no Kotlin twin of this logic and, since 2026-12-15, no Android app.
+packages directly; the platform-neutral packages run unchanged across both Apple targets.
 
 ---
 
@@ -285,7 +289,7 @@ targets: [
 ### Schema
 
 The migrator (`WhoopStore.makeMigrator()`) currently runs through
-`v94-weight-water-mark`; the table below lists the core tables only (every table and migration is in
+`v133-daily-rest-night-facts`; the table below lists the core tables only (every table and migration is in
 [`DATA_MODEL.md`](DATA_MODEL.md)). The package manifest pins GRDB.swift exactly (6.29.3) and depends on
 `WhoopProtocol`, `OuraProtocol` and `StrandTraining`. The separate `WhoopStoreInfo.schemaVersion` constant is legacy
 metadata and is not the migration authority. On open, the store enables WAL journal

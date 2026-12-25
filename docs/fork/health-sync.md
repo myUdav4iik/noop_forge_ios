@@ -1,9 +1,7 @@
-# Apple Health synchronisation — implementation of 6 October 2026
+# Apple Health
 
-Analysis migration required: **yes**, recipe **AI-19**. No Android twin was needed: the fork shipped
-Apple platforms only at the time. Apple Health itself is iPhone-only (HealthKit is compiled for iOS only;
-the Mac imports an Apple Health export file and has no live link). Android, back since 2026-10-25, has its
-own Health Connect integration, described at the end of this page.
+How the iPhone app reads from and writes to Apple Health. Built on 6 October 2026 (recipe AI-19) and still the
+current design. The Mac has no live link; it imports an Apple Health export file.
 
 Health → NOOP stores complete day windows together in one SQLite transaction. Outside that window,
 historical body values change only their own columns and series. A failed sleep, daily-value or
@@ -50,27 +48,3 @@ The automated checks cover regressions for rollback, history retention, UUID del
 restart, revisions, the device registry, more than 500 workouts and the analysis migration. iOS and macOS
 builds and package and app tests complement them. Permissions, background delivery, the Fitness
 presentation and workout and route matching still need a test on an iPhone.
-
-## Health Connect on Android
-
-Health Connect is the Android counterpart and is not a port of the Apple Health code above. It never leaves
-the phone: it is an on-device store, and no network request is involved (see
-[`PRIVACY_SECURITY.md`](../PRIVACY_SECURITY.md) §1.3).
-
-- **Import** (`HealthConnectImporter`, chosen per category in `HealthConnectCategorySelector`, also offered in
-  onboarding): Recovery (heart rate, resting heart rate, HRV, sleep, SpO₂, respiratory rate, hydration),
-  Steps, Training (workouts, distance, VO₂max, exercise routes), Calories (total and active) and Body
-  composition (weight, body fat, lean mass). Nutrition arrives as daily totals. Only what the wearer grants
-  in the system dialog is read, and older history needs the separate history permission. The profile can
-  take its weight from Health Connect.
-- **Write-back** (`HealthConnectWriter`, `HealthExportLedger`): resting heart rate, HRV (RMSSD), SpO₂,
-  respiratory rate, heart rate, sleep sessions, exercise with route and distance, VO₂max, weight and
-  nutrition. It is optional and off by default, idempotent by client record id, re-sends only changed
-  records, and exports computed days only, so imported records are never echoed back.
-- **Nutrition** goes through `FoodHealthConnect` (read and write permissions are requested from the Food
-  data page only); NOOP does not read its own meals back.
-
-The two integrations are separate code: Apple Health has live observers, hourly background delivery and an
-anchor-based import in Swift, while Health Connect was Kotlin that stored into the shared core. The
-Android app, and with it the Health Connect paths above, was removed on 2026-12-15
-([`../ANDROID.md`](../ANDROID.md)); those paths were never exercised against a real phone for this page.

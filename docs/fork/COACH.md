@@ -19,7 +19,7 @@ Strand/AI/
 │                                presets or fully custom
 ├── CoachPersona.swift         Guardian / Friend / Commander — coaching STYLE only; the name lives
 │                                in CoachIdentity now
-├── CoachTools.swift           The 41 tools: schemas + dispatch
+├── CoachTools.swift           The 51 tools: schemas + dispatch
 ├── CoachDataCatalog.swift     Metadata-only local metric discovery + safe source labels
 ├── CoachDataOverviewTool.swift  get_data_overview: what the coach can see and remembers, per area
 ├── CoachLocalContextPlanner.swift  On-device, question-specific context-category selection for tool-less providers
@@ -86,10 +86,6 @@ Strand/Screens/
 `.environmentObject(model.coach)`. It owns the conversation list, the active conversation, streaming
 state, and every setting.
 
-**Android ran the same engine** until the Android app was removed on 2026-12-15: the bridge linked the
-`Strand/AI/` sources into the shared core. Streaming on platforms without `URLSession.bytes(for:)` goes
-through `streamedBytes(for:)` in `StrandCore`.
-
 ### The request path
 
 ```
@@ -127,16 +123,14 @@ Three deliberate choices in there:
   `maxHistoryMessages = 10` it used to be — one number can't serve both a 2 048-token local Ollama
   model and a 200 000-token Claude. The old count survives as a FLOOR, so no provider gets less
   context than before, and an unknown Custom/OpenRouter model id stays conservative: guessing large
-  risks a hard context overflow, guessing small only costs scrollback. (The Android chat runs this
-  same engine, see below; only ryanbr's Kotlin fallback coach there still uses the flat count, and the
-  floor keeps the two agreeing on the small-model case.)
+  risks a hard context overflow, guessing small only costs scrollback.
 - **Readiness and Charge drivers are read from the SAME engines Today uses**
   (`ReadinessEngine.evaluate`, `ChargeDrivers.chargeDrivers`) — never re-derived or eyeballed by the
   model. The coach cannot contradict what the Today screen already told you.
 
 ---
 
-## 2. The 41 tools
+## 2. The 51 tools
 
 Declared in `CoachTools.swift` as `CoachTool`, offered to the model as JSON Schema, dispatched in
 `runCoachTool(_:input:)`. **All of them are gated behind `dataConsent`** — without it the dispatcher
@@ -196,6 +190,23 @@ breakpoint, and a per-request clock would invalidate the prefix cache every turn
 | `estimate_session_effort` | `zone` 1–5, `duration_min` | What a PLANNED session is worth in Effort, computed from the user's own bands and recent resting HR. Effort follows from intensity × duration; the model must not state a figure it invented (see below) |
 | `search_past_conversations` | `query`, `on_days_ago`, `since_days` — **all optional** | Past chats as dated snippets **quoting the user's own questions**. Either axis works alone: a purely temporal question ("what did I ask you yesterday?") carries no keywords, so requiring `query` made it structurally unanswerable. Filtering is per MESSAGE date, so a thread reopened today doesn't hide what was asked in it yesterday. |
 
+### Training Studio
+
+Eight tools plan training with the app's own planner (`CoachStudioTools.swift`), and one fills in the brief for a
+strength plan. All belong to the planning purpose. A plan they write is a draft that the user accepts in the app.
+
+| Tool | Does |
+|---|---|
+| `get_training_plan` | Reads the plan the user follows |
+| `get_plan_context` | Reads what planning starts from: measured strength and pace, safety limits, equipment, the current plan and drafts |
+| `find_exercises` | Searches the exercise library. The only source of exercise ids; a plan with an unknown id is rejected |
+| `solve_plan` | Lets the engine plan from goals and the week, and returns three strategies. Saves nothing |
+| `audit_plan` | Checks a plan and lists what is wrong with it |
+| `propose_training_plan` | Saves a draft for review |
+| `revise_training_plan` | Changes a plan or draft |
+| `import_training_plan` | Turns a plan the user pasted into a draft |
+| `propose_strength_plan` | Fills in the brief for the strength planner, for review |
+
 ### What the coach can and cannot see
 
 Checked 2026-12-08 against the stores. Read means a tool returns it under the named purpose.
@@ -203,7 +214,7 @@ Checked 2026-12-08 against the stores. Read means a tool returns it under the na
 | Stored | Read by | Gap |
 |---|---|---|
 | Daily summaries, sleep, raw strap streams | biometric summary (14 days), sleep detail (14 nights), range report, readiness, Charge drivers, charts; raw streams only through stress, zones and scores | Older nights only as aggregates; no raw readings by design |
-| Imported series (Apple Health, Health Connect, Oura, Garmin, Fitbit, WHOOP CSV) | data catalog and metric history (long-history grant), charts | none |
+| Imported series (Apple Health, Oura, Garmin, Fitbit, WHOOP CSV) | data catalog and metric history (long-history grant), charts | none |
 | Workouts, strength, programme, planned days | recent workouts, zone minutes, Training Load, strength history, training plan, plan adherence, Hevy tools | Workout routes and elevation are not read |
 | Session ratings, muscle-feel answers, joint-pain reports | recent workouts, strength history (closed 2026-12-08) | none |
 | Weight, body composition, energy | body metrics, energy balance | none |
@@ -807,7 +818,7 @@ tools on Custom just to get streaming.
 
 **Gemini's schema is a subset.** `CoachTool.geminiSchema` strips every JSON-Schema keyword Gemini's
 own `Schema` type doesn't model (`minimum`/`maximum` appear in several of ours). This is not tidiness:
-an unsupported keyword rejects the **entire request**, so one stray bound costs all 41 tools at once
+an unsupported keyword rejects the **entire request**, so one stray bound costs all 51 tools at once
 rather than degrading one. A test reduces every real schema and asserts nothing unsupported survives.
 
 **Reasoning tokens are tracked, never rendered.** OpenRouter's `delta.reasoning` (and the
@@ -815,8 +826,7 @@ rather than degrading one. A test reduces every real schema and asserts nothing 
 would be misleading. But a model that spends its whole output budget thinking and never reaches an
 answer now says so, instead of an unexplained "(no reply)" for a request the user paid for.
 
-**Android** offers Anthropic, OpenAI, Google Gemini and Custom; OpenRouter and its model search are not
-ported. **Custom** points at any OpenAI-compatible base URL — Ollama (`http://localhost:11434/v1`), LM
+**Custom** points at any OpenAI-compatible base URL — Ollama (`http://localhost:11434/v1`), LM
 Studio, llama.cpp, or a hosted gateway. Keyless for a local server, so a fully local coach means
 *nothing* leaves your network at all. **OpenRouter** is now a provider of its own (`AIProvider.openRouter`,
 `https://openrouter.ai/api/v1`), with tools per model and a searchable model sheet
@@ -847,8 +857,8 @@ and tool-calling for OpenAI/Gemini remain open — see "Contributing / hacking o
 ## 10. The privacy model
 
 The app is offline-first and stays that way; the coach is the only network path that can carry health
-summaries. The other outbound paths (update check, roadmap writes, food and exercise downloads, Hevy, the
-Android-only self-hosted push) are listed with their payloads in
+summaries. The other outbound paths (update check, project page, food and exercise downloads, Hevy, intervals.icu,
+weather, the push to an own server) are listed with their payloads in
 [`PRIVACY_SECURITY.md`](../PRIVACY_SECURITY.md).
 
 **Consent is a master switch plus purpose controls, off by default (the Food purpose is the one exception, see below):**
@@ -954,7 +964,7 @@ ranker, while Nomic adds paraphrase/synonym retrieval over the same allowed text
 discovery continues to use the inspectable alias vocabulary (`weight`/`Gewicht`,
 `ferritin`/`iron`/`Eisen`, `sleep`/`Schlaf`, …) and aggregate queries, never vectors over measurements.
 macOS links the package but does not bundle the model or runtime (they are build inputs of the iOS target
-only), so it answers by keyword; Android has no embedding model and does the same. Nomic improves finding context; it does not
+only), so it answers by keyword. Nomic improves finding context; it does not
 replace consent, statistics, the provider's reasoning or the aggregate-only data boundary.
 
 ### iOS Nomic runtime

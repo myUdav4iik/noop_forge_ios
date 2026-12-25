@@ -20,8 +20,7 @@ The persistence layer is the `WhoopStore` Swift package
 declares both platforms — `.iOS(.v16)` and `.macOS(.v13)`
 (`Packages/WhoopStore/Package.swift`) — and is UI-framework agnostic, so the same schema and
 storage code back both the released macOS app and iOS app (see
-`docs/IOS.md`). (From 2026-11-01 until its removal on 2026-12-15, this fork's Android app used the same
-store through the shared core.)
+`docs/IOS.md`).
 
 The macOS app target opens the database at a fixed, per-user location
 (`Strand/Collect/StorePaths.swift`):
@@ -49,7 +48,7 @@ On a typical macOS install that resolves to
 ### Connection configuration
 
 `WhoopStore.init(path:)` (`Packages/WhoopStore/Sources/WhoopStore/WhoopStore.swift`) opens a
-single `DatabaseQueue` and applies these PRAGMAs before any query runs:
+`DatabasePool` and applies these PRAGMAs before any query runs:
 
 | PRAGMA | Value | Why |
 | --- | --- | --- |
@@ -65,7 +64,7 @@ thread) through the `syncRead` / `syncWrite` helpers. `WhoopStoreInfo.schemaVers
 separate, manually-maintained constant (currently `26`) that only labels backup manifests and has lagged
 the real migration history; it must not be read as the schema's true version. The migrator itself
 (`makeMigrator()`, below) is the source of truth for what tables/columns exist and currently runs through
-**`v94-weight-water-mark`**.
+**`v133-daily-rest-night-facts`**.
 
 Stored values come in two kinds. **Inputs** are the decoded strap streams, imports and everything the wearer
 entered; they are never recomputed. **Derived values** (daily metrics, sleep sessions, metric series, energy
@@ -83,6 +82,7 @@ authoritative for every migration's exact SQL.
 | --- | --- | --- |
 | **Device registry** | `device`, `pairedDevice`, `dayOwnership` | BLE pairing; which device's scores a day shows |
 | **Decoded streams** (durable) | `hrSample`, `rrInterval`, `event`, `battery`, `spo2Sample`, `skinTempSample`, `respSample`, `gravitySample`, `stepSample` (v10), `ppgHrSample` (v12), `sleepStateSample` (v21), `v18AuxSample` (v31), `ppgWaveformSample` (v27, unconsumed instrumentation), `ecgWaveformSample` (v81, unconsumed instrumentation) | Decoded from strap frames on-device |
+| **WHOOP 4.0 extras and older records** (v114, v132) | `whoop4AuxSample`, `strapPairing`, `olderStrapRecord` | Four extra per-second values of a WHOOP 4.0; when a strap was paired, and the records it held from before, set aside until the wearer decides |
 | **Raw outbox** (transient) | `rawBatch` | Compressed raw BLE frames, prunable |
 | **Bookkeeping** | `cursors`, `analysisInputRevision`, `analysisDeviceRevision`, `dayScanFingerprint` | Highwater marks, the analysis recipe cursors, and exact analysis-cache invalidation |
 | **Metric caches** | `sleepSession`, `dailyMetric`, `journal`, `workout`, `appleDaily`, `appleStepHour` (v41), `bodyWeightEntry` (v43), `labMarker` (v17), `liveSession` (v22), `metricSeries`, `scoreInputProvenance` | Derived metrics + their input-provider provenance + CSV / Apple-Health imports + the wearer's own entries |
@@ -91,9 +91,13 @@ authoritative for every migration's exact SQL.
 | **Training fusion and native training** (v60–v67, v70, v90) | `trainingSessionLink`, `trainingSessionPairDecision`, `trainingSessionPreference`, `trainingExerciseDefinition`, `trainingRoutineNative`, `trainingRoutineExercise`, `trainingRoutineSetPlan`, `trainingWorkoutNative`, `trainingWorkoutExercise`, `trainingWorkoutSet`, `trainingWorkoutDraft`, `trainingSchedule`, `trainingDayOverride`, `trainingSessionRating`, `trainingExerciseAnatomyAlias`, `trainingSessionLoad`, `trainingProgram`, `trainingBlockRun` | The native strength-training log, plans and programs, session fusion decisions and session load |
 | **Strength sources** (v54–v56, v69) | `hevyWorkout`, `hevyExercise`, `hevySet`, `hevyExerciseTemplate`, `hevyRoutine`, `strengthExerciseMapping`, `muscleRecoveryFeedback`, `liftExercise`, `liftProgram`, `liftProgramItem`, `liftSession`, `liftSet` | Hevy sync lane, offline strength imports, and the lift log |
 | **Food** (v86–v92) | `foodCustom`, `foodLogEntry`, `foodRecipe`, `foodRecipeItem`, `foodFavourite`, `foodMeal`, `foodMealItem`, `foodDayComplete` | The wearer's food log and own foods (wearer input) |
+| **Journal** (v98, v104, v105) | `journalEvent`, `journalBehaviour`, `journalWording`, `journalStack`, `behaviourEffect`, `phoneUseEvent` | The journal as entries, its settings, and the derived effects; when the phone was used |
+| **Plans, races and Training Studio** (v96, v115–v121, v129–v131) | `plannedDay`, `trainingPlan`, `athleteProfile`, `studioFeedback`, `intervalTemplate`, `workoutLap`, `trainingMuscleFeedback`, `trainingChange`, `sessionSeries`, `sessionPoolLength`, `thresholdDecision`, `raceRecord` | One plan for all sports, the measured values of a session, and races |
+| **Coach and app memory** (v119, v120, v123, v125–v127) | `hiddenPattern`, `patternExperiment`, `coreSetting`, `conversationEntry`, `conversationPreference`, `fastingWindow`, `intervals_icu_link` | Patterns and experiments, shared settings, what the app said, fasts, and what went to or came from intervals.icu |
+| **Removals** (v97) | `removedImport` | Imported workouts the wearer deleted, so that they do not come back |
 | **ECG** (v77, v81) | `ecgReading`, `ecgReadingPacket`, `ecgWaveformSample` | Saved WHOOP MG ECG readings and the verbatim flash-banked records |
 | **Health export tracking** (v76) | `healthExportChange`, `healthExportVersion` | Which Health-writeback kinds changed since the last committed export |
-| **Fork state** (v79, v80, v84) | `goalPreferenceState`, `hostInputOwnership`, `dismissedWorkout`, `dismissedSleep`, `coachMessage` | Android goal-store image, one-time legacy-input ownership marks, and the three tables only Android's former Room store had (empty on Apple) |
+| **Fork state** (v79, v80, v84) | `goalPreferenceState`, `hostInputOwnership`, `dismissedWorkout`, `dismissedSleep`, `coachMessage` | The goal stores' image, one-time legacy-input ownership marks, and three tables that only the removed Android app used (empty) |
 | **Oura raw archive** (durable, v25) | `ouraRaw` | Verbatim Oura API payloads behind the opt-in cloud import — see below |
 | **Removed** | `rawImuSample` (v28, dropped by `v52-drop-raw-imu-sample`) | Raw IMU samples; no longer stored |
 
@@ -175,14 +179,40 @@ Migrations are registered in `Packages/WhoopStore/Sources/WhoopStore/Database.sw
 | **v78-workout-elevation** | Adds `workoutElevation` — ascent/descent for a workout, from NOOP's barometer or the workout's source. Additive. |
 | **v79-goal-preference-state**, **v80-host-input-ownership** | Fork: `goalPreferenceState` (one row holding the shared goal stores' property-list image) and `hostInputOwnership` (one-time legacy-input ownership marks). |
 | **v82-activity-suggestion-answer**, **v83-activity-candidate** | The wearer's answers to activity-detection suggestions (wearer input, carried in the `.noopbak` copy) and the daily pass's rolling suggestion window. Additive. |
-| **v84-android-only-tables** | Fork: `dismissedWorkout`, `dismissedSleep` and `coachMessage`, the three tables only Android's former Room store had, so Android keeps them in the core's store. Empty on Apple. |
+| **v84-android-only-tables** | Fork: `dismissedWorkout`, `dismissedSleep` and `coachMessage`, three tables that only the removed Android app used. Empty. |
 | **v85-single-active-device** | Fork: registry repair that keeps one active device when a store holds two (for example an Android backup converted on top of the seeded `my-whoop`). No derived value changes. |
 | **v86-food-log** … **v88-food-day-complete** | Fork: the food log (`foodCustom`, `foodLogEntry`, `foodRecipe`, `foodRecipeItem`, `foodFavourite`); `foodLogEntry.photoId`; `foodDayComplete` (days the wearer marked as completely logged). Wearer input, carried in the `.noopbak` copy. |
-| **v89-workout-route** | Adds nullable `workout.routePolyline` (Android's GPS route; Apple keeps routes in files and leaves it null). |
+| **v89-workout-route** | Adds nullable `workout.routePolyline`. It was for the removed Android app; the Apple apps keep routes in files and leave it null. |
 | **v90-training-program** | Fork: `trainingProgram` and `trainingBlockRun`; `trainingRoutineNative.programId`; `trainingSchedule` rebuilt keyed by `(programId, weekday, idx)`. Existing routines and the week move into one active strength plan. |
 | **v91-food-saved-meal**, **v92-food-package** | Saved meals (`foodMeal`, `foodMealItem`); `foodCustom.liquid`, `packageAmount`, `packageCount`. |
 | **v93-energy-everyday** | Fork: `whoopEnergyBucket.everydayKcal` and `whoopDailyEnergy.everydaySeconds`, `sleepWindowStartMinute`, `sleepWindowEndMinute` (the everyday allowance of energy model `whoop-bucket-v10`). Recomputed by the model's own 120-day pass. |
 | **v94-weight-water-mark** | Fork: nullable `bodyWeightEntry.waterMark` (the wearer's note that a weigh-in is water-affected). |
+| **v95-food-classification** | `foodCustom.classification`: which food groups a food consists of. Used by the nutrition score. |
+| **v96-planned-day** | `plannedDay`: the dated entries of every planner in one table. |
+| **v97-removed-import** | `removedImport`, with a trigger that refuses a later import of the same workout. |
+| **v98-journal-events** | `journalEvent`, `journalBehaviour`, `journalWording`, `journalStack` and the derived `behaviourEffect`. The old `journal` table is read, never rewritten. |
+| **v99-workout-recording-follows-key** | Rebuilds `workoutRecording` so that its rows follow a workout whose key changes. |
+| **v100-compact-ppgHrSample**, **v101-compact-v18AuxSample**, **v102-compact-sleepStateSample**, **v103-compact-stepSample** | The same rows without a second copy of their key (`WITHOUT ROWID`), one table per migration. Saves space, changes no value. |
+| **v104-journal-merge** | `journalBehaviour` can point at the behaviour it was merged into. |
+| **v105-phone-use-event** | `phoneUseEvent`: when the phone was unlocked and locked. Sleep detection counts it as awake. |
+| **v106** … **v113** (`v106-compact-spo2Sample` and so on, registered in one loop) | The same for `spo2Sample`, `respSample`, `battery`, `event`, `hrSample`, `skinTempSample`, `gravitySample` and `rrInterval`, which the push to an own server pages through by key since then. |
+| **v114-whoop4-aux-sample** | `whoop4AuxSample`: beat confidence, motion intensity, temperature and one unknown byte per second of a WHOOP 4.0. Nothing scores from it. |
+| **v115-training-plan**, **v116-routine-set-tempo-rir** | `trainingPlan` (a whole plan as JSON, with its status); tempo and repetitions in reserve per planned set. |
+| **v117-athlete-profile** | `athleteProfile`: the derived athlete model, one row per day. |
+| **v118-studio-feedback** | `studioFeedback`: what the wearer said about a session, week or exercise. |
+| **v119-hidden-pattern**, **v120-pattern-experiment** | `hiddenPattern` (derived, replaced on every run) and `patternExperiment` (the wearer's own decisions, never recomputed). |
+| **v121-interval-templates-and-laps** | `intervalTemplate` and `workoutLap`. |
+| **v122-food-pot-portions**, **v124-food-recipe-hidden** | How many portions of a pot are left and which entries belong to one portion; recipes that the lists leave out. |
+| **v123-core-settings** | `coreSetting`: settings that travel with the database, such as the fixed calorie goal. |
+| **v125-conversation** | `conversationEntry` and `conversationPreference`: what the app said or asked by itself, and the wearer's choices about it. No words are stored. |
+| **v126-fasting-window** | `fastingWindow`: one row per fast. |
+| **v127-intervals-icu-link** | `intervals_icu_link`: what was sent to or taken from intervals.icu. |
+| **v128-apple-watch-device-id** | Data change, no new table: the Apple Watch gets its own device id, `apple-watch`, apart from `apple-health`. |
+| **v129-strength-round-two** | Circuits, own warm-up steps, held repetitions and the reason for a progression; `trainingMuscleFeedback` and `trainingChange`. |
+| **v130-session-measures** | `sessionSeries` (power, cadence, speed, altitude and running form, packed), `sessionPoolLength` and `thresholdDecision`. |
+| **v131-race-records** | `raceRecord`: course, shoes, sweat tests and the last weather answers of a race. |
+| **v132-older-strap-records** | `strapPairing` and `olderStrapRecord`: records from before a strap was paired, set aside until the wearer decides. |
+| **v133-daily-rest-night-facts** | Three nullable columns of `dailyMetric` that the Rest score uses: `longWakes`, `sleepOnsetMin`, `stagingSparse`. |
 
 > This list summarises each migration; the registered set in `Database.swift` is the authority for the
 > exact schema. Some migrations call helpers in the store's own files (for example `createFoodLogTables`). Migrations are keyed by their **identifier string**, not by
@@ -382,7 +412,7 @@ inserts, identical range-read shape).
 | `burstIndex` | INTEGER | *(v42)* Per-burst counter beside the waveform it segments (#979). Nullable — pre-v42 rows can't be reconstructed. |
 
 **Primary key:** `(deviceId, ts)`. **Deliberately has zero production readers** — the writer is
-live (offload + archive replay + the Android capture importer), but nothing derives a score, UI
+live (offload + archive replay), but nothing derives a score, UI
 value, or export from it. This is intentional, not dead code: `CLAUDE.md`'s rule is that unvalidated
 sensor work lands as *instrumentation* (decode + store the original samples, never a score) so a
 later, properly-validated estimator or waveform viewer has real data to run over — see the withdrawn
@@ -554,7 +584,7 @@ One workout (`JournalWorkoutAppleCache.swift`, `struct WorkoutRow`). All metric 
 | `zonesJSON` | TEXT | Verbatim JSON of HR-zone percentages — stored as a string so the cache stays schema-agnostic about zone shape. |
 | `notes` | TEXT | Free-text note. |
 | `steps` | INTEGER | *(v33)* Nullable step count. |
-| `routePolyline` | TEXT | *(v89)* Nullable encoded GPS route (Android; Apple keeps routes in files). |
+| `routePolyline` | TEXT | *(v89)* Nullable encoded GPS route. Unused: routes are kept in files. |
 
 **Primary key:** `(deviceId, startTs, sport)`. Read by `startTs` range, oldest first.
 
@@ -930,10 +960,28 @@ derived tables are rebuilt by the analysis recipe (below).
 | `ecgReading`, `ecgReadingPacket` | v77 | `id`; `(readingId, position)` | Saved WHOOP MG ECG readings and their accepted waveform windows. |
 | `ecgWaveformSample` | v81 | `(deviceId, ts, sequence)` | Verbatim flash-banked ECG records, newest-N retention; no reader yet. |
 | `goalPreferenceState` | v79 | `id` (always 1) | The shared goal stores' property-list image. |
-| `hostInputOwnership` | v80 | `key` | One-time legacy-input ownership marks for inputs adopted from Android's former store. |
+| `hostInputOwnership` | v80 | `key` | One-time legacy-input ownership marks for inputs adopted from an older store. |
 | `activitySuggestionAnswer`, `activityCandidate` | v82, v83 | `(track, candidateStartTs)`; `(deviceId, track, startTs)` | The wearer's answers to activity suggestions; the daily pass's rolling suggestion window. |
-| `dismissedWorkout`, `dismissedSleep`, `coachMessage` | v84 | `(deviceId, startTs)`; `(deviceId, startTs)`; `id` | Tombstones and coach history for Android (empty on Apple). |
+| `dismissedWorkout`, `dismissedSleep`, `coachMessage` | v84 | `(deviceId, startTs)`; `(deviceId, startTs)`; `id` | Unused since the Android app was removed (empty). |
 | `foodCustom`, `foodLogEntry`, `foodRecipe`, `foodRecipeItem`, `foodFavourite`, `foodMeal`, `foodMealItem`, `foodDayComplete` | v86–v92 | `id` (items by position; `foodDayComplete` by `day`) | The wearer's own foods, meals, recipes, favourites and the days marked completely logged. |
+| `plannedDay`, `trainingPlan` | v96, v115 | `id` | The dated entries of every planner; whole plans as JSON with their status. |
+| `removedImport` | v97 | `(deviceId, startTs)` | Imported workouts the wearer deleted. |
+| `journalEvent`, `journalBehaviour`, `journalStack` | v98 (+v104) | `id` | Journal entries, the settings per habit, and sets of habits. |
+| `journalWording` | v98 | `wordingNorm` | Which habit an imported question stands for. |
+| `behaviourEffect` | v98 | `(behaviourId, outcome, kind, window)` | Derived: how a habit goes together with a result. |
+| `phoneUseEvent` | v105 | `(ts, unlocked)` | When the phone was unlocked and locked. |
+| `whoop4AuxSample` | v114 | `(deviceId, ts)` | Four extra values per second of a WHOOP 4.0; nothing scores from them. |
+| `athleteProfile` | v117 | `day` | Derived athlete model as JSON. |
+| `studioFeedback`, `intervalTemplate`, `trainingChange` | v118, v121, v129 | `id` | Feedback on plans, interval templates, and changes that can be undone. |
+| `hiddenPattern`, `patternExperiment` | v119, v120 | `id` | Derived patterns; the wearer's experiments. |
+| `workoutLap` | v121 | `(deviceId, startTs, sport, idx)` | The laps of a guided workout. |
+| `coreSetting`, `conversationPreference` | v123, v125 | `key` | Settings that travel with the database; choices about the app's messages. |
+| `conversationEntry`, `fastingWindow` | v125, v126 | `id` | What the app said by itself, without its words; fasts. |
+| `intervals_icu_link` | v127 | `(kind, local_key)` | What went to or came from intervals.icu. |
+| `trainingMuscleFeedback` | v129 | `(workoutId, muscleId)` | How a muscle felt after a session. |
+| `sessionSeries`, `sessionPoolLength` | v130 | `(deviceId, startTs, sport, kind, source)`; `(deviceId, startTs, sport, source, idx)` | Packed sensor values and pool lengths of a session. |
+| `thresholdDecision`, `raceRecord` | v130, v131 | `(kind, decidedAt)`; `(kind, id)` | Answers to a learned threshold; what belongs to a race. |
+| `strapPairing`, `olderStrapRecord` | v132 | `id` | When a strap was paired; its older records, set aside. |
 | `trainingWorkoutNative.*` lifecycle columns | v64–v66 | — | See *Native workout semantics*, *physiology lifecycle* and *summary pauses* above. |
 
 `DeviceRegistryStore.deviceScopedTables` lists the tables a per-device wipe empties; `ouraRaw` is deliberately
@@ -948,7 +996,7 @@ Derived rows (`dailyMetric` scores, `sleepSession` stages, `metricSeries` comput
 stored rows mean something the code no longer produces. The fork tracks that with an **analysis recipe**:
 
 - `AnalysisRecipe.currentVersion` (`Packages/StrandCore/Sources/StrandCore/AnalysisRecipe.swift`, currently
-  `39`, numbered AI-n) is the version of the *meaning* of the persisted derived values. It is unrelated to
+  `42`, numbered AI-n) is the version of the *meaning* of the persisted derived values. It is unrelated to
   `MARKETING_VERSION`, build numbers or the Xcode version.
 - The `cursors` row `noopai:analysisRecipeVersion` records the recipe the stored rows were computed under.
   `AnalysisRecipe.decision(storedVersion:openedFromUpstream:)` answers `anchorCurrent` (an existing install
@@ -957,7 +1005,8 @@ stored rows mean something the code no longer produces. The fork tracks that wit
   scored by this fork.
 - Every migration runs the same rebuild (`AnalysisRecipe.RebuildStep`, in order: `legacyRepairs`,
   `healthspanReset`, `workoutPeaks`, `dailyHistory`, `weeklyScores`, `stressProxy`, `rhythmDays`,
-  `workoutHeartRate`, `cardioLoad`, `energyHistory`, `publish`): every day with raw strap data is scored
+  `workoutHeartRate`, `cardioLoad`, `energyHistory`, `journalFood`, `journalEffects`, `athleteModel`,
+  `hiddenPatterns`, `publish`): every day with raw strap data is scored
   again and each derived table is rebuilt from its stored inputs. Progress is kept in the cursor
   `noopai:analysisRebuildPosition` (`target * 100 + next step`), so an interrupted rebuild resumes at the
   step it was in, and the recipe cursor is written only after the last step.

@@ -1,9 +1,9 @@
 # Self-hosted push protocol
 
 This document specifies the wire contract for NOOP's **Experimental**, default-off export to a
-user-owned HTTP(S) endpoint. Protocol version **1.0** covers the Android-first client; version **1.1**
+user-owned HTTP(S) endpoint. Protocol version **1.0** came first; version **1.1**
 (2026-12-16) adds the `food` and `foodScore` streams and an optional agent inbox, all described in
-[AGENT_BRIDGE.md](AGENT_BRIDGE.md), and is spoken by Android and iOS. The streams are a
+[AGENT_BRIDGE.md](AGENT_BRIDGE.md), and is what the iPhone app speaks. The streams are a
 one-way export protocol: the on-device database is authoritative, the receiver acknowledges writes
 and may advertise only which fixed v1 streams it accepts. NOOP never reads health data, commands,
 URLs, field names, or other configuration back from the receiver.
@@ -41,10 +41,10 @@ and generation fences so deterministic baseline batch IDs are applied again rath
 
 `streams` is a duplicate-free subset of the twelve names in the selected v1 registry; array order has
 no semantic meaning. An empty array is valid. Unknown names, duplicate names, a missing required member,
-an unsupported version, malformed JSON, or a response over 16 KiB fail closed before Room is opened or
+an unsupported version, malformed JSON, or a response over 16 KiB fail closed before the database is opened or
 health data is encoded. Unknown optional object members are ignored within a supported major version. The
 receiver cannot add tables or fields: the effective registry is always the intersection of its list
-and the client's compiled v1 registry. Android performs no snapshot read and no batch `POST` for an
+and the client's compiled v1 registry. The client performs no snapshot read and no batch `POST` for an
 unadvertised stream.
 
 Capability changes affect future attempts only. A client retains progress for an unadvertised
@@ -76,12 +76,12 @@ Content-Encoding: gzip
   exists.
 - One request contains exactly one device and one stream. A v1 request contains at most **5,000 record
   lines** and at most **4 MiB (4,194,304 bytes)** of decoded UTF-8 NDJSON, including newlines.
-- Android sends request entities with `Content-Encoding: gzip` and an explicit `Content-Length`.
-  The decoded NDJSON bound is authoritative; the sender also caps the encoded wire entity at
+- A sender may use `Content-Encoding: gzip` with an explicit `Content-Length`; the iPhone app sends
+  identity-encoded bodies. The decoded NDJSON bound is authoritative; a compressing sender also caps the encoded wire entity at
   **4 MiB + 64 KiB** so compression cannot introduce unbounded buffering. Receivers must decode
   before enforcing the NDJSON limit. Other conforming senders may use identity encoding while
   applying the same 4-MiB decoded bound.
-- For compatibility with protocol-1.0 identity-only receivers, Android retries once without
+- For compatibility with protocol-1.0 identity-only receivers, a compressing sender retries once without
   `Content-Encoding` only after a definitive HTTP `415 Unsupported Media Type`. The fallback uses
   the same endpoint, authorization, `batchId`, and byte-identical decoded NDJSON entity. Redirects,
   transient failures, and every other status never trigger this fallback.
@@ -90,15 +90,15 @@ Content-Encoding: gzip
   it failing as `LOCAL_DAY_TOO_LARGE`. Larger local windows fail visibly before the first HTTP request instead of growing memory
   without bound or sending an incomplete authoritative replacement.
 - Before reading an append page (at most 5,001 queried rows) or mutable snapshot (at most 1,001
-  queried rows), Android performs a length preflight over that exact ordered, limited selection in
+  queried rows), the client performs a length preflight over that exact ordered, limited selection in
   the same database transaction. The conservative estimate charges every text value at six times
   its UTF-8 byte length for worst-case JSON escaping plus fixed per-row/object overhead. Oversized
   snapshots fail without truncation or cursor movement before unrestricted text enters app memory.
 - Network or receiver failure must not block strap offload, local writes, analytics, or UI. Delivery
   is retried by the independent background worker.
-- Android coalesces triggers that arrive during a running worker, processes at most one remembered
+- The client coalesces triggers that arrive during a run, processes at most one remembered
   device scope per attempt, and rotates that durable device cursor only after the slice completes.
-  Per-call DNS and HTTP deadlines keep the attempt below WorkManager's execution window; automatic
+  Per-call deadlines keep the attempt short; automatic
   retries stop after a finite attempt budget and resume on a later successful offload or app launch.
 
 ## Identity and storage scope
@@ -243,11 +243,11 @@ streams have independent highwaters and may continue.
 Mutable and recomputed tables use authoritative `replace_window` operations rather than append cursors.
 After an offload, the sender evaluates the current local calendar day plus the preceding 13 local days
 (approximately 14 times 24 hours across daylight-saving changes). On a fresh destination it sends that
-complete 14-day baseline. Afterwards Android stores a canonical SHA-256 separately for every local day,
+complete 14-day baseline. Afterwards the client stores a canonical SHA-256 separately for every local day,
 device, stream, source, and endpoint namespace. These hashes are local progress metadata and are never
 transmitted.
 
-If every daily hash is unchanged, no replacement request is necessary. If days changed, Android sends the
+If every daily hash is unchanged, no replacement request is necessary. If days changed, the client sends the
 smallest contiguous window spanning those days; unchanged days between the first and last changed day may
 be included. A formerly populated day whose canonical snapshot is now empty is changed and must be sent as
 an empty authoritative window. Hash progress advances only after every part receives an exact durable
@@ -324,11 +324,11 @@ null. The database's `deviceId` is supplied by the header and `synced` is intent
 | `workout` | `startTs`, `sport` | `startTs` | `endTs`, `source`, `durationS`, `energyKcal`, `avgHr`, `maxHr`, `strain`, `distanceM`, `zonesJSON`, `notes`, `routePolyline`, `steps` |
 | `journal` | `day`, `question` | `day` | `answeredYes`, `notes`, `numericValue` |
 
-Unless inherent above, mutable data members are nullable exactly as in the current Room schema.
+Unless inherent above, mutable data members are nullable exactly as in the current database schema.
 `sleepSession.endTs`, `workout.endTs`, `workout.source`, and `journal.answeredYes` are required;
 `sleepSession.userEdited` is a required boolean. `day` is `YYYY-MM-DD`; timestamp and count fields
 are integers; metric and measurement fields are finite numbers. See [DATA_MODEL.md](DATA_MODEL.md)
-and `android/app/src/main/java/com/noop/data/Entities.kt` for the local meanings and units. The wire
+for the local meanings and units. The wire
 registry, not automatic reflection over either database, determines what is sent.
 
 Protocol 1.1 adds two replace-window streams with the batch scope `deviceId: "food-log"`, specified in
@@ -385,11 +385,11 @@ A receiver should return a bounded machine-readable body for non-2xx responses:
 {"type":"error","protocolVersion":"1.0","code":"registry_mismatch"}
 ```
 
-`code` contains 1–64 lowercase ASCII letters, digits, or underscores and starts with a letter. Android
+`code` contains 1–64 lowercase ASCII letters, digits, or underscores and starts with a letter. The client
 may display and persist only this validated code alongside the HTTP status; it never retains arbitrary
 response text. Unknown error members are ignored.
 
-The Android client reports a safe, structured cause for self-hosting diagnostics: DNS resolution,
+The client reports a safe, structured cause for self-hosting diagnostics: DNS resolution,
 TLS certificate or handshake, connection timeout/refused/unreachable/reset, numeric HTTP status,
 invalid capabilities or acknowledgement, local encoding limits, or local database state. These
 categories survive bounded continuation work so the final status keeps the original cause. Raw
@@ -398,7 +398,7 @@ network stacks and receiver errors can contain endpoint details, credentials, or
 
 ## Versioning and forward compatibility
 
-`protocolVersion` is `MAJOR.MINOR`. Capability discovery negotiates one exact version before Room is
+`protocolVersion` is `MAJOR.MINOR`. Capability discovery negotiates one exact version before the database is
 opened; senders never optimistically emit a version the receiver did not select.
 
 - A major version changes framing, required members, keys, or existing semantics. A receiver must
@@ -419,8 +419,7 @@ endpoint, request diagnostics, set cadence, or otherwise control NOOP.
 ## Apple compatibility
 
 Since 1.1 the encoder, registry, cursors, acknowledgement checks and endpoint policy are one shared Swift
-package (`Packages/StrandPush`) used by both phones; Android keeps only WorkManager, OkHttp and its settings
-screen. The iPhone sends identity-encoded bodies (no `Content-Encoding`), which every receiver accepts, and
+package (`Packages/StrandPush`). The iPhone sends identity-encoded bodies (no `Content-Encoding`), which every receiver accepts, and
 pushes when the app opens, after a strap sync and when iOS grants a background refresh; iOS does not
 guarantee when or whether background refreshes run.
 

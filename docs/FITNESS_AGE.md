@@ -1,8 +1,8 @@
 # Fitness Age
 
 **Status:** shipped, on by default. A weekly number you can read at a glance. It sits on the **Health**
-page (iPhone: More › Health & body › Health, or the Health tab; Mac: the Health sidebar item; Android:
-Health) and as a Today tile. **Vitality** sits on the same page. AgeLess and Daily rhythm are separate
+page (iPhone: More › Health & body › Health, or the Health tab; Mac: the Health sidebar item)
+and as a Today tile. **Vitality** sits on the same page. AgeLess and Daily rhythm are separate
 beta features behind Settings › Lab switches (off by default); see [`AGELESS.md`](AGELESS.md). While
 AgeLess is on it takes Body Age's place beside Vitality, and Fitness Age stays.
 

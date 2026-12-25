@@ -3,7 +3,7 @@
 A food block is how a dish planned in a chat with ChatGPT, Claude or Gemini reaches NOOP's food log. The wearer
 gives the chat NOOP's template once (in ChatGPT's custom instructions or a project, a Claude project, a Gemini
 Gem), then asks for a dish "for NOOP" and pastes the answer into **Log food › Paste pre-formatted food**, or hands
-it to the **Log food from text** shortcut (iOS) or shares it to NOOP (Android).
+it to the **Log food from text** shortcut.
 
 The chat never computes nutrients for NOOP. It names each ingredient, its raw or dry weight and a German search
 name. NOOP finds the food in the wearer's own foods first, then in the BLS and the installed packs, and takes every

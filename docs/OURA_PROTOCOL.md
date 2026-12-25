@@ -1,7 +1,7 @@
 # NOOP - Oura Ring BLE Protocol Specification (Clean-Room)
 
 **Status:** Internal decoder foundation, v0.1 (2026-06-29)
-**Scope:** Oura Ring Gen 3 (Horizon), Gen 4, Gen 5. Foundation for NOOP's own Swift (`StrandiOSShared` / `Strand`) and Kotlin decoders.
+**Scope:** Oura Ring Gen 3 (Horizon), Gen 4, Gen 5. Foundation for NOOP's own decoder, `Packages/OuraProtocol`.
 **Authorship:** This is NOOP's own original specification. Every protocol *fact* (UUID, opcode, byte layout, tag value) is cited to a reverse-engineering reference read for facts only. No source code was copied from any RE repo. NOOP decodes raw signals plus the ring's own HRV/sleep tags and runs NOOP's own scoring; NOOP never touches Oura's encrypted PyTorch scores.
 
 **Citation keys used below:**
@@ -55,7 +55,7 @@
 
 ### 1.3 MTU negotiation
 - Notifications stream up to the negotiated MTU (max payload = MTU − 3 ATT bytes). Default BlueZ MTU is 23 unless negotiated. [open_ring]
-- **NOOP rule:** immediately after subscribing to `…0003`, request ATT MTU = **247** (Gen 4/5) or **203** (Gen 3). On iOS/CoreBluetooth the MTU is auto-negotiated; read `maximumWriteValueLength` and `CBPeripheral.maximumWriteValueLength(for: .withoutResponse)` and clamp writes. On Android, call `requestMtu(247)` before the first command.
+- **NOOP rule:** immediately after subscribing to `…0003`, request ATT MTU = **247** (Gen 4/5) or **203** (Gen 3). On iOS/CoreBluetooth the MTU is auto-negotiated; read `maximumWriteValueLength` and `CBPeripheral.maximumWriteValueLength(for: .withoutResponse)` and clamp writes.
 
 ---
 
@@ -137,7 +137,7 @@ Used once after a factory reset to provision NOOP's own 16-byte AES key into the
 phone → ring:  24 10 <16-byte key>          (SetAuthKey; 0x10 = 16-byte len)
 ring  → phone: 25 01 00                       (status 0x00 = OK)
 ```
-NOOP stores its 16-byte key locally (Keychain on iOS, EncryptedSharedPreferences/Keystore on Android). This key is required for every subsequent session's challenge.
+NOOP stores its 16-byte key locally (Keychain). This key is required for every subsequent session's challenge.
 
 ### 3.3 Get auth nonce (sub-op `0x01` → response `0x2C`)
 ```
@@ -187,7 +187,7 @@ Before app-auth, the ring answers a small set unauthenticated: firmware (`0x08`)
 5. `auth_key` comes back **Base64-encoded**; decode it to get the raw 16-byte AES key.
 6. In NOOP's Oura pairing wizard, choose **"Advanced: I already have my ring's key"** (`AddDeviceWizard.swift`) instead of the normal factory-reset flow, and paste in the decoded key.
 
-Treat this key like a password: it authenticates as the real Oura app against your account's ring. NOOP stores it locally the same way it stores its own provisioned key (Keychain on iOS / EncryptedSharedPreferences-Keystore on Android, §3.2) — nothing is transmitted anywhere. This recipe extracts a fact from **your own** device backup and a public schema doc; it does not touch, decompile, or redistribute any Oura app code.
+Treat this key like a password: it authenticates as the real Oura app against your account's ring. NOOP stores it locally the same way it stores its own provisioned key (Keychain, §3.2) — nothing is transmitted anywhere. This recipe extracts a fact from **your own** device backup and a public schema doc; it does not touch, decompile, or redistribute any Oura app code.
 
 ### 3.8 macOS pairing needs a factory-reset ring (observed 2026-07-29, corrected 2026-09-12)
 
@@ -412,7 +412,7 @@ Three writes to `…0002`, each gated on its ACK; daytime-HR feature id = `0x02`
 > stops on ACK" for the 0x01 write: green `0x28` pushes continued all night at reduced-but-non-zero
 > volume, including resumptions with no reconnect in between — the signature of the ring's own
 > adaptive/motion-triggered "automatic" sampling, not a keep-alive wearing off. Byte corrected to
-> `0x00` here and in `Commands.swift`/`Commands.kt`; unvalidated on hardware as of this edit — see the
+> `0x00` here and in `Commands.swift`; unvalidated on hardware as of this edit — see the
 > worklog for the next capture's result. [relue][open_oura-r3]'s original report may reflect a
 > transient quiet window inside the ~20 s auto-revert (§5.7) rather than a genuine off state.
 
@@ -1184,8 +1184,8 @@ edit of the ring's tag.
   - Still Tier B end to end: decoded only behind `allowTierB`, logged once per session + appended to a
     diagnostic JSONL sidecar (`oura-real-steps-<id>.jsonl`, deduped by ring-time), never folded into
     `OuraStreamMapping`/scoring - not even from fields[0]/fields[8], which the ground-truth test above now
-    shows are features, not counts. `OuraDecoders.decodeRealStepsFields` (Swift) /
-    `Decoders.decodeRealStepsFields` (Kotlin), which apply the tag-dependent block offset above.
+    shows are features, not counts. `OuraDecoders.decodeRealStepsFields`
+    applies the tag-dependent block offset above.
 
 ### 6.14 Raw PPG
 - **`0x67` raw_ppg_summary** (12–13 B): start-UTC, type, scale, session header for following data. [ringverse]
@@ -1203,7 +1203,7 @@ edit of the ring's tag.
   - **Split markers are common, not exceptional:** in the same capture, roughly a quarter of records end
     on a `0x80` marker with fewer than 3 trailing bytes (the absolute value would span into the next BLE
     notification). Per this codebase's one-packet-per-notification / no-cross-notification-buffering rule
-    (`Framing.swift` / `Framing.kt`), the decoder stops at the marker instead of guessing into the next
+    (`Framing.swift`), the decoder stops at the marker instead of guessing into the next
     notification - samples already decoded earlier in the record are still returned, honestly.
   - **"Ring-reset ack" is not a distinct documented opcode.** NOOP's decoder invalidates the running
     total on the 0x41 `ring_start_ind` lifecycle marker (the same signal that already invalidates the UTC
@@ -1211,8 +1211,7 @@ edit of the ring's tag.
     wire-confirmed mapping.
   - Still Tier B end to end: decoded only behind `allowTierB`, logged once per session + appended to a
     diagnostic JSONL sidecar (`oura-cva-ppg-<id>.jsonl`, deduped by ring-time), never folded into
-    `OuraStreamMapping`/scoring. `OuraDecoders.decodeCvaRawPPG` (Swift) / `Decoders.decodeCvaRawPPG`
-    (Kotlin).
+    `OuraStreamMapping`/scoring. `OuraDecoders.decodeCvaRawPPG`.
 
 ### 6.15 Lifecycle / state
 - **`0x41` ring_start_ind** (18 B): bytes6–10 = 40-bit device id; bytes15–19 config; triggers anchor invalidation on rt regress. [ringverse][open_ring]
@@ -1473,8 +1472,8 @@ material and stay out. Evidence: C captured by the source on a ring, S stated, I
 - **Generation from the hardware id (adopted into code).** The product-info hardware id's prefix names
   the family, its `_NN` is a board revision: BLB_ Gen 3, KTH_/ORE_/JAD_ Gen 4, COR_ Ring 5; GPS_, PRC_,
   NMC_, SMB_ older, BEM_/BEN_/AST_/FLR_/AMR_ prototypes. A Ring 4 reports `ORE_06` (C), which the earlier
-  "`_NN` is the generation" reading left without a generation. `OuraRingGen.from(hardwareId:)` and its
-  Kotlin twin now read the prefix. [open_oura-2026-12]
+  "`_NN` is the generation" reading left without a generation. `OuraRingGen.from(hardwareId:)`
+  reads the prefix. [open_oura-2026-12]
 - **Product code** (`18 03 28 00 09`): nine bytes, design at 0, size at 4, colour at 8 (Gen 4 design 1 Ring 4,
   2 Ceramic; Horizon 6). [open_oura-2026-12] S
 - **Zero-count fetch stalls.** `10 09 <cursor> 00 ff ff ff ff` (max 0) is not an ack on Horizon fw 3.4.3

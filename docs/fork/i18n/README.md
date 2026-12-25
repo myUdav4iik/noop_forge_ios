@@ -9,17 +9,16 @@ list entries that no longer match anything. The plan behind it is `docs/fork/I18
 
 | Check | Fails when | Pre-existing cases live in |
 |---|---|---|
-| Languages | the language list cannot be read from `AppLanguageCatalog.offered` (Apple) or `AppLanguage.kt` (Android) | — |
-| Coverage | a key has no translation in an offered language (every catalog, every `values-<q>` folder, all XML files merged) | `Tools/i18n_backlog.json` (`missing`) |
+| Languages | the language list cannot be read from `AppLanguageCatalog.offered` | — |
+| Coverage | a key has no translation in an offered language (every catalog) | `Tools/i18n_backlog.json` (`missing`) |
 | Echoes | a translation reads exactly as its English value | `Tools/i18n_backlog.json` (`echo`) |
 | Placeholders | a translation's placeholders differ from its English | — |
-| Hardcoded literals | Compose text not read from resources; Swift text missing from its catalog | `Tools/i18n_audit_baseline.json` |
+| Hardcoded literals | Swift text missing from its catalog | `Tools/i18n_audit_baseline.json` |
 | Stale entries | Xcode marks an entry stale and no Swift source spells its key | `stale` in `Tools/i18n_allow.json` |
 | Core | a `String(localized:)` key in a core package has no catalog entry; a plain English sentence in core source | `Tools/i18n_core_baseline.json` |
 | Ratchets | a list above grew over the base, or still lists something that is fixed | — |
 
-Every language either picker offers is hard-checked; there is no soft tier. A language offered on Apple
-only (zh-Hant today) is checked on Apple and named in a note for Android.
+Every language the app offers is hard-checked; there is no soft tier.
 
 ## Echo rules
 
@@ -58,7 +57,7 @@ Not an echo:
 
 ## Markers in core source
 
-The core scan covers StrandCore, StrandAnalytics, StrandTraining, StrandImport and NoopCoreJNI, without
+The core scan covers StrandCore, StrandAnalytics, StrandTraining, StrandImport, without
 the `Shared/` symlinks into `Strand/` (the app scan covers those). A literal counts when it starts with a
 capital letter and has three or more words. Left alone: `String(localized:)` keys (checked against the
 catalog instead), catalog keys returned for the UI to translate, log and assertion calls, `comment:` and
@@ -67,25 +66,6 @@ catalog instead), catalog keys returned for the UI to translate, log and asserti
 - `// i18n: ignore <why>` on the literal's line or the line above;
 - `// i18n: prompt|developer|data|table` alone on a line in the first 40 lines of a file, or the same as a
   `core` entry in `Tools/i18n_allow.json` when the file should not carry it.
-
-## Android: lint and the pseudo-locale
-
-- **Not text, not translated.** A string that never reaches the screen as words (a Compose animation
-  label, a format of placeholders and punctuation such as `%1$s%%`, a model name) is `translatable="false"`
-  in `values/` and appears in no `values-<q>/` folder; the audit then asks no language for it.
-- **Lint** (`./gradlew lintFullDebug`, Android CI) runs only the translation checks, each an error, with no
-  baseline: `MissingTranslation`, `ExtraTranslation`, `Untranslatable`, `StringFormatMatches`,
-  `StringFormatInvalid`, `MissingQuantity`, `ImpliedQuantity` (the `lint {}` block in
-  `android/app/build.gradle.kts`). It catches what the audit sees only in part: a placeholder whose type a
-  translation changed, which crashes when the string is formatted, and plural forms a language needs.
-  A text with a plain percent sign that is never formatted ("Recovery %, but ...") carries
-  `formatted="false"` in `values/` and in every translation. CLDR gives es, fr, it and pt a `many` form
-  for exact millions ("1 000 000 de jours"); no count in the app gets there, so those forms copy `other`,
-  which is also what Android shows when the form is missing.
-- **Pseudo-locale.** Debug builds offer en-XA (accented and padded) and ar-XB (mirrored). In en-XA the
-  core's own text comes from `core-l10n/xa.l10n`, which `buildCoreLocalization` writes for debug builds
-  with the same transform (`android/buildSrc`, `PseudoLocale`). On an en-XA screen, plain English is text
-  that comes from no resource and no table: hard-coded or assembled at run time.
 
 ## Commands
 
@@ -105,14 +85,12 @@ the result unless the owner agreed to a reset.
 
 ## Translating the backlog
 
-1. `--backlog-export <lang>` writes one item per backlog entry: the English (an object of forms for an
-   Android plural or array), the current value, the catalog comment, the placeholders, the glossary terms
+1. `--backlog-export <lang>` writes one item per backlog entry: the English (an object of forms for a
+   plural), the current value, the catalog comment, the placeholders, the glossary terms
    it contains with their rendering, and whether it is a score-name sentence.
 2. Fill `translation`, or `keep` with `{kind, reason}` when the English is right in that language.
-3. `Tools/i18n_apply.py` checks placeholders, refuses a translation that is the English again or that
-   Android would trim, and refuses markup it cannot edit safely. It writes the catalogs as Xcode does
-   (values only), edits `values-<q>/*.xml` in place (adding missing strings to the file matching the
-   English one), turns `keep` items into allowlist entries, and prunes the backlog.
+3. `Tools/i18n_apply.py` checks placeholders, and refuses a translation that is the English again. It writes the catalogs as Xcode does
+   (values only), turns `keep` items into allowlist entries, and prunes the backlog.
 
 ## Not visible to the gate
 

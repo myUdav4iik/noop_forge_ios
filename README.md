@@ -2,197 +2,144 @@
   <img src="docs/assets/forge-icon.png" alt="NOOP Forge" width="112">
 </p>
 
-<h1 align="center">NOOP Forge</h1>
+<h1 align="center">NOOP Forge, myUdav4iik's fork</h1>
 
 <p align="center">
   <b>Your strap. Your numbers. No subscription.</b><br>
-  A complete recovery, sleep and training app for WHOOP 4.0, 5.0 and MG straps.<br>
-  One shared core for iPhone, iPad, Mac and Apple Watch. No account, no cloud.
+  Recovery, sleep and training from a WHOOP 4.0, 5.0 or MG strap, worked out on your own device.<br>
+  For iPhone, iPad, Mac and Apple Watch. No account, no cloud.
 </p>
 
 <p align="center">
-  <a href="https://dx23876.github.io/forge/"><b>Website</b></a> ·
-  <a href="https://dx23876.github.io/forge/install/"><b>Install</b></a> ·
-  <a href="https://dx23876.github.io/forge/features/"><b>Features</b></a> ·
-  <a href="https://dx23876.github.io/forge/compare/"><b>Compare</b></a> ·
-  <a href="https://dx23876.github.io/forge/firmware/"><b>Firmware</b></a> ·
-  <a href="docs/README.md"><b>Docs</b></a>
+  <a href="docs/IOS.md"><b>Install</b></a> ·
+  <a href="docs/FEATURES.md"><b>Features</b></a> ·
+  <a href="docs/FAQ.md"><b>FAQ</b></a> ·
+  <a href="docs/PRIVACY_SECURITY.md"><b>Privacy</b></a> ·
+  <a href="docs/README.md"><b>All docs</b></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/DX23876/noop_forge/releases/latest"><img alt="Release 13.1" src="https://img.shields.io/badge/release-13.1-C8902F?style=for-the-badge"></a>
-  <img alt="iPhone, iPad, Mac and Apple Watch" src="https://img.shields.io/badge/iPhone%20%C2%B7%20iPad%20%C2%B7%20Mac%20%C2%B7%20Watch-234F9E?style=for-the-badge">
-  <a href="LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20NC-6B737B?style=for-the-badge"></a>
-  <a href="https://ko-fi.com/dx23876"><img alt="Support NOOP Forge on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support%20Forge-FF7FA8?style=for-the-badge&logo=kofi&logoColor=white"></a>
-  <a href="https://discord.com/invite/wKgyqVdjrP"><img alt="Discord: Noop Community" src="https://img.shields.io/badge/Discord-Noop%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <img src="docs/assets/screenshots/v13.0.0/hero.webp" width="940" alt="Four screens of NOOP Forge in demo mode: Today with the Charge, Effort and Rest rings over a mountain photograph, the Health tab with last night's vitals, Today in dark mode and the muscle map">
-</p>
-<p align="center"><sub>NOOP Forge 13.0 in demo mode, with made up numbers. Since 13.1 the app looks calmer: only the score rings glow.</sub></p>
+> [!NOTE]
+> **This is a personal fork, not the original.** It is based on
+> [NOOP Forge](https://github.com/DX23876/noop_forge) by DX23876, which is based on
+> [NOOP](https://github.com/ryanbr/noop) by ryanbr. Most of the work here is theirs. For ready-made
+> downloads or an Android app, use their projects. Please report problems with this fork here, not to them.
 
 > [!WARNING]
 > **Keep your strap away from the official WHOOP app.** It installs firmware updates by itself. On WHOOP
-> 5.0 and MG, firmware **50.43.1.0** and **50.43.2.0** are reported to hold back data from independent
-> apps, and WHOOP offers no way back. Never connect the strap to the WHOOP app again and uninstall it.
-> [What has been reported and how to check your strap](https://dx23876.github.io/forge/firmware/).
+> 5.0 and MG, firmware **50.43.1.0** and **50.43.2.0** are reported to hold back data from independent apps,
+> and WHOOP offers no way back. DX23876 keeps a
+> [page on what has been reported and how to check your strap](https://dx23876.github.io/forge/firmware/).
 
-> [!NOTE]
-> **A locked WHOOP 5.0 or MG strap can be patched through [straplab.org](https://straplab.org).** Strap Lab is an
-> independent project, not part of NOOP Forge. Many people, among them members of the NOOP Discord, report that history
-> syncs again afterwards. NOOP Forge has not tested it on a strap of its own and cannot undo a flash. Flashing can brick the
-> strap, void the warranty and break WHOOP's terms, so read Strap Lab's own warning first.
+<p align="center">
+  <img src="docs/assets/screenshots/v13.0.0/hero.webp" width="940" alt="Four screens of NOOP Forge 13.0 in demo mode: Today with the Charge, Effort and Rest rings, the Health tab, Today in dark mode and the muscle map">
+</p>
+<p align="center"><sub>NOOP Forge 13.0 in demo mode, with made-up numbers. This fork looks different in places.</sub></p>
 
-> [!TIP]
-> **Forge is free. A WHOOP membership costs $199 to $359 a year.** Forge is built by one person in spare time:
-> 3,026 changes on 124 different days since July 2026 and 17 releases, for iPhone, Mac and Apple Watch.
-> If it saves you a membership, the price of one month on [Ko-fi](https://ko-fi.com/dx23876) keeps it moving.
-> [Why it helps](https://dx23876.github.io/forge/support/)
+## What it does
 
-## What it is
-
-NOOP Forge reads your WHOOP strap over Bluetooth and works everything out on your own device: how well
-you recovered, how hard your day was, how you slept and how your training is going. Your data never has
-to leave your phone and there is nothing to subscribe to.
-
-More than 500 features, checked against the code. The main areas:
+The app reads your strap over Bluetooth and works out how well you recovered, how hard your day was, how
+you slept and how your training is going. Everything is calculated and stored on your device.
 
 | Area | What you get |
 |---|---|
-| **Today** | Living Charge, Effort and Rest rings, a board of 26 measure and about 20 card tiles you arrange yourself, a timeline of the day, one Log sheet for everything |
-| **Scores** | Every factor with your own range and its effect, a scoring guide, history pages, the whole history rescored once when a formula changes |
-| **Sleep** | Stages against your typical night, sleep debt, a bedtime for full recovery, editing and adding nights, a silent strap alarm per weekday that can follow your phone's alarm, a wind-down reminder, a sleep history with hours, efficiency, resting heart rate and HRV |
-| **Health** | Vitals in your own range, six focus areas, about 55 metrics in Explore, a per-second Deep Timeline, a 60-second HRV reading, Trends, Compare, a weekly report |
-| **Stress and mind** | Hourly stress, stress check-ins with a buzz, 22 breathing patterns, resonance pace, a journal where every habit exists once with amount and time, what went together with your days, What works, mood, caffeine, water, cycle awareness |
-| **Training** | A Training tab for doing, with strength, walking and running plans in one week; strength logger with last time's sets and progression hints, rest timer on the Lock Screen, supersets, plate calculator, 1,324 exercises named the way gyms in your country name them, routines and a plan builder that knows your goal; past workouts imported from FIT, GPX and TCX |
-| **Running and cycling** | GPS with honest distance, voice feedback, zone and pace warnings, auto-pause, interval plans, pacer, elevation, GPX and FIT export |
-| **Muscles and load** | A muscle map for balance, fatigue and strength, strength and cardio load kept apart, room today, daily advice, VO₂max |
-| **Goals** | Daily to long-term goals with fair pace, protection for bad weeks, badges and records, widgets, Watch and Siri |
-| **Body, energy, nutrition** | Weight trend and forecast, tape and body fat, progress photos, three estimates of what you burn, a food log with barcode and label reading, a nutrition score, a diet plan with twelve ways of eating |
-| **ECG** | 30-second readings on the WHOOP MG with analysis, marked beats and an Apple Watch comparison |
-| **AI coach** | Optional, your own key, server or ChatGPT plan, 40 data tools, morning and evening briefings, plan book, a memory you can see and delete, ten data permissions |
-| **Everywhere** | Home and Lock Screen widgets, Live Activities, Siri, an Apple Watch app, a Mac app with a menu bar showing your rings |
-| **Your data** | Imports from WHOOP, Apple Health, Health Connect, Hevy, Strong, FitNotes, Liftosaur, Oura, Fitbit, Garmin, Mi Fitness and workout files; one backup file, saved daily to a folder you choose; a switch for each kind of data written to Apple Health and Health Connect |
+| **Today** | Charge, Effort and Rest at a glance, tiles you arrange yourself, a timeline of the day, one Log sheet for everything |
+| **Sleep** | Sleep stages against your usual night, sleep debt, a bedtime for tonight, editing and adding nights, a silent strap alarm |
+| **Health** | Vitals in your own range, stress by the hour, guided breathing, trends, a journal and what goes together with your good days |
+| **Training** | A strength logger, 1,324 exercises, plans for strength, running, cycling and triathlon, GPS workouts, a muscle map, training load |
+| **Nutrition** | A food log with barcode and label reading, pots and recipes, a diet plan, calories and nutrients |
+| **Body and goals** | Weight trend and forecast, tape measurements, progress photos, daily to long-term goals |
+| **ECG** | Readings on a WHOOP MG (experimental, not a medical device) |
+| **AI coach** | Optional and off by default, with your own key, server or ChatGPT plan, and you choose what it may read |
+| **Around the app** | Home and Lock Screen widgets, Live Activities, Siri and Shortcuts, an Apple Watch app, a Mac app with a menu bar item |
+| **Your data** | Imports from WHOOP, Apple Health, Hevy, Strong, Oura, Garmin, Fitbit and others, one backup file, export of everything |
 
-Every area explained, with pictures: [dx23876.github.io/forge/features](https://dx23876.github.io/forge/features/).
-The full reference: [Feature guide](docs/FEATURES.md).
+No strap? An Apple Watch can stand in for it (beta). Every feature in detail:
+[feature guide](docs/FEATURES.md).
 
-## Why Forge
+## What is different in this fork
 
-There are four free apps for a WHOOP strap: [ryanbr/noop](https://github.com/ryanbr/noop), Aura,
-OpenStrap Edge and NOOP Forge. Forge is the one to pick if you want:
-
-- **every Apple device on one core**, so each device shows the same numbers;
-- **the deepest training tools**, from the gym notebook to the muscle map;
-- **every number explained**, with formula changes applied to your whole history in one controlled step;
-- **the complete source in the open**, and releases built by GitHub from it with a SHA-256 checksum and a signed provenance record for every file;
-- **NOOP carried forward**: every change of the original project is merged, and Forge keeps building while the original has been quiet since 26 October 2026.
-
-The others are ahead in places, and the comparison says where:
-[four apps side by side](https://dx23876.github.io/forge/compare/).
+- **Apple devices only.** The Android app is removed.
+- **Drawn skies on Today.** Clouds, Halftone, Cloudscape, Ocean and Dot wave, some of them made of text
+  characters, animated or still.
+- **A stricter sleep score.** Short nights, long wake-ups and slow onsets cost points, and a night with thin
+  data says that its score is a rough estimate.
+- **Two more app icons,** White and ASCII, beside Default and Navy.
+- **Less work in the background.** Pages redraw only when their own data or settings change, and the Apple
+  Health sync no longer blocks the screen.
+- **Changes on Today.** The date leads the page, and the Deep Timeline opens from under the rings.
 
 ## Install
 
-| Device | How |
-|---|---|
-| **iPhone and iPad** (iOS 17+) | Add `https://raw.githubusercontent.com/DX23876/noop_forge/main/altstore-source.json` in [AltStore](https://altstore.io) or [SideStore](https://sidestore.io), then install NOOP Forge |
-| **Mac** (macOS 13+) | Download the zip from the [latest release](https://github.com/DX23876/noop_forge/releases/latest), move NOOP to Applications, right click and Open |
-| **Apple Watch** | The `full` IPA from the release page, signed with the [Forge Signer](https://dx23876.github.io/forge/sign/) |
-| **Android** | No longer built by NOOP Forge (removed 2026-12-15); earlier releases keep their APK. [ryanbr/noop](https://github.com/ryanbr/noop) has an Android app |
+There are no ready-made downloads of this fork yet, so you build it yourself on a Mac with Xcode:
 
-Step by step, Feather and Apple Health, checking a download and moving from another app:
-[install guide](https://dx23876.github.io/forge/install/). Backups from ryanbr/noop open in Forge.
+```bash
+git clone https://github.com/myUdav4iik/noop_forge.git
+cd noop_forge
+brew install xcodegen
+Tools/bootstrap-nomic.sh     # once: files for the coach's on-device memory
+xcodegen generate
+open Strand.xcodeproj
+```
+
+Choose the scheme **NOOPiOS** and your iPhone, or **Strand** for the Mac, then press Run. A free Apple ID is
+enough, but the app then has to be installed again every seven days. Step by step:
+[iPhone and iPad](docs/IOS.md), [Mac and everything else](docs/BUILD.md).
+
+| Device | Needs |
+|---|---|
+| iPhone, iPad | iOS or iPadOS 17 |
+| Mac | macOS 13 |
+| Apple Watch | watchOS 10, together with the iPhone app |
 
 ## Privacy
 
-Everything stays on your device. There is no NOOP server and no account, and nobody, the developer
-included, can see your data. The app goes online only for a short daily update check (on by default, can
-be switched off) and for what you turn on or press yourself: the AI coach, Hevy sync, food lookups,
-weather for races and outdoor training, exercise media, and votes, wishes or problem reports on the project page. No ads, no tracking, no
-analytics.
-Details: [Privacy and security](docs/PRIVACY_SECURITY.md).
+There is no NOOP server and no account, and nobody but you can see your data. The app goes online only for
+a daily update check, which you can switch off, and for things you turn on or press yourself, such as the
+coach, food lookups or a Hevy connection. No ads, no tracking, no analytics. The full list is in
+[privacy and security](docs/PRIVACY_SECURITY.md).
 
-## For the technically curious
+## Read more
 
-| Topic | Read |
+| You want to | Read |
 |---|---|
-| How every score is calculated, with sources | [Analytics](docs/ANALYTICS.md) · [FAQ](docs/FAQ.md) |
-| Every feature in detail | [Feature guide](docs/FEATURES.md) |
-| One core, several Apple platforms | [Cross-platform](docs/CROSS_PLATFORM.md) |
-| The AI coach | [Coach guide](docs/fork/COACH.md) |
-| How the app talks to the strap | [Protocol](docs/PROTOCOL.md) |
-| Code, building, contributing | [Architecture](docs/ARCHITECTURE.md) · [Build](docs/BUILD.md) · [Fork guide](docs/FORK_GUIDE.md) · [Contributing](docs/CONTRIBUTING.md) |
-| Everything else | [Documentation map](docs/README.md) |
+| find an answer quickly | [FAQ](docs/FAQ.md) |
+| know how a score is calculated | [Analytics](docs/ANALYTICS.md) |
+| set up the coach | [Coach guide](docs/fork/COACH.md) |
+| understand the code | [Architecture](docs/ARCHITECTURE.md) · [Build](docs/BUILD.md) |
+| change something | [Contributing](docs/CONTRIBUTING.md) · [Fork guide](docs/FORK_GUIDE.md) |
+| know how the strap talks | [Protocol](docs/PROTOCOL.md) |
 
-<details>
-<summary><b>How the code is built</b></summary>
+## Help
 
-All logic lives in Swift packages that run without the app, without a strap and without Bluetooth. The
-apps for iPhone, Mac and Watch are thin layers on top.
+Found a bug or have an idea? Open an [issue](https://github.com/myUdav4iik/noop_forge/issues) and attach the
+strap log. [SUPPORT.md](SUPPORT.md) says how to save it.
 
-```
- Apps        iPhone · iPad · Mac · widgets · Apple Watch
- Coach       chat, AI providers, tools, goals, permissions
- ─────────────────────────────────────────────────────────────
- Core        StrandCore            daily analysis, rebuilds, backups, energy, food, sync
- Design      StrandDesign          colours, components, charts (Apple only)
- Training    StrandTraining        routines, exercises, set maths
-             MuscleMap             muscles and body maps
- Memory      SemanticMemory        on-device search for the coach
- Import      StrandImport          WHOOP, Apple Health, Strong, Hevy, Oura, Garmin…
- Analytics   StrandAnalytics       HRV, recovery, strain, sleep, load
- Storage     WhoopStore            SQLite database and migrations
- Protocol    WhoopProtocol         reading the strap's Bluetooth data
-             OuraProtocol · PolarProtocol
-```
+## Credits
 
-The app never sends commands that could change or erase anything on the strap, and checks every message
-from it for transmission errors. Patching the strap's firmware is a separate step on [straplab.org](https://straplab.org),
-outside this project.
+This fork would not exist without [ryanbr/noop](https://github.com/ryanbr/noop) and
+[DX23876/noop_forge](https://github.com/DX23876/noop_forge). If the app is useful to you, you can
+[support DX23876 on Ko-fi](https://ko-fi.com/dx23876).
 
-</details>
-
-## Taking part
-
-- **Ideas and votes:** [Discussions](https://github.com/DX23876/noop_forge/discussions/categories/ideas), one
-  idea per thread; press the upvote arrow on the ones you want.
-- **Bugs:** an [issue](https://github.com/DX23876/noop_forge/issues/new/choose) with a strap log.
-- **Questions and setup help:** the [Noop Community Discord](https://discord.com/invite/wKgyqVdjrP), the
-  shared NOOP community, so say which app you run.
-- **Code:** welcome, but open an idea or an issue first and wait for a yes. The scope rules are in
-  [CONTRIBUTING](docs/CONTRIBUTING.md).
-
-## About the project
-
-NOOP Forge is an independent, non-commercial fork of [ryanbr/noop](https://github.com/ryanbr/noop) and
-not the official NOOP app. The original project deserves the credit for the strap connection, the scores
-and the design. NOOP Forge is not affiliated with WHOOP.
-
-The Bluetooth work builds on community research, with thanks to
+The Bluetooth work builds on community research:
 [`johnmiddleton12/my-whoop`](https://github.com/johnmiddleton12/my-whoop) (WHOOP 4.0),
-[`b-nnett/goose`](https://github.com/b-nnett/goose) (WHOOP 5.0/MG),
-[OpenStrap](https://github.com/OpenStrap) (MG ECG) and
-[`groue/GRDB.swift`](https://github.com/groue/GRDB.swift) (database).
+[`b-nnett/goose`](https://github.com/b-nnett/goose) (WHOOP 5.0/MG) and
+[OpenStrap](https://github.com/OpenStrap) (MG ECG). Storage uses
+[`groue/GRDB.swift`](https://github.com/groue/GRDB.swift). Everyone else is named in
+[ATTRIBUTION.md](ATTRIBUTION.md).
 
 > [!IMPORTANT]
-> NOOP Forge is not a medical device. Its scores, ECG readings and health values are estimates for
-> personal use, not medical advice or a diagnosis. If you have health concerns, talk to a doctor.
-
-NOOP Forge is free and stays free. If it saves you a membership, you can
-[support it on Ko-fi](https://ko-fi.com/dx23876). The app works exactly the same either way and never nags you about it.
+> This is not a medical device. Its scores, ECG readings and health values are estimates for personal use,
+> not medical advice or a diagnosis. If you have health concerns, talk to a doctor. The project is not
+> affiliated with WHOOP.
 
 ## License
 
-Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for personal,
-non-commercial use. See [NOTICE](NOTICE) and [ATTRIBUTION.md](ATTRIBUTION.md) for credits.
-
-Building on NOOP Forge? You are welcome to, within the license. It carries two Required Notices:
+[PolyForm Noncommercial License 1.0.0](LICENSE): free for personal, non-commercial use. Anyone who passes on
+any part of this code, changed or not, has to include the license terms and both of these lines:
 
 ```
 Required Notice: Copyright 2026 NoopApp
 Required Notice: Copyright 2026 DX23876 (NOOP Forge) – https://github.com/DX23876/noop_forge
 ```
 
-Anyone who passes on any part of this code, changed or not, has to include both lines with the license
-terms.
+See also [NOTICE](NOTICE).

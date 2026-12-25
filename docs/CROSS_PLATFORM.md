@@ -1,67 +1,62 @@
-# Platform architecture — macOS, iOS and watchOS
+# Platforms: iPhone, iPad, Mac and Apple Watch
 
-NOOP Forge ships on macOS, iOS/iPadOS and watchOS. macOS and iOS share the same Swift packages and most
-app-layer code; the watchOS companion receives a bounded snapshot from the iPhone. The Android app (a Kotlin
-shell around the same Swift core from 13.0) was removed on 2026-12-15 ([`ANDROID.md`](ANDROID.md)). The
-upstream Kotlin parity contract (a byte-identical Kotlin twin of every formula) is retired here
-(2026-07-23). See [`fork/AGENT_RULES.md`](fork/AGENT_RULES.md).
+All apps use the same Swift packages, so the same data gives the same numbers on every device. This page says
+what is shared, what is not, and where platform code belongs.
 
-Design: the new design is the only iPhone and iPad design since 2026-11-20; the Mac keeps the classic
-screens. The iPhone tabs are
-Today, Training, Nutrition, Sleep and Health.
+## The apps
 
-## Current targets
-
-| Target | Code home | Distribution | Role |
+| Target in `project.yml` | What it is | Code | Needs |
 |---|---|---|---|
-| macOS app (`Strand`) | `Strand/` + `Packages/` | Universal ZIP or Xcode | Reference desktop app |
-| iOS/iPadOS app (`NOOPiOS`) | `StrandiOS/`, shared `Strand/`, `Packages/` | Unsigned IPA (AltStore, SideStore) or Xcode | Phone/tablet app (one universal app) |
-| Widgets/Live Activity (`NOOPiOSWidgets`) | `StrandiOS/Widgets/` | Embedded in both iOS IPAs | Home/Lock Screen and Live Activity |
-| Watch app (`NOOPWatch`) | Watch sources selected by `project.yml` | Full IPA or Xcode | Companion surface |
-| Watch complication (`NOOPWatchComplications`) | Watch complication sources selected by `project.yml` | Full IPA or Xcode | Snapshot complication |
+| `NOOPiOS` | iPhone and iPad app | `StrandiOS/`, most of `Strand/`, `Packages/` | iOS 17 |
+| `NOOPiOSWidgets` | Home and Lock Screen widgets, controls, Live Activities | `StrandiOSWidgets/`, `StrandiOSShared/` | iOS 17 |
+| `Strand` | Mac app | `Strand/`, `Packages/` | macOS 13 |
+| `NOOPWatch` | Watch app | `NOOPWatch/`, `Packages/` | watchOS 10 |
+| `NOOPWatchComplications` | Watch face complications | `NOOPWatchComplications/` | watchOS 10 |
 
-`project.yml` is the authoritative target and source-membership definition. Generate
-`Strand.xcodeproj` with `xcodegen generate`; never hand-edit the generated project.
+The iPhone has five tabs: Today, Training, Nutrition, Sleep and Health. The iPad uses the same layout. The Mac
+has a sidebar and the older "classic" screens.
 
-## Shared Swift packages
+`project.yml` decides which file belongs to which app. `Strand.xcodeproj` is generated from it with
+`xcodegen generate` and is never edited by hand.
 
-| Package | Purpose | Platforms |
+## The packages
+
+| Package | Job | Platforms |
 |---|---|---|
-| `WhoopProtocol` | WHOOP framing, CRC, schema and stream decode | iOS 16+, macOS 13+ |
-| `WhoopStore` | GRDB/SQLite migrations, streams and caches | iOS 16+, macOS 13+ |
-| `StrandAnalytics` | HRV, Charge, Effort, Rest, sleep and workout math | iOS 16+, macOS 13+, watchOS 10+ |
-| `StrandImport` | WHOOP CSV and Apple Health archive import | iOS 16+, macOS 13+ |
-| `StrandDesign` | Shared SwiftUI design system | iOS 16+, macOS 13+, watchOS 10+ |
-| `OuraProtocol` | Clean-room Oura BLE protocol and decode | iOS 16+, macOS 13+ |
-| `PolarProtocol` | Polar protocol primitives and PPI decode | iOS 16+, macOS 13+ |
-| `SemanticMemory` | Local coach-memory index | iOS 17+, macOS 13+ |
-| `StrandTraining` | Training catalogue, plans, routines and workout engine | iOS 16+, macOS 13+ |
-| `StrandCore` | Fork: platform-neutral app core (daily analysis, `AnalysisRecipe`, collection/backfill, backup, metric resolver, energy, Hevy) | iOS 16+, macOS 13+ |
-| `MuscleMap` | SwiftUI muscle-map views (third-party, MIT) | iOS 17+, macOS 13+ |
-| `NoopLocalAccess` | Optional read-only local-access CLI/package | macOS 13+ |
+| `WhoopProtocol` | Read and build WHOOP Bluetooth messages | iOS 16, macOS 13 |
+| `OuraProtocol`, `PolarProtocol` | The same for Oura rings and Polar sensors | iOS 16, macOS 13 |
+| `WhoopStore` | Database, migrations and caches | iOS 16, macOS 13 |
+| `StrandAnalytics` | HRV, scores, sleep, load and workout maths | iOS 16, macOS 13, watchOS 10 |
+| `StrandImport` | Read exports of other apps and services | iOS 16, macOS 13 |
+| `StrandTraining` | Exercises, routines, plans and the workout engine | iOS 16, macOS 13, watchOS 9 |
+| `StrandCore` | Daily analysis, rebuilds, backups, food, energy, journal, sync | iOS 16, macOS 13 |
+| `StrandPush` | Sending data to a server you own | iOS 16, macOS 13 |
+| `StrandUtterance` | Understand what someone wrote or said when logging | iOS 16, macOS 13, watchOS 10 |
+| `StrandWatchLink` | Messages between iPhone and Watch | iOS 16, macOS 13, watchOS 10 |
+| `StrandDesign` | Colours, type, components and charts | iOS 16, macOS 13, watchOS 10 |
+| `MuscleMap` | Body drawings (third party, MIT) | iOS 17, macOS 13, watchOS 10 |
+| `SemanticMemory` | The coach's on-device search | iOS 17, macOS 13 |
+| `NoopLocalAccess` | Read-only command line access on the Mac | macOS 13 |
 
+A package can support an older system than the app does. The app's own minimum counts.
 
-## Where platform differences live
+## Where code belongs
 
-- Prefer package code for protocol, storage, analytics and import logic.
-- Put shared SwiftUI/app behavior in `Strand/` and guard genuine OS differences with
-  `#if os(macOS)`, `#if os(iOS)`, or `#if canImport(...)`.
-- Route small AppKit/UIKit differences through `Strand/System/Platform.swift`.
-- Keep iOS-only lifecycle, HealthKit, widgets, Live Activities and quick actions under `StrandiOS/`.
-- Keep menu-bar and other macOS-only integrations behind the macOS target membership in
-  `project.yml`.
-- Treat the Watch app as a companion: the phone sends the latest bounded snapshot through
-  WatchConnectivity; the Watch does not open the phone database.
+- **Calculations, storage, protocols and imports** go into a package, with a test.
+- **Screens for iPhone and Mac** go into `Strand/`. Small differences use `#if os(macOS)` or `#if os(iOS)`,
+  or go through `Strand/System/Platform.swift`.
+- **iPhone only** goes into `StrandiOS/`: the Forge screens, Apple Health, background tasks, quick actions.
+- **Mac only** stays in `Strand/` and is limited to the Mac target in `project.yml`: the sidebar and the menu
+  bar item.
+- **Watch only** goes into `NOOPWatch/`. The Watch never opens the phone's database. The phone sends it a small
+  summary, and the Watch sends its sessions and entries back.
 
 ## Adding a feature
 
-1. Put platform-neutral logic in the appropriate package and add package tests.
-2. Reuse the same app-layer implementation on macOS and iOS where possible.
-3. Isolate unavoidable platform services at their existing seams rather than duplicating the
-   feature.
-4. Add Watch behavior only when the bounded snapshot contract supports it honestly.
-5. Build both `Strand` and `NOOPiOS`; test package changes with `swift test`, and run
-   `Tools/local-tests.sh` before pushing.
+1. Put the logic into a package and test it there.
+2. Use the same code on iPhone and Mac where that makes sense.
+3. Add it to the Watch only if the summary from the phone holds what it needs.
+4. Build both `Strand` and `NOOPiOS`, because a shared file has to compile for both.
+5. Run `Tools/local-tests.sh` before you push.
 
-See [architecture](ARCHITECTURE.md), [build instructions](BUILD.md), and
-[contributing](CONTRIBUTING.md) for the detailed module and verification rules.
+More: [architecture](ARCHITECTURE.md), [build](BUILD.md), [contributing](CONTRIBUTING.md).

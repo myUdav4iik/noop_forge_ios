@@ -1,27 +1,26 @@
 ---
 name: Feature request
-about: Suggest an idea or improvement for NOOP
+about: Suggest an idea or an improvement
 labels: enhancement
 ---
 
 <!--
-NOOP stays fully offline and on-device by design. Requests that would require
-a server, an account, cloud sync, or sending data off the device are out of
-scope — see the README and DISCLAIMER for what NOOP is and isn't.
+The app works without a server and without an account. Ideas that need one are out of scope:
+https://github.com/myUdav4iik/noop_forge/blob/main/docs/SCOPE.md
 -->
 
 ## The problem
 
-What are you trying to do that's hard or impossible today?
+What are you trying to do that is hard or impossible today?
 
 ## The idea
 
-What you'd like NOOP to do.
+What should the app do?
 
-## Alternatives you've considered
+## Other ways
 
-Other ways to solve the same problem, if any.
+Have you tried or thought of another solution?
 
-## Additional context
+## Anything else
 
-Mockups, links to relevant protocol notes, or anything else that helps.
+Pictures, links or examples.

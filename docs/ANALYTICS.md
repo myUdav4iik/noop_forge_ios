@@ -1,7 +1,5 @@
 # NOOP Analytics
 
-> **DX23876 fork:** there is no Kotlin twin of this math; Android runs the same `StrandAnalytics` code through the shared core. Statements below about a Kotlin implementation are upstream's text; see [`docs/fork/AGENT_RULES.md`](fork/AGENT_RULES.md).
-
 On-device analytics for **NOOP** — an offline-first companion app for WHOOP straps (4.0 and 5.0/MG). NOOP talks to *your own* strap over Bluetooth, stores its biometric history locally in SQLite, and computes its three daily scores plus HRV and sleep staging on-device. No cloud or account participates in any of the math described here.
 
 ## NOOP's three daily scores — Charge / Effort / Rest
@@ -29,7 +27,7 @@ All analytics live in the cross-platform `StrandAnalytics` Swift package. Every 
 - Package: `Packages/StrandAnalytics/Sources/StrandAnalytics/`
 - Top-level index: `StrandAnalytics.swift` (`StrandAnalytics.version == "0.1.0"`)
 - App integration: shared `Strand/` sources back the released macOS and iOS targets. Both execute the
-  same `StrandAnalytics` code; this fork no longer carries an Android/Kotlin twin.
+  same `StrandAnalytics` code.
 
 ---
 
@@ -83,8 +81,8 @@ performance work do not. The version is never tied to the marketing or build ver
 From AI-31 on, **every bump runs the same rebuild** (`AnalysisRecipe.RebuildStep`, in order): the legacy input
 repairs a store below AI-31 still owes, the AgeLess reset, the workout peaks (for the measured maximum heart
 rate), every day with raw strap data scored again, the weekly scores, NOOP's own stress proxy rows, the daily
-rhythm rows, workout heart-rate fills, the cardio-load ledger, the energy history and a final snapshot
-refresh. The rebuild resumes at the step it was in, writes the recipe cursor only after the last step, never
+rhythm rows, workout heart-rate fills, the cardio-load ledger, the energy history, the journal's food
+answers and effects, the athlete model, hidden patterns and a final snapshot refresh. The rebuild resumes at the step it was in, writes the recipe cursor only after the last step, never
 erases raw samples and never replaces a value an import or the wearer supplied (a corrected night keeps its
 bed and wake times; only its derived stages are recomputed). At most one bump is made per release. Before
 AI-31 each bump re-scored a window chosen per recipe, mostly the last 21 days.
@@ -102,7 +100,8 @@ What the recipes since AI-31 changed:
 | AI-37 | A session copied back into the health store under another sport name collapses into NOOP's own row (the energy model prices the day from the collapsed list). |
 | AI-38 | A deleted night blocks only nights that mostly lie inside it; the wearer's sleep marks bound the night they fall in; Effort's day rule and its resting heart rate; the evening sofa rule; the body mass a day is priced at decays per calendar day. |
 | AI-39 | Four `active_min_*` series per day (active minutes, see *Training Load phase 2*). |
-| AI-40 | A walk's cardio load counts only its readings at or above 40 % of the heart-rate reserve (Training Load plan Q69); ledger method version 3. |
+| AI-40 | Released with 13.1. A walk's cardio load counts only its readings at or above 40 % of the heart-rate reserve; an evening block the strap scored awake no longer counts as sleep; phone use counts as awake; steps leave out sports without footfalls; a workout's Effort needs five minutes of heart rate; WHOOP 4.0 skin temperature and beats are read more strictly; the journal gives one answer per habit. |
+| AI-41, AI-42 | For 13.2, not released yet. The journal answers food questions from the food log; a food day is complete when most of the usual intake is logged; a WHOOP 4.0's placeholders no longer count as heartbeats; zone minutes and one Apple Watch entry; in this fork, Rest is stricter about short nights, long wake-ups, a long time to fall asleep and nights with little motion data. |
 
 **In short:** the *interactive data-interrogation* engines (correlation, behavior effects, period comparison) are wired into screens, and the *recompute-from-raw-streams* engines that produce the three daily scores — Charge (recovery), Effort (strain), Rest (sleep), plus workout detection — run live too: `IntelligenceEngine` calls `analyzeDay` for every night the strap offloaded and persists the APPROXIMATE results under the `"-noop"` source, merged under any imported rows — a WHOOP export still wins wherever it covers a day. The live BLE app additionally runs four small inline analytics in `AppModel`: HR smoothing, RMSSD, HR-zone coaching, an illness/strain early-warning, and a resting-stress nudge.
 
@@ -437,8 +436,7 @@ and some performance effects can remain after extended recovery sleep:
 
 The estimate therefore answers the narrow product question “how much should I
 add to tonight's base sleep target?”, not “have all physiological and cognitive
-effects of prior sleep restriction disappeared?”. Swift and Kotlin implement the
-same constants, recurrence, deadband, nap credit, and 14-usable-night bound.
+effects of prior sleep restriction disappeared?”.
 
 ## `SleepStager` — sleep/wake detection + approximate 4-class staging (feeds **Rest**)
 
@@ -547,8 +545,7 @@ The rule: **elevated HR alone is insufficient to call wake.** An epoch or run at
 
 Source: `SleepStager.swift` (`confirmSleepWithHR`, `adaptiveOvernightHRBaseline`) and
 `SleepStagerV2.swift` (motion-quiescent clamp), both in `Packages/StrandAnalytics`. Filed upstream as
-[ryanbr/noop#462](https://github.com/ryanbr/noop/issues/462). Any upstream Kotlin port is maintained
-upstream; it is not part of this Apple-only fork.
+[ryanbr/noop#462](https://github.com/ryanbr/noop/issues/462).
 ### Displayed sleep onset — the headline "Asleep at" spans the whole bridged night
 
 The Sleep screen headline ("Asleep at …") reports the onset of the **whole bridged night**, not the main session's start. A night stored as a short first-sleep fragment + a brief walk + the main session bridges into one group when the gap is under `gapBridgeMaxMin` (60 min). The display onset walk (`SleepView.nightOnsetTs` → `isPreOnsetAwakeStub`) previously mis-classified such a fragment as a spurious pre-onset lead through two stacked defects: (1) the #259 relative "minor lead" test compared the fragment's asleep minutes against 15% of the main block, so on a long main sleep a genuine short first sleep was skipped and the headline jumped forward to the main session's start; (2) the stub test read asleep minutes via the dict-only `decodeStages`, which returns nil for the segment-array `stagesJSON` an on-device **computed** night stores — so every fragment counted as 0 asleep minutes and tripped the "essentially sleepless stub" branch, bypassing defect (1)'s floor entirely.

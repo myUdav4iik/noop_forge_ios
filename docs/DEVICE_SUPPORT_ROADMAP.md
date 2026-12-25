@@ -56,14 +56,14 @@ Polar H10 / Verity Sense / OH1 the user owns, account-free, on top of the standa
   blocks, the `(recording<<7)|type` start byte) + `0xF0` response parse. Pure byte work, no BLE.
 - `PolarModel` — advertised-name → model + per-model PMD stream capabilities (the catalog above).
 
-**Still to build:** the live `PolarPMDSource: LiveHRSource` (CoreBluetooth / android.bluetooth — a thin
+**Still to build:** the live `PolarPMDSource: LiveHRSource` (CoreBluetooth — a thin
 wrapper: discover the PMD service, write `PmdControl.start(model.hrvPmdStream)`, subscribe to the data
 char, feed `PmdDecoder`; hardware-gated, validate on an H10/Verity), plus ECG/PPG/ACC decode if ever needed.
 **Confirm on hardware:** (1) the PPI flags' bit1/bit2 skin-contact polarity — the decoder names them per the
 Polar SDK, but this doc phrases them oppositely; (2) the `0xF0` control-point response layout. No consumer
 should gate on either until a real device settles it.
 
-**Open item — #421** ("Polar H10 paired, no live data", Android): the generic-HR plumbing is correct
+**Open item — #421** ("Polar H10 paired, no live data", reported on Android, which this fork no longer has): the generic-HR plumbing is correct
 (CCCD write + both notification callbacks); the leading theory is the WHOOP auto-reconnect reclaiming
 the radio while the strap is active. Needs the reporter's detail + an H10 in hand to verify a fix.
 

@@ -3,9 +3,27 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-25 (origin/main `a43a820d9` merged, two app icons, nine fixes, installed on the owner's iPhone; nothing pushed)
+Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge` created, documents rewritten; nothing pushed)
 
 # This branch
+
+## Checkpoint 2026-12-25 (own fork and documents, on `main`, not pushed)
+
+- The owner has a fork of their own, `myUdav4iik/noop_forge`. Remotes: `origin` is that fork, `forge` is
+  `DX23876/noop_forge`. In entries below this one, `origin` means what is now `forge`, and "the owner" of rules and
+  decisions before this date is DX23876.
+- The fork on GitHub is still an unchanged copy of NOOP Forge, with Android. This `main` is ahead of it.
+- Commits from here on carry `myUdav4iik` and GitHub's private address. `.githooks/pre-commit`, `.githooks/pre-push`
+  and `source-hygiene.yml` check for that identity and this repository. The commits made here before still name DX23876.
+- Documents rewritten for this fork and version 13.2: README, support, contributing, security, features, FAQ, iPhone,
+  build, privacy, scope, architecture (corrected), contributor guide, fork guide, technical overview, other heart rate
+  devices, issue forms. The large references were corrected, not rewritten: data model (migrations v95 to v133 added),
+  coach (51 tools), analytics, library, protocol map (Android column removed), push protocol.
+- Not changed: release notes, decisions, finished plans, licences, `AGENTS.md`, `CLAUDE.md`. The notes for 13.2.0 still
+  describe Android and feed the app's "What's New".
+- Open: the app's own links (update check, project page, problem report) still lead to DX23876's repository. Issues,
+  private vulnerability reports and Actions are switched off on the new fork.
+- Analysis migration required: no.
 
 ## Checkpoint 2026-12-24 evening (on `main`, not pushed)
 

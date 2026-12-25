@@ -1,10 +1,11 @@
-# NOOP — System Architecture
+# Architecture
 
-NOOP (this fork: NOOP Forge) is an **offline-first** companion app for WHOOP straps (4.0 and 5.0/MG). It talks directly to
-the strap over Bluetooth Low Energy, stores everything on-device in GRDB/SQLite, and computes
-Charge, Effort, Rest, HRV, and sleep locally. There is no NOOP cloud or account. Every optional,
-user-initiated network path (for example the Coach and the Oura history import) is listed in the
-[privacy and security](PRIVACY_SECURITY.md) inventory.
+How the app is built, for people who want to change it. Checked against the source on 2026-12-25.
+
+In one sentence: bytes from the strap are checked and decoded in pure Swift packages, stored in one SQLite
+database, turned into daily scores by one calculation pass, and shown by thin app layers for iPhone, Mac and Watch.
+Collecting and calculating need no network. The optional connections are listed in
+[Privacy and security](PRIVACY_SECURITY.md).
 
 > **Not affiliated with WHOOP.** NOOP is an independent, interoperability project built on
 > community reverse-engineering of the strap's Bluetooth protocol. It is **not a medical device**
@@ -17,8 +18,8 @@ user-initiated network path (for example the Coach and the Oura history import) 
 
 The system is a one-directional pipeline. Bytes arrive from the strap (or from an import file), get
 decoded into typed rows, land durably in SQLite, are read back through a thin repository, are turned
-into daily metrics by pure analytics functions, and finally render in SwiftUI. Nothing is ever sent
-off-device.
+into daily metrics by pure analytics functions, and finally render in SwiftUI. No step of this pipeline
+sends anything off the device.
 
 ```
                           ┌─────────────────────────────────────────────────────────┐
@@ -88,6 +89,7 @@ Strand/                         macOS app target (scheme Strand); most of it is 
 ├── AI/                         Coach, goals, plan tools, Hevy proposals, memory
 ├── Forge/, Liquid/             Forge look (today, timeline, notes) and the Liquid Today dashboard
 ├── Health/, Hevy/, Oura/       Health export merge; Hevy sync coordinator; Oura cloud-import lane
+├── IntervalsICU/, Help/        intervals.icu connection; help texts
 ├── Onboarding/, MenuBar/       onboarding wizard; macOS menu-bar extra
 ├── Screens/                    SwiftUI feature screens (Today, Live, Sleep, Trends, …)
 ├── System/                     Notifiers, schedulers, diagnostics, macOS integrations (lock screen, Shortcuts)
@@ -100,6 +102,7 @@ StrandiOS/                      iOS-only sources for NOOPiOS (scheme NOOPiOS, iO
 │   └── Food/                   food log views
 ├── Health/                     HealthKit bridge, sample writer, writeback scheduler, phone workout session
 ├── AI/                         Nomic embedding provider, semantic-memory background task
+├── IntervalsICU/, Push/        intervals.icu settings; push to the wearer's own server and the agent inbox
 ├── Widgets/                    publishers and controllers for widgets and Live Activities
 ├── System/                     App Intents, background schedulers, quick actions, MetricKit log
 └── Resources/                  Info.plist, NOOP.entitlements, asset catalog, alternate icons
@@ -127,24 +130,22 @@ docs/                           documentation; docs/fork/ holds fork-only guides
 | `StrandTests` | unit tests | macOS | `StrandTests/` |
 | `NOOPiOS` | application (product `NOOP Forge.app`, module `NOOP_Staging`, id `$(BUNDLE_ID_PREFIX).noopai`) | iOS 17 | `Strand/` minus the macOS-only files, `StrandiOS/`, `StrandiOSShared/`, `Vendor/Nomic/Resources` |
 | `NOOPiOSTests` | unit tests | iOS | `StrandiOSTests/` |
+| `NOOPiOSUITests` | UI tests and page captures | iOS | see `project.yml` |
 | `NOOPiOSWidgets` | app extension (WidgetKit, Live Activities) | iOS 17 | `StrandiOSWidgets/`, `StrandiOSShared/` |
 | `NOOPWatch` | application | watchOS 10 | `NOOPWatch/` |
 | `NOOPWatchComplications` | app extension | watchOS 10 | `NOOPWatchComplications/` |
 
-Schemes: `Strand`, `NOOPiOS`, `NOOPWatch`. `BUNDLE_ID_PREFIX` defaults to `com.noopapp` in
+Schemes: `Strand`, `NOOPiOS`, `NOOPiOSScreens`, `NOOPWatch`. `BUNDLE_ID_PREFIX` defaults to `com.noopapp` in
 `Config/BundleId.xcconfig` and is overridden in the gitignored `Config/BundleIdSecrets.xcconfig`.
-The app targets link the local packages `WhoopProtocol`, `WhoopStore`, `StrandAnalytics`, `StrandCore`,
-`StrandTraining`, `MuscleMap`, `StrandImport`, `StrandDesign`, `SemanticMemory`, `OuraProtocol` and
-`PolarProtocol`, plus the exact-pinned `MarkdownUI` and `ZIPFoundation`. `NoopLocalAccess` is not linked
-into any Apple app target.
+Both apps link the local packages `WhoopProtocol`, `WhoopStore`, `StrandAnalytics`, `StrandCore`,
+`StrandTraining`, `MuscleMap`, `StrandImport`, `StrandDesign`, `SemanticMemory` and `PolarProtocol`, plus the
+exact-pinned `MarkdownUI` and `ZIPFoundation`. The iPhone app adds `StrandWatchLink`, `StrandUtterance` and
+`StrandPush`. `NoopLocalAccess` is not linked into any app.
 
 The released iOS/iPadOS app is `NOOPiOS` with its widget extension and the optional Watch companion. Package
 manifests declare their real platform floors individually.
 
-### 2.2 Android
-
-This fork has no Android app since 2026-12-15 ([`ANDROID.md`](ANDROID.md)). Upstream's Android app is an
-independent Kotlin implementation in ryanbr/noop.
+There is no Android app in this repository ([why](ANDROID.md)).
 
 ---
 
@@ -158,12 +159,14 @@ are the `path:` dependencies in each `Package.swift`:
 StrandDesign        (no deps; SwiftUI)        MuscleMap   (no deps; SwiftUI)
 OuraProtocol        (no deps)                 PolarProtocol (no deps)
 StrandTraining      (no deps)                 WhoopProtocol (no deps)
+StrandUtterance     (no deps)                 StrandWatchLink ──▶ StrandTraining
 SemanticMemory      ──▶ GRDB.swift            NoopLocalAccess ──▶ GRDB.swift (standalone, macOS only)
 
 WhoopStore ─────────▶ WhoopProtocol + OuraProtocol + StrandTraining + GRDB.swift
    ▲
 StrandAnalytics ────▶ WhoopProtocol + WhoopStore
-StrandImport ───────▶ WhoopProtocol + WhoopStore + ZIPFoundation + GRDB.swift
+StrandImport ───────▶ WhoopProtocol + WhoopStore + StrandTraining + ZIPFoundation + GRDB.swift
+StrandPush ─────────▶ WhoopStore + GRDB.swift + swift-crypto
    ▲
 StrandCore ─────────▶ WhoopProtocol + WhoopStore + StrandAnalytics + StrandTraining + StrandImport
                       (+ GRDB.swift, ZIPFoundation, swift-crypto)
@@ -182,7 +185,10 @@ StrandCore ─────────▶ WhoopProtocol + WhoopStore + StrandAna
 | **MuscleMap** | SwiftUI muscle-map rendering for training views (third-party, MIT). | `MuscleMap` library | Presentation only; linked by the Apple app targets, not by the core. |
 | **SemanticMemory** | The local Coach memory index: stored embeddings, ranking and the index store. | `SemanticIndexStore`, `SemanticRanking` | Depends on GRDB only. The embedding provider (Nomic) lives in the iOS app target. |
 | **NoopLocalAccess** | `noop-local-access`: bounded, read-only access to NOOP health data over MCP (stdio) or one-shot JSON queries. | `NoopLocalAccessCore`, `noop-local-access` | macOS only; GRDB only; no network or write path; no NOOP package dependencies. |
-| **StrandCore** (fork) | The platform-neutral app core shared by the Apple apps: the daily analysis pass and its host, `AnalysisRecipe` (the rebuild lineage), raw collection and backfill, backup archive, metric resolver, energy, Hevy sync, exercise media, score provenance. | `AnalysisHost`, `DailyAnalysis`, `AnalysisRecipe`, `Collector`, `Backfiller`, `BackupArchive`, `MetricResolver` | No SwiftUI, Combine or StrandDesign: everything must also build for Android. |
+| **StrandPush** | The one-way push to a server the wearer runs, and the agent inbox that reads food blocks back ([protocol](PUSH_PROTOCOL.md)). | `PushRun`, `PushSession` | iPhone only in practice; off until configured. |
+| **StrandWatchLink** | The messages between the iPhone and the Watch. | `StrandWatchLink` library | Pure; also builds for watchOS. |
+| **StrandUtterance** | Turns a spoken set ("eight reps, eighty kilos") into numbers. | `StrandUtterance` library | Pure; no speech recognition of its own. |
+| **StrandCore** | The app core shared by the Apple apps: the daily analysis pass and its host, `AnalysisRecipe` (the rebuild lineage), raw collection and backfill, backup archive, metric resolver, energy, Hevy sync, exercise media, score provenance. | `AnalysisHost`, `DailyAnalysis`, `AnalysisRecipe`, `Collector`, `Backfiller`, `BackupArchive`, `MetricResolver` | No SwiftUI, Combine or StrandDesign; also builds and tests on Linux. |
 
 ### Multi-generation protocol support
 
@@ -205,7 +211,7 @@ Concurrency separates UI publication from database reads and CPU-heavy presentat
 
 | Component | Isolation | Why |
 |---|---|---|
-| `WhoopStore` | **`actor`** | GRDB's `DatabaseQueue` calls block; the actor moves that blocking off the main thread onto its own serial executor. `DatabaseQueue` (not `DatabasePool`) is kept on purpose — the actor provides serialization. |
+| `WhoopStore` | **`actor`** | GRDB calls block; the actor moves that blocking off the main thread. The connection is a `DatabasePool` in WAL mode, so reads run beside the bulk writes of a sync instead of waiting for them. |
 | `AppModel`, `LiveState`, `Repository`, `BLEManager`, `FrameRouter`, `Collector`, `Backfiller` | **`@MainActor`** | These observe/mutate published UI state. CoreBluetooth's central is created on `queue: .main`, so delegate callbacks already arrive on the main actor — no hopping needed to update `LiveState`. |
 | `DayCycleIntelligenceIntegration` | **worker actor with FIFO admission** | Owns the day-cycle cache and folds HR/step pages outside the main actor. Admission remains held across database awaits; cancellation is checked between windows/pages. The engine applies the returned value and buffered diagnostics on the main actor. |
 | `SleepPresentationStore` | **scene-local `@MainActor` cache; detached value preparation** | Coalesces history, selected-night motion and HR reads across Sleep and hosted cards. Immutable inputs and prepared `Sendable` values cross the worker boundary; only completed, current revisions reach the UI. |
@@ -357,7 +363,7 @@ shell doesn't re-render on every beat.
 ## 7. Storage model (WhoopStore / SQLite)
 
 GRDB drives a migrator (`makeMigrator()` in `Packages/WhoopStore/Sources/WhoopStore/Database.swift`) that
-currently runs through `v94-weight-water-mark`. Migrations are keyed by identifier string. The separate
+currently runs through `v133-daily-rest-night-facts`. Migrations are keyed by identifier string. The separate
 `WhoopStoreInfo.schemaVersion` constant (currently `26`) is only the marker written into the backup manifest
 and is not the migrator's version; [`DATA_MODEL.md`](DATA_MODEL.md) lists every table and migration. The
 schema groups into these concerns:
@@ -405,16 +411,15 @@ schedules, session load and ratings), the Hevy tables (`hevy*`), the lift log (`
 are the wearer's own inputs plus fusion and load tables derived from them.
 
 **Other** — `ouraRaw` (verbatim Oura API pages), `ecgReading` and `ecgReadingPacket` (saved MG ECG readings),
-the Health-export change tracking tables, and the fork's `goalPreferenceState`, `hostInputOwnership`,
-`dismissedWorkout`, `dismissedSleep` and `coachMessage` (the last three are used by Android and stay empty on
-Apple).
+the Health-export change tracking tables, and `goalPreferenceState`, `hostInputOwnership`, `dismissedWorkout`,
+`dismissedSleep` and `coachMessage` (the last three were for the removed Android app and stay empty).
 
 **Analysis recipe.** Derived values carry a lineage: `AnalysisRecipe.currentVersion` (in
-`Packages/StrandCore`, currently `39`, numbered AI-n) names the meaning of the stored derived values. The
+`Packages/StrandCore`, currently `42`, numbered AI-n) names the meaning of the stored derived values. The
 recipe cursor (`noopai:analysisRecipeVersion` in `cursors`) records which recipe the stored rows were
 computed under. When the code's recipe is newer, one rebuild (`AnalysisRecipe.RebuildStep`: legacy input
 repairs, AgeLess reset, workout peaks, daily history, weekly scores, stress proxy, rhythm days, workout
-heart rate, cardio load, energy history, publish) scores every day with raw strap data again and rebuilds the
+heart rate, cardio load, energy history, journal food, journal effects, athlete model, hidden patterns, publish) scores every day with raw strap data again and rebuilds the
 derived tables from the stored inputs, resuming at the step it was in and writing the recipe cursor only
 after the last one. Raw samples and values an import or the wearer supplied are never replaced. The rules for
 when to bump it are in [`fork/AGENT_RULES.md`](fork/AGENT_RULES.md).
@@ -493,13 +498,12 @@ rather than one flat list:
 | **Insights** | Momentum, Intelligence, What Moves You (`insightsHub`), Coach, Explore, Compare, Insights (the journal), Lab Book, Rhythm, Saved ECGs, Trends |
 | **Data & App** | Devices, NOOP Limitations, Data Sources, Apple Health, Mi Band, Backup & Sync, Your Data, Fused (`fusedRecord`), Notifications, Automations, Smart Alarm, Power saving, Project (`roadmap`), Settings, Test Centre |
 
-The macOS shell above is `RootView`. On iOS the shell is `RootTabView` (`StrandiOS/App/`), whose tabs host
-the Forge screens (`StrandiOS/Forge/`); the destinations are the same features reached through a tab bar and
-a More catalogue (`MoreCatalog.swift`).
+The macOS shell above is `RootView`. On iOS the shell is `RootTabView` (`StrandiOS/App/`) with the tabs **Today,
+Training, Nutrition, Sleep and Health**. They host the Forge screens (`StrandiOS/Forge/`); everything else is reached
+from there, from search or from the More catalogue (`MoreCatalog.swift`).
 
 `NavGroup.group(containing:)` auto-expands the group that owns the current destination on launch/
-routing. See `docs/FEATURES.md` for what each destination does; several (Coach, Goal & Journey) are
-fork-only and documented in full in `docs/fork/COACH.md` rather than duplicated there.
+routing. [Features](FEATURES.md) says what each destination does, and [Coach](fork/COACH.md) describes the coach.
 
 Screens bind to `Repository`'s published `days`/`sleeps` caches (refreshed on data change, not on the
 ~1 Hz stream) and render with `StrandDesign` components — `RecoveryRing`, `StrainGauge`, `Hypnogram`,
@@ -513,8 +517,8 @@ computed locally.
 ## 11. Design principles, restated
 
 1. **Offline collection and analytics.** The strap → SQLite → scoring pipeline needs no network
-   connection. App HTTP clients and platform services are documented in the canonical
-   [privacy inventory](PRIVACY_SECURITY.md#11-network-code-the-controlled-paths).
+   connection. Every connection the app can make is in the
+   [privacy inventory](PRIVACY_SECURITY.md#1-when-the-app-goes-online).
 2. **Decoded-first durability.** Metrics are committed before raw is queued; the raw outbox is a
    prunable convenience, never the source of truth.
 3. **Resumable safe-trim.** The strap forgets historical data only after NOOP has it durably and has

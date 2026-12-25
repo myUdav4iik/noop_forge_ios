@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # commit-msg — refuse any commit message that identifies the assistant that helped write it.
 #
-# NOOP is an anonymous project (see "What NOOP is" in CLAUDE.md): the fork publishes build-from-source
-# and sideload artifacts under one identity, DX23876. An AI co-author trailer breaks that in the one
+# The fork publishes under one identity, its owner's GitHub account. An AI co-author trailer breaks that in the one
 # place it can never be taken back — a pushed commit message, which is mirrored, cached and quoted by
 # GitHub long after any local edit.
 #

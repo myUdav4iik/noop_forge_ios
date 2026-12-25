@@ -97,7 +97,7 @@ against regressions rather than validating the age.
 ## Screens
 
 - **Where it lives:** iPhone More › Health & body › AgeLess (and Health tab › More); the Mac shows the card
-  in its Health section; Android has the same screen in its Forge Health & body area. All three appear only
+  in its Health section. Both appear only
   while the Lab switch is on.
 - **Health card:** the age on a half-circle gauge spanning ten years either side of the actual age, the
   years younger or older, and Aging speed.
