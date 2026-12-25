@@ -31,9 +31,9 @@
 > [page on what has been reported and how to check your strap](https://dx23876.github.io/forge/firmware/).
 
 <p align="center">
-  <img src="docs/assets/screenshots/v13.0.0/hero.webp" width="940" alt="Four screens of NOOP Forge 13.0 in demo mode: Today with the Charge, Effort and Rest rings, the Health tab, Today in dark mode and the muscle map">
+  <img src="docs/assets/screenshots/v13.2.0/hero.webp" width="940" alt="Four screens of this fork in demo mode: Today with the Recovery, Strain and Sleep rings, the Sleep page, the Training page, and Today in dark mode with the Halftone sky">
 </p>
-<p align="center"><sub>NOOP Forge 13.0 in demo mode, with made-up numbers. This fork looks different in places.</sub></p>
+<p align="center"><sub>Version 13.2 in demo mode, with made-up numbers. <a href="docs/CHANGES.md#more-pictures">More pictures</a></sub></p>
 
 ## What it does
 
@@ -42,7 +42,7 @@ you slept and how your training is going. Everything is calculated and stored on
 
 | Area | What you get |
 |---|---|
-| **Today** | Charge, Effort and Rest at a glance, tiles you arrange yourself, a timeline of the day, one Log sheet for everything |
+| **Today** | Recovery, Strain and Sleep at a glance, tiles you arrange yourself, a timeline of the day, one Log sheet for everything |
 | **Sleep** | Sleep stages against your usual night, sleep debt, a bedtime for tonight, editing and adding nights, a silent strap alarm |
 | **Health** | Vitals in your own range, stress by the hour, guided breathing, trends, a journal and what goes together with your good days |
 | **Training** | A strength logger, 1,324 exercises, plans for strength, running, cycling and triathlon, GPS workouts, a muscle map, training load |
@@ -58,15 +58,20 @@ No strap? An Apple Watch can stand in for it (beta). Every feature in detail:
 
 ## What is different in this fork
 
+<p align="center">
+  <img src="docs/assets/screenshots/v13.2.0/skies.webp" width="940" alt="Today in dark mode with five different skies: Clouds, Halftone, Cloudscape, Ocean and Dot wave">
+</p>
+
+- **A new look.** Pictures drawn in text characters, and five skies for Today, moving or still.
+- **A stricter sleep score.** Short nights, long wake-ups and slow onsets cost points, and the app says when a score is
+  only an estimate.
+- **A clearer Today.** The date leads the page, and the heart rate of the day sits right under the rings.
+- **Honest heart rate charts.** The line stops where the strap recorded nothing.
+- **Faster.** Less work while you scroll, sync or come back to the app.
+- **Two more app icons,** White and ASCII.
 - **Apple devices only.** The Android app is removed.
-- **Drawn skies on Today.** Clouds, Halftone, Cloudscape, Ocean and Dot wave, some of them made of text
-  characters, animated or still.
-- **A stricter sleep score.** Short nights, long wake-ups and slow onsets cost points, and a night with thin
-  data says that its score is a rough estimate.
-- **Two more app icons,** White and ASCII, beside Default and Navy.
-- **Less work in the background.** Pages redraw only when their own data or settings change, and the Apple
-  Health sync no longer blocks the screen.
-- **Changes on Today.** The date leads the page, and the Deep Timeline opens from under the rings.
+
+All changes with pictures: **[What this fork changed](docs/CHANGES.md)**
 
 ## Install
 

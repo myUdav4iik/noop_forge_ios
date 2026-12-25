@@ -37,7 +37,7 @@ A `coverage` above 1.0 means that more beats arrived than fit into the time, so 
 ### Why does a score say "Calibrating"?
 
 A score compares you with yourself, so it needs a few nights first. The app shows how many are missing. Do not
-press **Reset Charge baseline** to speed it up: that starts the count from zero.
+press **Reset Recovery baseline** to speed it up: that starts the count from zero.
 
 ### Why does my sleep score say it is an estimate?
 
@@ -49,7 +49,7 @@ you not to rely on it.
 - **Measured by the strap:** heart rate, the time between beats, skin temperature, movement, and steps on a WHOOP
   5.0 or MG.
 - **Calculated from that:** resting heart rate, HRV, breathing rate, sleep times and sleep stages.
-- **The app's own scores:** Charge, Effort, Rest, stress, Fitness Age, Vitality and AgeLess.
+- **The app's own scores:** Recovery, Strain, Sleep, stress, Fitness Age, Vitality and AgeLess.
 
 [Analytics](ANALYTICS.md) explains each one. In the app, "How accurate is Forge?" (Settings → About) shows how the
 sleep results compare with a sleep lab. If a value needs something your strap cannot measure, the app says so

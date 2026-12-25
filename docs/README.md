@@ -8,6 +8,7 @@ projects it is based on, start with the [README](../README.md).
 | Document | What it answers |
 |---|---|
 | [Install on iPhone and iPad](IOS.md) | How to build, sign and update the app |
+| [What this fork changed](CHANGES.md) | Every difference to NOOP Forge, with pictures |
 | [Features](FEATURES.md) | What every page does, on iPhone, Mac and Watch |
 | [FAQ](FAQ.md) | Scores, steps, backups, firmware, bug reports |
 | [Privacy and security](PRIVACY_SECURITY.md) | What is stored, and every case in which the app goes online |

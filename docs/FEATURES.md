@@ -34,7 +34,7 @@ What the app can do in version 13.2, and on which device. "iPhone" also means iP
 
 | Feature | iPhone | Mac | Watch |
 |---|---|---|---|
-| Charge, Effort and Rest | yes | yes | yes, from the iPhone |
+| Recovery, Strain and Sleep scores | yes | yes | yes, from the iPhone |
 | Today with tiles you arrange | yes | classic Today, four layouts | short overview |
 | Sleep, naps, editing nights | yes | yes | |
 | Alarm on the strap | yes | yes | smart alarm of its own |
@@ -54,13 +54,14 @@ What the app can do in version 13.2, and on which device. "iPhone" also means iP
 
 | Score | Answers | Range |
 |---|---|---|
-| **Charge** | How recovered are you this morning? | 0 to 100 |
-| **Effort** | How hard was the day for your heart? | 0 to 100, or 0 to 21 if you prefer |
-| **Rest** | How good was the night? | 0 to 100 |
+| **Recovery** | How recovered are you this morning? | 0 to 100 |
+| **Strain** | How hard was the day for your heart? | 0 to 100, or 0 to 21 if you prefer |
+| **Sleep** | How good was the night? | 0 to 100 |
 
-- Charge compares last night with your own usual. It needs some nights before the first value appears.
-- Rest is strict in this fork. If the app is not sure about a night, it says that the score is a rough estimate. You
+- Recovery compares last night with your own usual. It needs some nights before the first value appears.
+- The Sleep score is strict in this fork. If the app is not sure about a night, it says that the score is a rough estimate. You
   can also say how the night felt.
+- In the code and the technical documents these scores are called Charge, Effort and Rest.
 - Every score has a page with its history. Arrows and a calendar open any past day.
 - **"How accurate is Forge?"** (Settings → About) shows how the methods did in tests.
 
@@ -74,7 +75,7 @@ The first page. At the top are the three scores as rings, and below them are til
   such as heart rate variability or weight, and larger cards such as last night, training load, goals, energy and
   nutrition.
 - **What matters now.** One line under the rings names the most important thing, such as a plan that waits for an answer.
-- **Advice for training.** Push, Steady, Easy or Rest today, with a target for Effort.
+- **Advice for training.** Push, Steady, Easy or Rest today, with a target for Strain.
 - **Timeline.** Workouts, walks, meals, drinks, weigh-ins and notes of the day in order.
 - **Heart rate through the day.** Gaps in the recording stay visible. A tap opens the **Deep Timeline**, which goes
   down to single seconds.
@@ -146,7 +147,7 @@ All workouts, training load, strength and cardio over time, personal bests, fitn
 - **The night:** when you went to bed and woke up, the stages, how steady it was and what shaped it.
 - **Sleep need and debt** from your own history.
 - **Tonight:** a bedtime that fits your alarm.
-- **Tomorrow's Charge** as an estimate in the evening.
+- **Tomorrow's Recovery** as an estimate in the evening.
 - **Body clock:** when you slept, and when your body wanted to.
 - **Nights like this one:** after sixty days, compares a night with similar ones.
 - **Free days:** how nights before free days differ from the others.
@@ -326,6 +327,6 @@ Eighteen pages, with a search on the iPhone.
 | About | Version, updates, accuracy, credits |
 
 **Lab** holds features that are not proven yet, such as a stress value against your own days, VO₂max from training,
-strength in Effort, AgeLess and Daily rhythm.
+strength in Strain, Day reserve, AgeLess and Daily rhythm.
 
 **Test Centre** records extra details about one topic, so that a fault can be found.

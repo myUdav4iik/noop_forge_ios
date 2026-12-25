@@ -24,7 +24,7 @@ project's guide and stays unchanged, so that a pull request back to it carries n
 
 ## What is different here
 
-Compared with NOOP Forge:
+Compared with NOOP Forge ([with pictures](CHANGES.md)):
 
 | Topic | Here |
 |---|---|

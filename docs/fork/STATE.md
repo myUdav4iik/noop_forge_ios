@@ -23,6 +23,10 @@ Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge` created, documents re
   describe Android and feed the app's "What's New".
 - Open: the app's own links (update check, project page, problem report) still lead to DX23876's repository. Issues,
   private vulnerability reports and Actions are switched off on the new fork.
+- New pictures of 13.2 in `docs/assets/screenshots/v13.2.0`, taken in the simulator with demo data from the phone build
+  of 25 December. `docs/CHANGES.md` lists what this fork changed, with those pictures; the README shows them. The user
+  pages now name the scores as the app does: Recovery, Strain and Sleep.
+- Seen on the pictures: with a drawn sky on, Today has no fade above the tab bar, so the next card shows through it.
 - Analysis migration required: no.
 
 ## Checkpoint 2026-12-24 evening (on `main`, not pushed)
