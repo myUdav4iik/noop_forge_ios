@@ -273,6 +273,14 @@ class AppFeedTest(unittest.TestCase):
         self.assertIn("--service \"${NOOP_SERVICE}\"", workflow)
         self.assertIn("NOOP_SERVICE: ${{ vars.NOOP_SERVICE }}", workflow)
 
+    def test_the_workflow_is_skipped_where_issues_are_switched_off(self):
+        """PRODUCT source: `gh issue list` exits 1 in a repository without Issues, so the daily run failed
+        every day on a fork that has them off. The condition belongs to the job, not to one step: a later
+        step would build the feed from a file that was never written."""
+        workflow = (ROOT / ".github" / "workflows" / "app-feed.yml").read_text(encoding="utf-8")
+        job = workflow.split("\n  publish:\n", 1)[1].split("\n    steps:\n", 1)[0]
+        self.assertIn("\n    if: github.event.repository.has_issues\n", "\n" + job + "\n")
+
 
 if __name__ == "__main__":
     unittest.main()

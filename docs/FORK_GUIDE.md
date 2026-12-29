@@ -145,7 +145,7 @@ gh run list -R myUdav4iik/noop_forge_ios --commit <sha>
 | `tools-python-windows.yml` | Capture tools on Windows | When they change |
 | `sync-upstream.yml` | Prepares a merge from `ryanbr/noop` | Mondays; by hand |
 | `prune-stale-branches.yml` | Deletes branches of closed pull requests | Mondays; by hand |
-| `app-feed.yml` | Rewrites the data of the Project page | Daily; when an issue changes |
+| `app-feed.yml` | Rewrites the data of the Project page | Daily; when an issue changes; skipped while Issues are off |
 | `food-packs.yml` | Builds the food files for countries | Monthly; by hand |
 | `watch-screenshots.yml` | Takes pictures of the Watch app | By hand |
 | `publish-ios-release.yml`, `fork-testing-build.yml`, `fork-release.yml` | [Releases](BUILD.md#releases) | By hand |

@@ -3,9 +3,19 @@
 Updated at every checkpoint (rules: [`AGENT_RULES.md`](AGENT_RULES.md), "Living state"). Newest facts only;
 history lives in git and in [`decisions.md`](decisions.md).
 
-Last updated: 2026-12-25 (own fork `myUdav4iik/noop_forge_ios` created, documents rewritten, published as `my-version`)
+Last updated: 2026-12-29 (the daily App feed run is skipped while Issues are off)
 
 # This branch
+
+## Checkpoint 2026-12-29 (App feed run, published on `my-version`)
+
+- `app-feed.yml` failed every day on this fork: Issues are switched off here, so `gh issue list` exits 1. The job is now
+  skipped while they are off (`Tools/test_roadmap_feed.py` holds the condition). It has to be on
+  `my-version`, the default branch, because scheduled runs start from there.
+- The app still reads the feed from DX23876's repository (`ProjectFeed.swift`), so nothing in it changes.
+- Open: the job's retry after a refused push pulls `origin main`, while the default branch here is `my-version`. It
+  matters only when Issues are switched on.
+- Analysis migration required: no.
 
 ## Checkpoint 2026-12-25 (project renamed)
 

@@ -29,6 +29,9 @@ concurrency:
 
 jobs:
   publish:
+    # Without Issues there is nothing to read: `gh issue list` exits 1 and the daily run fails every day.
+    # Skipped instead, and the committed feed stays as it is. Switching Issues on starts the job again.
+    if: github.event.repository.has_issues
     runs-on: ubuntu-latest
     steps:
       # The branch as it is when this run starts, not the commit the issue event named. Runs wait in the
